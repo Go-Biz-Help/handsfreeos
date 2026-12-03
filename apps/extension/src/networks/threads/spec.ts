@@ -252,7 +252,8 @@ const MESSAGE = /^message$/i;
 
 /**
  * What an icon is named: its aria-label, else the `title` on it, else the <title> inside it. Threads names its posts'
- * Like, Reply, Repost and Share by the last two (2026), and its menu's icons and a reply box's send arrow by the first.
+ * Like, Reply, Repost and Share by the last two (2026), and the arrow that sends the box under a post too (3 Dec
+ * 2026), its menu's icons by the first.
  */
 export function iconName(icon: Element): string {
   return (
@@ -262,15 +263,20 @@ export function iconName(icon: Element): string {
   );
 }
 
-/** A button whose icon is named with these words, in a part of the page. */
-function iconButton(root: Element, words: RegExp): HTMLElement | null {
+/** Every shown button whose icon is named with these words, in a part of the page. */
+function iconButtons(root: Element, words: RegExp): HTMLElement[] {
+  const found = new Set<HTMLElement>();
   for (const icon of root.querySelectorAll('svg')) {
     if (!words.test(iconName(icon))) continue;
     const button = icon.closest<HTMLElement>('[role="button"], button');
-    if (button && root.contains(button) && visible(button)) return button;
+    if (button && root.contains(button) && visible(button)) found.add(button);
   }
-  return null;
+  return [...found];
 }
+
+/** The first shown button whose icon is named with these words, in a part of the page. */
+const iconButton = (root: Element, words: RegExp): HTMLElement | null =>
+  iconButtons(root, words)[0] ?? null;
 
 /** Whether a part of the page holds a post's own buttons: an icon named Like or Unlike. */
 const hasLike = (part: Element): boolean =>
@@ -572,9 +578,13 @@ export const THREADS_SPEC: FollowSpec = {
       if (post.length) return post.length === 1 ? post[0]! : null;
       if (!under) continue;
       // The box under a post sends with an arrow named Reply, once something's written in it. Never past the box's
-      // own part: the post's own Reply (beside its Like) only opens another box.
+      // own part: the post's own Reply (beside its Like) only opens another box. The arrow is named by its icon's
+      // `title` alone (the live page, 3 Dec 2026), which `controlsSaying` never reads: every Threads comment till
+      // 0.162.0 stopped there with nothing sent.
       if (hasLike(up)) return null;
-      const reply = controlsSaying(up, /^reply$/i, true).filter((c) => !c.contains(box));
+      const reply = [
+        ...new Set([...controlsSaying(up, /^reply$/i, true), ...iconButtons(up, /^reply$/i)]),
+      ].filter((c) => !c.contains(box));
       if (reply.length) return reply.length === 1 ? reply[0]! : null;
     }
     return null;

@@ -36,6 +36,7 @@ import {
   mainOf,
   nameOf,
   pause,
+  pressEnter,
   waitFor,
   writeIn,
   writingIn,
@@ -79,6 +80,8 @@ const CHAT_BOX = /^(message|write a message)/i;
 /** How long a like, a follow and a message are waited on to show they went. */
 const WENT_MS = 6_000;
 const SENT_MS = 8_000;
+/** How long a reel's comments are waited on to show their box: they load beside the player after its Comment. */
+const REEL_BOX_MS = 15_000;
 
 /** Whether an account is the one asked for: the same name in its address, whatever its case. */
 const isThem = (username: string | null | undefined, them: ProfileRef): boolean =>
@@ -673,7 +676,10 @@ export function theirPostPart(
   return { root, skip };
 }
 
-/** The box's own form's Post, while it's on: in its form, else the nearest part around it that holds one. */
+/**
+ * The box's own form's Post, while it's on: in its form, else the nearest part around it that holds one, else the one
+ * Post in the box over the page it's in (a reel's comments, beside the player).
+ */
 function postFor(box: Element): HTMLElement | null {
   const form = box.closest('form');
   if (form) return controlsSaying(form, POST)[0] ?? null;
@@ -681,7 +687,9 @@ function postFor(box: Element): HTMLElement | null {
     const post = controlsSaying(up, POST);
     if (post.length) return post.length === 1 ? post[0]! : null;
   }
-  return null;
+  const over = box.closest('[role="dialog"]');
+  const post = over ? controlsSaying(over, POST) : [];
+  return post.length === 1 ? post[0]! : null;
 }
 
 /** What's written in a box, as one line: a plain box's value, or the words in one drawn to write in. */
@@ -695,7 +703,7 @@ const writtenIn = (box: Element): string =>
  * `done` once the box empties; `none` with no such page or box, or no Post by it (what was typed is taken out again);
  * `not_sent` when the box had writing in it already, what was typed didn't take, or Instagram didn't take it. In the
  * reels player, the reel it opened on, theirs by its account's links (`openedReelOf`), its comments opened by its own
- * Comment for their box (from 0.141.1).
+ * Comment for their box (from 0.141.1), waited on longer, and sent with Enter where no Post shows (from 0.162.0).
  */
 export async function writeTheirComment(
   doc: Document,
@@ -721,7 +729,7 @@ export async function writeTheirComment(
   } else if (!isThem(namedByItsLink(postRootOf(doc), href, code), on.profile)) return 'none';
   // Instagram draws the form again once its box has the focus (Post shows), so the box is found again each look.
   const now = () => (reel ? reelCommentBoxOf(doc) : postCommentBoxOf(doc, href));
-  const box = await waitFor(now, WENT_MS);
+  const box = await waitFor(now, reel ? REEL_BOX_MS : WENT_MS);
   if (!box) return 'none';
   // Something written there already is the person's: left alone.
   if (writingIn(box)) return 'not_sent';
@@ -748,14 +756,24 @@ export async function writeTheirComment(
     const b = now();
     return b ? postFor(b) : null;
   }, 3_000);
+  const emptied = () =>
+    waitFor(() => {
+      const b = now();
+      return b && !writingIn(b) ? true : null;
+    }, SENT_MS);
   if (!post) {
+    // A reel's comments' box is a bare input with no form (the owner's problem report of 29 Nov 2026: the comment
+    // typed, no Post was found by it, and it was taken out again with nothing sent). A person sends it with Enter.
+    const b = now();
+    if (reel && b && !b.closest('form') && writtenIn(b) === clean(text)) {
+      pressEnter(doc, b);
+      if (await emptied()) return 'done';
+      takeOut();
+      return 'not_sent';
+    }
     takeOut();
     return 'none';
   }
   post.click();
-  const went = await waitFor(() => {
-    const b = now();
-    return b && !writingIn(b) ? true : null;
-  }, SENT_MS);
-  return went ? 'done' : 'not_sent';
+  return (await emptied()) ? 'done' : 'not_sent';
 }

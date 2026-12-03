@@ -92,8 +92,8 @@ the settings screen builds it again at once.
 
 ## Pictures of the widgets
 
-Every iPhone widget, at each size, light and dark, plus the lock screen, Hide names and signed out, drawn as PNGs by the
-widgets' own SwiftUI views. Use them to show a design before it ships, or to check a change without a phone.
+Every iPhone widget, at each size, light and dark, plus the lock screen, Hide names, signed out, and My day and Quick
+actions at a larger text size, drawn as PNGs by the widgets' own SwiftUI views. Use them to show a design before it ships, or to check a change without a phone.
 
 - **On a pull request:** `.github/workflows/widget-pictures.yml` runs on GitHub's Mac whenever `targets/widgets/`,
   `widget-pictures/` or the workflow changes, and uploads them as the run's `widget-pictures` artifact (kept 30 days).
@@ -128,6 +128,12 @@ widgets' own SwiftUI views. Use them to show a design before it ships, or to che
 - **A widget never sends anything,** and has no network code. A tap only opens the app.
 - **The App Group is shared with the keyboard.** Keys are theirs or ours, never both: `widgets*` here, `keyboard*`
   there.
+- **A button's label sits on two short lines** ("Add" over "contact"), broken at the space nearest the middle by
+  `twoLines` (in `Views.swift`, and in `android.tsx` for Android). Owner's ask, 3 December 2026: on one line, four
+  labels side by side ran into each other at larger text sizes, and shrinking them to fit made "Ask" look bigger than
+  the rest. Keep new labels to two short words where you can. On an iPhone, My day shows 3 of today's appointments at
+  the usual text sizes, 2 at the next size up and 1 beyond, so its buttons keep their room; My day and Quick actions
+  stop growing their text at the largest size before the accessibility sizes.
 - **Keep it small** (`WIDGET_LIMITS`: 8 rows, 40 moments, 3 figures for an add-on). WidgetKit gives a widget little
   memory and closes one that takes more.
 - **An add-on's widget goes through the registry,** never into core: its own facts, its own words, its `WidgetFacts`
@@ -135,7 +141,10 @@ widgets' own SwiftUI views. Use them to show a design before it ships, or to che
 
 ## Releasing it
 
-Native code, so it ships in a store build, never an over-the-air update, with the keyboard as **1.0.1**. The steps
+Native code, so it ships in a store build, never an over-the-air update, with the keyboard as **1.0.1**. A change to
+the Swift in `targets/` alone makes a new build on its own: `apps/mobile/fingerprint.config.js` counts that folder in
+the fingerprint, which Expo's own list leaves out. The Android widgets are JavaScript, so a change to `android.tsx` alone
+reaches phones as an over-the-air update. The steps
 are docs/phone-keyboard.md's "Releasing it": the one `eas credentials` run sets up `com.gobizhelp.handsfreeos.widgets`
 with the App Group too. Before App Review, on a TestFlight build on a real iPhone: add each widget, check a tap opens
 the right place, the lock-screen widget shows no name, Hide names works, and signing out empties them. On Android,

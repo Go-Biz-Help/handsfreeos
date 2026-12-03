@@ -685,6 +685,15 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
     about:
       'balanceCents is what their billing page says is left now, in cents (Twilio’s can be under zero). Admin → Money counts down from it by what we measure, until a newer one is typed or read.',
   },
+  // Admin → Money → Platform bills (20261027040300): what HandsFreeOS pays to run. Changes nothing at the service.
+  'platform.bill.set': {
+    about:
+      'amountCents is what their bill says, in cents; every is month, year or once; startsOn (YYYY-MM-DD) is the first day it counts, and the bill before ends the day before. Give service for one already listed (read_platform_bills), or leave it out and give name for a new one.',
+  },
+  'platform.bill.stop': {
+    about:
+      'endsOn (YYYY-MM-DD) is the last day it was paid for. What it cost before stays in the books.',
+  },
   // Admin → Broadcasts (20261027039900): HandsFreeOS writing to the people who use it. Saving and a test send nothing
   // to anyone else; Send does, and can't be taken back once it starts.
   'platform.broadcast.save': {

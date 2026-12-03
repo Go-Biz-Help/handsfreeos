@@ -11969,8 +11969,11 @@ costs, a log of every money event, and what's left with each provider and when i
   (`app.addon_charges`), balance top-ups (`app.wallet_recharges`, succeeded) and texting fees (`app.texting_fees`,
   paid). Stripe's own statement can be checked against it. Refunds are taken off profit and shown apart.
 - **Costs** are the providers (every use's `cost_cents` in `app.usage_ledger`, as the rate card measured it, plus
-  the texting fees Twilio passes on, paid or waived), Stripe's card fees (estimated at 2.9% + 30¢ a charge) and
-  affiliates' shares. Monthly bills that aren't per use (Fly, Supabase, Vercel, Postmark) **aren't counted**.
+  the texting fees Twilio passes on, paid or waived), Stripe's fees, affiliates' shares and the platform bills
+  (below). Stripe's fees are what Stripe really kept, read from Stripe; a day not read yet is estimated at 2.9% + 30¢
+  a charge, and the page says which.
+- **Profit or Loss** is money in, less refunds and every cost above, Stripe's fees and the platform bills included
+  (the owner asked for both on 3 Dec 2026).
 - **Our own businesses** (an `agency` balance, or a practice business) cost money and bring none in. Their use is in
   the costs and named apart ("Our own"), so it's clear how much of the AI bill is our own outreach.
 - **Right now** counts plans and add-ons paying, in a trial, behind or stopping, what comes in each month (a yearly
@@ -12006,6 +12009,30 @@ each `security definer` and checking `platform.money.manage` itself). Core sorts
 - Everything is kept in `platform.provider_balances`, one row per reading or typing, never changed. Staff may only
   type (`source = 'typed'`, through `platform.provider_balance.set`); only the worker may read (`source = 'read'`).
 
+### Platform bills and Stripe's fees
+
+Migration 20261027040300. What HandsFreeOS pays to run: Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple
+Developer, Google Play, Cloudflare, and any other staff add by name (Google Workspace, a domain).
+
+- **Typed bills** (`platform.platform_bills`, through `platform.bill.set` and `platform.bill.stop`): an amount a month,
+  a year or one time, from a day. A monthly bill is spread over the days of each month, a yearly one over the days of
+  its year, and a one-time one falls on its day. A new amount counts from the day picked: the bill before ends the day
+  before, and any that started on or after it is replaced. **Stop** ends one on the last day paid for. What a bill
+  cost before never changes.
+- **Vercel is read** every hour from its billing API (`GET /v1/billing/charges`, FOCUS rows a day a product) with the
+  worker's `VERCEL_TOKEN` and `VERCEL_TEAM_ID`. On the days it reaches, the reading replaces Vercel's typed bill; the
+  last three days are read again each hour, since Vercel revises them. **The token must belong to a team Owner or
+  Billing member**, or Vercel refuses (403) and the row says so; the typed amount then counts. The Pro plan's own fee
+  may not be in those rows: if Vercel's invoice is higher than the reading, add the difference as another bill.
+- **Stripe's fees are read** every hour from its balance transactions (`GET /v1/balance_transactions`) with the
+  worker's `STRIPE_SECRET_KEY`: each charge's `fee`, plus all of Stripe's own fees (Billing, Radar, currency). A
+  restricted key needs **Balance transactions: Read**. The last two days are read again each hour.
+- Both are kept in `platform.platform_charges`, once each by the service's own name for the charge, and how far each
+  reading reaches in `platform.platform_reads`. The job is `platform_charges.read`
+  (`apps/worker/src/money/platform-charges.ts`). One service's trouble is written on its row and never holds up the
+  other. With the fakes (`PAYMENTS_PROVIDER=fake`, `SITE_HOST=fake`) nothing is read.
+- The Money log's **Stripe and platform** view lists each read charge, under HandsFreeOS.
+
 ## Writing to everyone: Admin → Broadcasts
 
 **Admin** → **Broadcasts** (`/admin/broadcasts`, migration 20261027039900) is HandsFreeOS writing to the people who use
@@ -12027,6 +12054,14 @@ it, for staff admins (`platform.broadcasts.manage`). Anyone else in support gets
   `support@handsfreeos.com` and land on the support desk as tickets.
 - **Send now or at a time,** up to a year out. **Don't send yet** takes a scheduled one back to a draft. **Send me a
   test** sends the email and the bell's line to the staff member alone.
+- **Write with AI** sits above the words (the owner's ask, 3 Dec 2026). **Write it** turns a few words about what to
+  say into the subject, the notification title, the message and the button's words (only with a button link).
+  **Improve it** rewrites what's in the boxes as asked, or in one press: Shorter, Friendlier, Clearer, Fix spelling.
+  The AI's version shows first; nothing changes until **Use this**. It's told never to invent a feature, date, price
+  or number, and to put anything it wasn't given in [brackets]. The worker asks the model
+  (`POST /v1/admin/broadcasts/write`, apps/worker/src/broadcasts/write.ts) with core's prompt
+  (packages/core/src/broadcasts/write.ts), for staff with `platform.broadcasts.manage` only. Like support's drafts,
+  it's HandsFreeOS's own writing, so no business's AI limit or balance is counted.
 
 ### How it goes out
 

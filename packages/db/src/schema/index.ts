@@ -8512,6 +8512,44 @@ export const providerBalances = platform.table('provider_balances', {
 });
 
 /**
+ * What HandsFreeOS pays to run (20261027040300, Admin → Money): hosting, the database, email, the app stores. Typed by
+ * staff, a month, a year or once, from a date and to one when it stops.
+ */
+export const platformBills = platform.table('platform_bills', {
+  id: id(),
+  service: text('service').notNull(),
+  name: text('name').notNull().default(''),
+  amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+  every: text('every').notNull(),
+  startsOn: date('starts_on').notNull(),
+  endsOn: date('ends_on'),
+  note: text('note').notNull().default(''),
+  recordedBy: userRef('recorded_by'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+/** What a service said it charged (20261027040300): Stripe's fees, Vercel's charges a day. Read by the worker. */
+export const platformCharges = platform.table('platform_charges', {
+  id: id(),
+  service: text('service').notNull(),
+  ref: text('ref').notNull(),
+  chargedAt: ts('charged_at').notNull(),
+  amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+  what: text('what').notNull().default(''),
+  readAt: ts('read_at').notNull().defaultNow(),
+});
+
+/** How far each service's read charges reach, and the last try's trouble (20261027040300). */
+export const platformReads = platform.table('platform_reads', {
+  service: text('service').primaryKey(),
+  readFrom: ts('read_from'),
+  readThrough: ts('read_through'),
+  problem: text('problem').notNull().default(''),
+  triedAt: ts('tried_at').notNull().defaultNow(),
+});
+
+/**
  * Admin → Broadcasts (20261027039900): an email and/or a notification under the bell from HandsFreeOS to the people
  * who use it, written and sent by staff admins. News honours unsubscribes and shows under the bell only; a notice goes
  * to everyone and buzzes their phones too.

@@ -36,6 +36,7 @@ import { createOpinly } from './opinly';
 import { createPictures } from './pictures';
 import { createPracticeKit } from './practice/kit';
 import { createProviderBalanceReaders } from './money/provider-balances';
+import { createPlatformChargeReaders } from './money/platform-charges';
 import { createTranscriber } from './telephony/transcriber';
 import { createFfmpegConverter } from './telephony/video';
 import { createWorkflowAi } from './workflows/ai-runner';
@@ -148,6 +149,8 @@ export function createEngineServices(env: WorkerEnv, log: Logger, db: Db): Engin
     practice: createPracticeKit(env, log),
     // What's left with Twilio, Deepgram and fal.ai, asked every hour for Admin → Money.
     providerBalances: createProviderBalanceReaders(env),
+    // Stripe's fees and Vercel's charges, read every hour for Admin → Money.
+    platformCharges: createPlatformChargeReaders(env),
     // HandsFreeOS's own support desk (M13): where its mail arrives, and who it goes out as.
     support: {
       mailDomain: env.supportMailDomain,

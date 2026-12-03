@@ -32,6 +32,21 @@ export const writingIn = (box: Element): boolean =>
     ? box.value.trim() !== ''
     : clean(box.textContent) !== '';
 
+/** Enter in a box, as a person sends what's written where no button shows to send it. */
+export function pressEnter(doc: Document, box: HTMLElement): void {
+  for (const type of ['keydown', 'keypress', 'keyup'])
+    box.dispatchEvent(
+      new doc.defaultView!.KeyboardEvent(type, {
+        key: 'Enter',
+        code: 'Enter',
+        keyCode: 13,
+        which: 13,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+}
+
 /**
  * Writes in a box as typing does (Chrome's own insertText, whose events the page takes as a person's), or empties it,
  * in place of what's there; a plain box's value set by hand only where that can't be done. From the owner's third Check

@@ -137,6 +137,7 @@ export const SCREEN_READS = [
   'platform.ai_provider.get',
   'platform.assistant_ledger',
   'platform.billing.business',
+  'platform.bills',
   'platform.broadcast',
   'platform.broadcast_audience',
   'platform.broadcast_businesses',

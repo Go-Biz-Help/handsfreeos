@@ -4,7 +4,7 @@ import {
   type WidgetTree,
 } from 'react-native-android-widget/src/api/build-widget-tree';
 
-import { ANDROID_WIDGETS, renderAndroidWidget, type AndroidWidgetName } from '../android';
+import { ANDROID_WIDGETS, renderAndroidWidget, twoLines, type AndroidWidgetName } from '../android';
 import { BIZ, DATA, INPUT, NOW } from './fixture';
 
 /**
@@ -74,6 +74,25 @@ describe('the Android widgets', () => {
       `handsfreeos://app/w/${BIZ}/money/invoices/new`,
       `handsfreeos://app/w/${BIZ}/assistant?talk=1`,
     ]);
+  });
+
+  it('puts each button’s label on two short lines, so side by side they never run together', () => {
+    expect(twoLines('Add contact')).toBe('Add\ncontact');
+    expect(twoLines('Ask')).toBe('Ask');
+    expect(twoLines('Add a new contact')).toBe('Add a new\ncontact');
+    for (const name of ['QuickActions', 'MyDay'] as const) {
+      const { light } = treeOf(name, DATA, SIZES[3]);
+      expect(texts(light)).toEqual(
+        expect.arrayContaining(['Add\ncontact', 'Snap\nreceipt', 'New\ninvoice', 'Ask']),
+      );
+    }
+  });
+
+  it('keeps Quick actions’ labels off a widget too short for two lines', () => {
+    expect(texts(treeOf('QuickActions', DATA, { width: 250, height: 100 }).light)).not.toContain(
+      'Ask',
+    );
+    expect(texts(treeOf('QuickActions', DATA, SIZES[1]).light)).toContain('Ask');
   });
 
   it('shows the money figures, or who sees them', () => {

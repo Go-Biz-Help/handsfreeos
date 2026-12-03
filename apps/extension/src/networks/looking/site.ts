@@ -67,6 +67,11 @@ export interface LookingRead {
   readonly warnings: readonly string[];
   /** A box for a password on the page: the network is asking the person to sign in. */
   readonly signedOut: boolean;
+  /**
+   * On someone's profile, the network says nobody's there ("Sorry, this page isn't available."): the account is gone,
+   * renamed or hidden from the person. Only where it says so.
+   */
+  readonly gone?: true;
   /** The boxes to write in on the page, in sight: a form drawn after its page opens has none till it's drawn. */
   readonly boxes: number;
   /** What the person should know about this read. */

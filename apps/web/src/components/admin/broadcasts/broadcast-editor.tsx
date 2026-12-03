@@ -4,6 +4,7 @@
  *
  * - **What it is**: News (unsubscribe link, the bell only) or an Important notice (everyone, and their phones buzz).
  * - **Send as**: an email, a notification under the bell, or both; the words each needs; an optional button.
+ * - **Write with AI** above the words (broadcast-ai.tsx): Write it from what you say, or Improve what's there.
  * - **Who gets it**: owners or whole teams, of every business or some, and how many people that is right now.
  * - **Preview**: the email exactly as core builds it for the worker (`broadcastEmail`), and the bell's line.
  * - **Save draft, Send me a test, Send…** (now or at a time), and for a scheduled one, Don't send yet. Each saves first.
@@ -40,6 +41,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Textarea } from '@/components/ui/textarea';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { Ok } from '@/lib/api/types';
+import { BroadcastAi } from './broadcast-ai';
 import { broadcastName, StatusBadge, whenWords } from './broadcast-bits';
 import { BroadcastPreview } from './broadcast-preview';
 
@@ -398,6 +400,20 @@ export function BroadcastEditor({
           </Section>
 
           <Section title={W.body}>
+            {!locked ? (
+              <BroadcastAi
+                fields={draft}
+                onUse={(w) =>
+                  setDraft((d) => ({
+                    ...d,
+                    subject: w.subject || d.subject,
+                    title: w.title || d.title,
+                    body: w.body,
+                    buttonLabel: w.buttonLabel || d.buttonLabel,
+                  }))
+                }
+              />
+            ) : null}
             {draft.sendEmail ? (
               <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <Field label={W.subject} htmlFor="broadcast-subject">

@@ -9,16 +9,22 @@ import type { CommandContext } from '../../../kernel/types';
 import { clipLine } from '../live';
 import type { Platform } from '../networks';
 import {
+  letGoLine,
+  NEED_AUTO_RETRY_DAYS,
+  NEED_AUTO_RETRY_HOURS,
   NEED_QUIET_DAYS,
   NEED_RETRY_DAYS,
   NEED_SHOWN_DAYS,
   NEED_WHY_MOST,
+  needRetryable,
   needUrlOf,
   type NeedStep,
 } from '../waiting-words';
 import { needs, posts } from '../tables';
+import { writeLine } from './day';
 
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
 
 /**
  * A step put back on Today's list since then (Retry, decision 145) is there still, and off Steps it needs you for:
@@ -47,6 +53,11 @@ export interface NeedSeen {
 /**
  * Hands a step the extension couldn't do to the person, at `at` (the moment it couldn't):
  *
+ * - a step Today's list takes back (a friend or connection request, a confirm, a like before a request, a comment it
+ *   writes itself) goes back on its network's list on its own instead (decision 200): `NEED_AUTO_RETRY_HOURS` from
+ *   now, off Steps it needs you for meanwhile, and nobody hears of it. It's tried each day so for
+ *   `NEED_AUTO_RETRY_DAYS` from the first time it didn't go; not done by then, it's let go on its own, with a line in
+ *   the day's feed. Seen while it waits for its next try (Today picked them anyway), it waits on;
  * - the same step for the same person or post open already: it's seen again, with the newest why (and, for a message,
  *   the newest send); fresh again only when it had left the list (not seen for `NEED_SHOWN_DAYS`), so the person
  *   hears of it once more. One put back on Today's list (Retry, decision 145) that couldn't be done since is handed
@@ -102,6 +113,56 @@ export async function openNeed(
     .select()
     .from(needs)
     .where(and(same, eq(needs.state, 'open')));
+  // Today's list takes it back on its own (decision 200): tried each day while it's new enough, then let go.
+  if (!seen.sendId && needRetryable({ step: seen.step, sendId: null, postId })) {
+    const next = new Date(at.getTime() + NEED_AUTO_RETRY_HOURS * HOUR);
+    const seenNow = {
+      seenAt: at,
+      why: seen.why,
+      name: seen.name,
+      url: seen.url,
+      reportId: seen.reportId ?? null,
+    };
+    if (open) {
+      // Seen before its next try (Today picked them anyway), or an older moment arriving late: it waits on.
+      if (open.retryAt && at < open.retryAt) {
+        await ctx.tx
+          .update(needs)
+          .set({ ...(at >= open.seenAt ? seenNow : {}), updatedAt: new Date() })
+          .where(eq(needs.id, open.id));
+        return { needId: open.id, fresh: false };
+      }
+      if (open.createdAt.getTime() > at.getTime() - NEED_AUTO_RETRY_DAYS * DAY) {
+        await ctx.tx
+          .update(needs)
+          .set({ ...seenNow, retryAt: next, updatedAt: new Date() })
+          .where(eq(needs.id, open.id));
+        return { needId: open.id, fresh: false };
+      }
+      await letGo(ctx, me, { ...open, ...seenNow }, given.profile.platform, at);
+      return { needId: null, fresh: false };
+    }
+    const [made] = await ctx.tx
+      .insert(needs)
+      .values({
+        workspaceId: ws,
+        userId: me,
+        step: seen.step,
+        profileId: seen.profileId,
+        postId,
+        sendId: null,
+        ...seenNow,
+        retryAt: next,
+      })
+      .onConflictDoNothing()
+      .returning({ id: needs.id });
+    if (made) return { needId: made.id, fresh: false };
+    const [had] = await ctx.tx
+      .select({ id: needs.id })
+      .from(needs)
+      .where(and(same, eq(needs.state, 'open')));
+    return { needId: had?.id ?? null, fresh: false };
+  }
   if (open) {
     const newer = at >= open.seenAt;
     const aged = open.seenAt.getTime() < at.getTime() - NEED_SHOWN_DAYS * DAY;
@@ -153,6 +214,36 @@ export async function openNeed(
     .from(needs)
     .where(and(same, eq(needs.state, 'open')));
   return { needId: had?.id ?? null, fresh: false };
+}
+
+/**
+ * A step let go on its own (decision 200): tried each day for `NEED_AUTO_RETRY_DAYS` and still not done, it's cleared
+ * as Let it go would (quiet for `NEED_QUIET_DAYS`, so a pass that meets them again hands nothing over), and the day's
+ * feed says so. Never handed to the person.
+ */
+export async function letGo(
+  ctx: CommandContext,
+  me: string,
+  need: {
+    readonly id: string;
+    readonly step: NeedStep;
+    readonly name: string;
+    readonly why: string;
+  },
+  platform: Platform,
+  at: Date,
+): Promise<void> {
+  await ctx.tx
+    .update(needs)
+    .set({ state: 'dismissed', clearedAt: at, why: need.why, updatedAt: new Date() })
+    .where(eq(needs.id, need.id));
+  await writeLine(ctx, me, at, 'passed', letGoLine(need.step, need.name, platform, need.why));
+  await ctx.emit({
+    type: 'outreach.need.cleared',
+    entityType: 'outreach_need',
+    entityId: need.id,
+    payload: { userId: me, how: 'dismissed', step: need.step, auto: true },
+  });
 }
 
 /**

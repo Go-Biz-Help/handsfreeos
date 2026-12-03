@@ -354,6 +354,30 @@ describe('what it does on X’s list', () => {
     ]);
   });
 
+  it('passes over an account X says doesn’t exist, with nothing for the person, and never picks them again', async () => {
+    // Decision 200: the network's own refusal is passed over quietly, never handed to the person.
+    world.pages = (url) =>
+      url === DANA
+        ? `${MENU}<main role="main">${column(`<div><span>@dana_reyes</span></div>
+            <div><span>This account doesn’t exist</span><span>Try searching for another.</span></div>`)}
+            <aside><span>Who to follow</span></aside></main>`
+        : null;
+    expect(
+      await runner.doWork({ do: 'step', item: item({ kind: 'friend_request' }) }, ME.businessId),
+    ).toEqual({
+      done: false,
+      line: 'Dana Reyes: X says their account isn’t there any more',
+      skip: true,
+    });
+    expect(world.posted).toEqual([
+      {
+        path: '/v1/commands/outreach.request.closed',
+        body: { workspaceId: ME.businessId, profileId: PROFILE_ID },
+      },
+    ]);
+    expect(noted()).toEqual([]);
+  });
+
   it('likes their reply to a good post on the reply’s own page, then one of their latest while likes have room', async () => {
     const REPLY = `${DANA}/status/4444`;
     const GOOD = `${X}/sam_lee/status/9999`;

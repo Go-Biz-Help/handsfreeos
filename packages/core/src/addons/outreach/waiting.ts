@@ -186,7 +186,8 @@ export const NeedRetryInput = z.object({
   needIds: z.array(z.uuid()).min(1).max(NEED_RETRY_MOST).nullable().default(null),
   /**
    * Whether messages and comments that didn't go are tried again too. False for the extension's own Retry all after an
-   * update (decision 145): one that went after all would go twice, so those wait for the person's press.
+   * update (decision 145): one that went after all would go twice, so those wait for the person's press; but one that
+   * surely went nowhere (its box never found, or nothing sent: decision 200) goes again even so.
    */
   sends: z.boolean().default(true),
 });

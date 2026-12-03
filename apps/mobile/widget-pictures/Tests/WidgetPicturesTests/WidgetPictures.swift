@@ -79,6 +79,14 @@ final class WidgetPictures: XCTestCase {
       AnyView(TodayView(entry: named).redacted(reason: .privacy)), .systemMedium, dark: false,
       as: "today-medium-light-locked"
     )
+    // Larger text (Settings → Display & Brightness → Text Size), where crowded words show first: the buttons' labels
+    // ran together here before they took two lines.
+    try save(AnyView(MyDayView(entry: named)), .systemLarge, dark: true, as: "myday-large-dark-largertext",
+             text: .xxLarge)
+    try save(AnyView(MyDayView(entry: named)), .systemLarge, dark: true, as: "myday-large-dark-largesttext",
+             text: .accessibility2)
+    try save(AnyView(QuickView(entry: named)), .systemMedium, dark: true, as: "quick-medium-dark-largertext",
+             text: .xxLarge)
     // Before anyone has signed in.
     try save(AnyView(TodayView(entry: HfosEntry(date: Date(), state: .missing))), .systemSmall, dark: false,
              as: "today-small-light-signedout")
@@ -96,12 +104,14 @@ final class WidgetPictures: XCTestCase {
   }
 
   @MainActor
-  private func save(_ view: AnyView, _ family: WidgetFamily, dark: Bool, as name: String, lockScreen: Bool = false)
-    throws
-  {
+  private func save(
+    _ view: AnyView, _ family: WidgetFamily, dark: Bool, as name: String, lockScreen: Bool = false,
+    text: DynamicTypeSize = .large
+  ) throws {
     let size = Self.size(family)
     let drawn = view
       .environment(\.pictureFamily, family)
+      .environment(\.dynamicTypeSize, text)
       .environment(\.colorScheme, dark ? .dark : .light)
       .environment(\.timeZone, TimeZone(identifier: "America/Chicago")!)
       .environment(\.locale, Locale(identifier: "en_US"))

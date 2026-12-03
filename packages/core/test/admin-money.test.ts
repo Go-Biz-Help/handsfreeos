@@ -23,6 +23,10 @@ import type { CommandDef, HumanActor, QueryDef, RequestMeta } from '../src/kerne
 import {
   balanceRunOut,
   balanceSpendPerDay,
+  billMonthly,
+  billOn,
+  billOnDay,
+  customServiceKey,
   moneyBooks,
   moneyDayRange,
   moneyDays,
@@ -32,10 +36,15 @@ import {
   moneyRangeDays,
   moneyUseWords,
   parseBalanceAmount,
+  parseBillAmount,
   stripeFeesCents,
   type MoneyBookLine,
+  type PlatformBill,
 } from '../src/money';
 import {
+  platformBills,
+  platformBillSet,
+  platformBillStop,
   platformMoney,
   platformMoneyLog,
   platformProviderBalances,
@@ -131,7 +140,9 @@ describe('the books', () => {
       providersCents: 400 + 1000 + 100 + 20,
       cardFeesCents: cards,
       commissionsCents: 1960,
+      platformCents: 0,
     });
+    expect(books.cardFeesFrom).toBe('estimate');
     expect(books.costCents).toBe(1520 + cards + 1960);
     expect(books.profitCents).toBe(books.inCents - 1000 - books.costCents);
     expect(books.incoming.plans).toEqual({ cents: 9800, count: 2 });
@@ -191,6 +202,106 @@ describe('the books', () => {
       '2031-06',
     ]);
     expect(books.buckets[1]!.inCents).toBe(2500);
+  });
+});
+
+describe('platform bills and Stripe’s fees', () => {
+  const bill = (b: Partial<PlatformBill>): PlatformBill => ({
+    service: 'supabase',
+    name: '',
+    amountCents: 3100,
+    every: 'month',
+    startsOn: '2031-03-01',
+    endsOn: null,
+    ...b,
+  });
+
+  it('spreads a month over its days, a year over its, and puts a one-off on its day', () => {
+    // March has 31 days: $31 is $1 a day.
+    expect(billOnDay(bill({}), '2031-03-15')).toBe(100);
+    expect(billOnDay(bill({}), '2031-02-28')).toBe(0);
+    expect(billOnDay(bill({ endsOn: '2031-03-10' }), '2031-03-11')).toBe(0);
+    expect(billOnDay(bill({ amountCents: 36_500, every: 'year' }), '2031-06-01')).toBe(100);
+    expect(billOnDay(bill({ amountCents: 36_600, every: 'year' }), '2032-06-01')).toBe(100);
+    const once = bill({ service: 'google_play', amountCents: 2500, every: 'once' });
+    expect(billOnDay(once, '2031-03-01')).toBe(2500);
+    expect(billOnDay(once, '2031-03-02')).toBe(0);
+    expect(billMonthly(bill({ amountCents: 9900, every: 'year' }))).toBe(825);
+    expect(billMonthly(once)).toBe(0);
+  });
+
+  it('finds the bill in force on a day, the newest first', () => {
+    const old = bill({ amountCents: 2500, endsOn: '2031-03-14' });
+    const now = bill({ amountCents: 3500, startsOn: '2031-03-15' });
+    expect(billOn([old, now], '2031-03-10')).toBe(old);
+    expect(billOn([old, now], '2031-03-20')).toBe(now);
+    expect(billOn([old, now], '2031-02-01')).toBeNull();
+  });
+
+  it('names a custom bill, and reads a typed amount', () => {
+    expect(customServiceKey('Google Workspace')).toBe('custom.google-workspace');
+    expect(customServiceKey('  Café ✨ ')).toBe('custom.cafe');
+    expect(customServiceKey('✨')).toBeNull();
+    expect(parseBillAmount('$1,250.50')).toEqual({ cents: 125_050 });
+    expect(parseBillAmount('-3')).toHaveProperty('problem');
+    expect(parseBillAmount('lots')).toHaveProperty('problem');
+  });
+
+  it('takes the platform bills and Stripe’s own fees out of the profit', () => {
+    const days = ['2031-03-01', '2031-03-02', '2031-03-03'];
+    const books = moneyBooks(
+      [
+        line({ day: '2031-03-01', source: 'plan', events: 1, inCents: 10_000 }),
+        // Stripe was read for the 2nd and 3rd: its own fees count there, the estimate only on the 1st.
+        line({ day: '2031-03-02', source: 'topup', events: 1, inCents: 5000 }),
+        line({ day: '2031-03-02', source: 'stripe_fee', events: 1, costCents: 175 }),
+        line({ day: '2031-03-03', source: 'stripe_fee', events: 1, costCents: 300 }),
+        // Vercel was read on the 2nd and 3rd: its own figure there, the typed bill only on the 1st.
+        line({ day: '2031-03-02', source: 'platform', item: 'vercel', costCents: 90 }),
+        line({ day: '2031-03-03', source: 'platform', item: 'vercel', costCents: 110 }),
+      ],
+      days,
+      {
+        bills: [
+          bill({}),
+          bill({ service: 'vercel', amountCents: 6200 }),
+          bill({ service: 'custom.google-workspace', name: 'Google Workspace', amountCents: 620 }),
+        ],
+        covers: [
+          { service: 'stripe', fromDay: '2031-03-02', throughDay: '2031-03-03' },
+          { service: 'vercel', fromDay: '2031-03-02', throughDay: '2031-03-03' },
+        ],
+      },
+    );
+    const estimate = stripeFeesCents(10_000, 1);
+    expect(books.costs.cardFeesCents).toBe(estimate + 175 + 300);
+    expect(books.cardFeesFrom).toBe('both');
+    // Supabase $31 in March is $1 a day; Vercel typed $62 is $2 on the 1st, then its readings; Workspace 20¢ a day.
+    expect(books.platform).toEqual([
+      { service: 'vercel', name: 'Vercel', cents: 200 + 90 + 110, read: true },
+      { service: 'supabase', name: 'Supabase', cents: 300, read: false },
+      { service: 'custom.google-workspace', name: 'Google Workspace', cents: 60, read: false },
+    ]);
+    expect(books.costs.platformCents).toBe(760);
+    expect(books.costCents).toBe(estimate + 475 + 760);
+    expect(books.profitCents).toBe(15_000 - books.costCents);
+    // The chart's columns add up to the same costs.
+    expect(books.buckets.reduce((s, b) => s + b.costCents, 0)).toBe(books.costCents);
+    expect(books.buckets[0]).toEqual({
+      key: '2031-03-01',
+      inCents: 10_000,
+      costCents: estimate + 100 + 200 + 20,
+    });
+  });
+
+  it('says the fees are Stripe’s own when every day was read', () => {
+    const books = moneyBooks(
+      [line({ day: '2031-03-01', source: 'plan', events: 1, inCents: 10_000 })],
+      ['2031-03-01'],
+      { covers: [{ service: 'stripe', fromDay: '2031-02-01', throughDay: '2031-03-01' }] },
+    );
+    expect(books.costs.cardFeesCents).toBe(0);
+    expect(books.cardFeesFrom).toBe('stripe');
   });
 });
 
@@ -295,6 +406,13 @@ describe('the log’s words', () => {
         () => 'AI Sales Coach',
       ),
     ).toBe('AI Sales Coach, a month');
+    expect(
+      moneyLogWhat(
+        { kind: 'stripe_fee', item: 'stripe', model: null, detail: 'charge|', status: 'paid' },
+        () => '',
+      ),
+    ).toBe('Card fee');
+    expect(moneyLogTag({ kind: 'platform', item: 'vercel', model: null })).toBe('Vercel');
   });
 });
 
@@ -548,5 +666,152 @@ describe('Admin → Money, through the kernel', () => {
       run(providerBalanceSet, { provider: 'twilio', balanceCents: -20_000_000 }, staffAdmin),
     );
     expect(e.status).toBe(400);
+  });
+
+  it('counts a platform bill from its day, a new amount from its own, and stops it', async () => {
+    const name = `Money Test ${randomUUID().slice(0, 8)}`;
+    const platformOf = async (service: string) =>
+      (await readWeek()).platform.find((p) => p.service === service)?.cents ?? 0;
+    try {
+      // Staff who don't see the money: refused.
+      const e = await refusal(() =>
+        run(
+          platformBillSet,
+          { name, amountCents: 3100, every: 'month', startsOn: '2031-03-01' },
+          agent,
+        ),
+      );
+      expect(e.status).toBe(403);
+
+      // $31 a month from 1 March: $1 a day, seven days of the week.
+      const first = await run(
+        platformBillSet,
+        { name, amountCents: 3100, every: 'month', startsOn: '2031-03-01', note: 'money test' },
+        staffAdmin,
+      );
+      expect(first.service).toMatch(/^custom\.money-test-/);
+      expect(first.name).toBe(name);
+      expect(await platformOf(first.service)).toBe(700);
+
+      // $62 from the 5th: the first ends on the 4th. 4 × $1 + 3 × $2.
+      await run(
+        platformBillSet,
+        { service: first.service, amountCents: 6200, every: 'month', startsOn: '2031-03-05' },
+        staffAdmin,
+      );
+      expect(await platformOf(first.service)).toBe(1000);
+      const week = await readWeek();
+      expect(week.costs.platformCents).toBeGreaterThanOrEqual(1000);
+      expect(week.profitCents).toBe(week.inCents - week.refundsCents - week.costCents);
+
+      // Set again from the 5th: the same day's bill is replaced, not added to.
+      await run(
+        platformBillSet,
+        { service: first.service, amountCents: 9300, every: 'month', startsOn: '2031-03-05' },
+        staffAdmin,
+      );
+      expect(await platformOf(first.service)).toBe(400 + 900);
+      const kept = await rows<{ amount_cents: string | number; ends_on: string | Date | null }>(
+        admin(),
+        sql`select amount_cents, ends_on from platform.platform_bills where service = ${first.service} order by starts_on`,
+      );
+      expect(kept.map((k) => Number(k.amount_cents))).toEqual([3100, 9300]);
+
+      // Stopped after the 6th: nothing on the 7th.
+      const stopped = await run(
+        platformBillStop,
+        { service: first.service, endsOn: '2031-03-06' },
+        staffAdmin,
+      );
+      expect(stopped).toEqual({ service: first.service, name, endsOn: '2031-03-06' });
+      expect(await platformOf(first.service)).toBe(400 + 600);
+
+      // Nothing left to stop after a day it already ended.
+      const none = await refusal(() =>
+        run(platformBillStop, { service: first.service, endsOn: '2031-03-20' }, staffAdmin),
+      );
+      expect(none.rule).toBe('bill_not_running');
+      expect(none.message).toContain(name);
+
+      // Listed on Platform bills, with the services the page always names.
+      const list = await ask(platformBills, { zone: ZONE }, staffAdmin);
+      expect(list.services.map((s) => s.service)).toEqual(
+        expect.arrayContaining(['vercel', 'supabase', 'fly', 'expo', first.service]),
+      );
+      const mine = list.services.find((s) => s.service === first.service)!;
+      expect(mine).toMatchObject({ name, custom: true, reads: false, read: null });
+      // 2031 is still ahead, so it's one that starts later.
+      expect(mine.bill).toMatchObject({ amountCents: 9300, every: 'month', state: 'starts' });
+      expect(list.services.find((s) => s.service === 'vercel')).toMatchObject({
+        name: 'Vercel',
+        reads: true,
+        custom: false,
+      });
+
+      // A name with no letters or numbers can't be a bill.
+      const blank = await refusal(() =>
+        run(
+          platformBillSet,
+          { name: '✨', amountCents: 100, every: 'month', startsOn: '2031-03-01' },
+          staffAdmin,
+        ),
+      );
+      expect(blank.rule).toBe('bill_name');
+    } finally {
+      await admin().execute(
+        sql`delete from platform.platform_bills where name = ${name} or note = 'money test'`,
+      );
+    }
+  });
+
+  it('counts what Stripe and Vercel said they charged, and logs it', async () => {
+    const refs = [`txn_${randomUUID()}`, `${at('2031-03-05')}|Edge Requests ${randomUUID()}`];
+    const was = await readWeek();
+    try {
+      await admin().execute(
+        sql`insert into platform.platform_charges (service, ref, charged_at, amount_cents, what) values
+              ('stripe', ${refs[0]}, ${at('2031-03-05')}, 123, 'stripe_fee|Billing'),
+              ('vercel', ${refs[1]}, ${at('2031-03-05')}, 77, 'Edge Requests')`,
+      );
+      const week = await readWeek();
+      expect(week.costs.cardFeesCents - was.costs.cardFeesCents).toBe(123);
+      expect(week.costs.platformCents - was.costs.platformCents).toBe(77);
+      expect(week.platform.find((p) => p.service === 'vercel')).toMatchObject({ read: true });
+      expect(week.profitCents - was.profitCents).toBe(-200);
+
+      const log = await ask(platformMoneyLog, { ...range, view: 'fees', limit: 50 }, staffAdmin);
+      const stripe = log.rows.find((r) => r.kind === 'stripe_fee' && r.costCents === 123);
+      expect(stripe).toMatchObject({
+        tag: 'Stripe',
+        what: 'Stripe’s own fee: Billing',
+        business: 'HandsFreeOS',
+        workspaceId: null,
+      });
+      expect(log.rows.find((r) => r.kind === 'platform' && r.costCents === 77)).toMatchObject({
+        tag: 'Vercel',
+        what: 'Edge Requests, a day',
+      });
+    } finally {
+      await admin().execute(
+        sql`delete from platform.platform_charges where ref in (${refs[0]}, ${refs[1]})`,
+      );
+    }
+  });
+
+  it('keeps platform charges and reads from anyone but staff and the worker', async () => {
+    await expectPgError(() =>
+      as(owner)((tx) =>
+        tx.execute(
+          sql`insert into platform.platform_charges (service, ref, charged_at, amount_cents) values ('stripe', 'x', now(), 1)`,
+        ),
+      ),
+    );
+    const seen = await as(owner)((tx) =>
+      rows(
+        tx,
+        sql`select 1 from platform.platform_bills union all select 1 from platform.platform_reads`,
+      ),
+    );
+    expect(seen).toHaveLength(0);
   });
 });

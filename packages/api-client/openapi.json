@@ -70906,6 +70906,177 @@
         }
       }
     },
+    "/v1/commands/platform.bill.set": {
+      "post": {
+        "operationId": "command_platform_bill_set",
+        "summary": "Admin → Money → Platform bills → Set the bill: what HandsFreeOS pays a service to run (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, or any other, named), a month, a year or one time, counted in the costs from startsOn. The bill before it ends the day before; one that started on or after startsOn is replaced. Leave service out and give name for a new one. It changes nothing at the service.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires platform.money.manage. Emits platform.bill_set.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "service": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "amountCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000000
+                  },
+                  "every": {
+                    "type": "string",
+                    "enum": [
+                      "month",
+                      "year",
+                      "once"
+                    ]
+                  },
+                  "startsOn": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "note": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "amountCents",
+                  "every",
+                  "startsOn"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "service": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "amountCents": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "every": {
+                      "type": "string",
+                      "enum": [
+                        "month",
+                        "year",
+                        "once"
+                      ]
+                    },
+                    "startsOn": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "service",
+                    "name",
+                    "amountCents",
+                    "every",
+                    "startsOn"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/platform.bill.stop": {
+      "post": {
+        "operationId": "command_platform_bill_stop",
+        "summary": "Admin → Money → Platform bills → Stop: stop counting a platform bill HandsFreeOS no longer pays, after endsOn (the last day paid for). What it cost before stays in the books. It changes nothing at the service.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires platform.money.manage. Emits platform.bill_stopped.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "service": {
+                    "type": "string"
+                  },
+                  "endsOn": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "service",
+                  "endsOn"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "endsOn": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "name",
+                    "endsOn"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/commands/platform.broadcast.save": {
       "post": {
         "operationId": "command_platform_broadcast_save",
@@ -112237,7 +112408,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Risk level 0. Requires outreach.use. Emits outreach.send.done, outreach.need.noted.",
+        "description": "Risk level 0. Requires outreach.use. Emits outreach.send.done, outreach.need.noted, outreach.send.approved.",
         "requestBody": {
           "required": true,
           "content": {
@@ -114075,11 +114246,11 @@
     "/v1/commands/outreach.need.note": {
       "post": {
         "operationId": "command_outreach_need_note",
-        "summary": "The browser extension couldn’t do a step on the person’s list for today on one of their networks (a button or box it couldn’t find, a different page, the network not taking it): it’s handed to the person in Needs you, to do themselves or let go, with a link to their page (or the post) on that network. The same step again is the same one; one let go lately keeps nothing.",
+        "summary": "The browser extension couldn’t do a step on the person’s list for today on one of their networks (a button or box it couldn’t find, a different page, the network not taking it). A request, a confirm, a like before a request or a comment on a post kept goes back on the list on its own the next day, tried each day for 5 days and then let go with a line in the feed, never handed over. Anything else is handed to the person in Needs you, to do themselves or let go, with a link to their page (or the post) on that network. The same step again is the same one; one let go lately keeps nothing.",
         "tags": [
           "commands"
         ],
-        "description": "Risk level 0. Requires outreach.use. Emits outreach.need.noted. Can wait on a phone with no signal.",
+        "description": "Risk level 0. Requires outreach.use. Emits outreach.need.noted, outreach.need.cleared. Can wait on a phone with no signal.",
         "requestBody": {
           "required": true,
           "content": {
@@ -163450,7 +163621,7 @@
     "/v1/queries/platform.money": {
       "post": {
         "operationId": "query_platform_money",
-        "summary": "Admin → Money: HandsFreeOS’s own books between two moments. Money in (plans, paid add-ons, balance top-ups and texting fees that reached Stripe), refunds, costs (what each provider cost for what was used, texting fees passed on, Stripe’s card fees estimated at 2.9% + 30¢ a charge, affiliates’ shares) and profit; what businesses were charged from their balances against what it cost, and what our own businesses used; each provider’s cost with what it was for; a bar a day (a month past 92 days). Also, as things stand now: paying, trial and behind plans and add-ons with what they bring in a month, and what’s unused on businesses’ balances. Monthly bills that aren’t per use aren’t counted.",
+        "summary": "Admin → Money: HandsFreeOS’s own books between two moments. Money in (plans, paid add-ons, balance top-ups and texting fees that reached Stripe), refunds, costs (what each provider cost for what was used, texting fees passed on, Stripe’s fees as Stripe says where they’ve been read and 2.9% + 30¢ a charge where not (cardFeesFrom), affiliates’ shares, and platform bills: Vercel, Supabase, Fly.io, Expo and the rest, as typed in or read, spread over the days they cover) and profit, with Stripe’s fees and platform bills taken out; what businesses were charged from their balances against what it cost, and what our own businesses used; each provider’s cost with what it was for; each platform bill; a bar a day (a month past 92 days). Also, as things stand now: paying, trial and behind plans and add-ons with what they bring in a month, platform bills a month, and what’s unused on businesses’ balances.",
         "tags": [
           "queries"
         ],
@@ -163637,14 +163808,57 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "platformCents": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
                         "providersCents",
                         "cardFeesCents",
-                        "commissionsCents"
+                        "commissionsCents",
+                        "platformCents"
                       ],
                       "additionalProperties": false
+                    },
+                    "cardFeesFrom": {
+                      "type": "string",
+                      "enum": [
+                        "stripe",
+                        "estimate",
+                        "both"
+                      ]
+                    },
+                    "platform": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "service": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "cents": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "read": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "service",
+                          "name",
+                          "cents",
+                          "read"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "usage": {
                       "type": "object",
@@ -164016,6 +164230,11 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "billsMonthlyCents": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "balances": {
                           "type": "object",
                           "properties": {
@@ -164071,6 +164290,7 @@
                         "plans",
                         "addons",
                         "monthlyCents",
+                        "billsMonthlyCents",
                         "balances"
                       ],
                       "additionalProperties": false
@@ -164086,6 +164306,8 @@
                     "profitCents",
                     "incoming",
                     "costs",
+                    "cardFeesFrom",
+                    "platform",
                     "usage",
                     "credit",
                     "providers",
@@ -164133,6 +164355,7 @@
                     "enum": [
                       "payments",
                       "usage",
+                      "fees",
                       "credit",
                       "everything"
                     ]
@@ -164189,7 +164412,9 @@
                               "fee",
                               "commission",
                               "credit",
-                              "usage"
+                              "usage",
+                              "stripe_fee",
+                              "platform"
                             ]
                           },
                           "tag": {
@@ -164473,6 +164698,269 @@
                   },
                   "required": [
                     "providers"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queries/platform.bills": {
+      "post": {
+        "operationId": "query_platform_bills",
+        "summary": "Admin → Money → Platform bills: what HandsFreeOS pays to run. Each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, and any other typed in) with its bill as typed (amount, a month, a year or one time, since when, by whom), whether it’s read from its own billing (Vercel) and how that went, what it came to over the last 30 days, and a month now. Also how far Stripe’s fees have been read from Stripe, and the month’s total.",
+        "tags": [
+          "queries"
+        ],
+        "description": "Requires platform.money.manage.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "zone": {
+                    "default": "America/Chicago",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "service": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "for": {
+                            "type": "string"
+                          },
+                          "billingUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "custom": {
+                            "type": "boolean"
+                          },
+                          "reads": {
+                            "type": "boolean"
+                          },
+                          "read": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "through": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "problem": {
+                                    "type": "string"
+                                  },
+                                  "triedAt": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "through",
+                                  "problem",
+                                  "triedAt"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "bill": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "amountCents": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "every": {
+                                    "type": "string",
+                                    "enum": [
+                                      "month",
+                                      "year",
+                                      "once"
+                                    ]
+                                  },
+                                  "startsOn": {
+                                    "type": "string"
+                                  },
+                                  "endsOn": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "note": {
+                                    "type": "string"
+                                  },
+                                  "byName": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "on",
+                                      "starts",
+                                      "stopped",
+                                      "once"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "amountCents",
+                                  "every",
+                                  "startsOn",
+                                  "endsOn",
+                                  "note",
+                                  "byName",
+                                  "state"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "last30Cents": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "monthlyCents": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "service",
+                          "name",
+                          "for",
+                          "billingUrl",
+                          "custom",
+                          "reads",
+                          "read",
+                          "bill",
+                          "last30Cents",
+                          "monthlyCents"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stripe": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "through": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "problem": {
+                              "type": "string"
+                            },
+                            "triedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "through",
+                            "problem",
+                            "triedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "monthlyCents": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "services",
+                    "stripe",
+                    "monthlyCents"
                   ],
                   "additionalProperties": false
                 }

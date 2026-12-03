@@ -395,6 +395,25 @@ function followRunner(platform: FollowPlatform): FollowRunner {
     if (stop) return { outcome: { stop } };
     if (page.signedOut) return { outcome: { again: SIGNED_OUT } };
     const shown = page.found.profile;
+    // The network says nobody's there ("This account doesn't exist"): their account is gone, renamed or hidden from the
+    // person. Nothing can be done there, by hand or here, so it's passed over with nothing for the person to do, and
+    // Today never picks them to warm up or follow again (decision 200).
+    if (!shown && page.gone) {
+      if (item.profileId)
+        await call(
+          api().POST('/v1/commands/outreach.request.closed', {
+            body: { workspaceId: businessId, profileId: item.profileId },
+          }),
+          businessId,
+        ).catch(() => undefined);
+      return {
+        outcome: {
+          done: false,
+          line: `${item.name}: ${NAME} says their account isn’t there any more`,
+          skip: true,
+        },
+      };
+    }
     if (!shown || !isTheirs(shown, { username: want.username!, url: want.url }))
       return {
         outcome: {

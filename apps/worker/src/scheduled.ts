@@ -189,6 +189,11 @@ import {
   PROVIDER_BALANCE_KEY,
   providerBalanceJobs,
 } from './money/provider-balances';
+import {
+  PLATFORM_CHARGE_JOBS,
+  PLATFORM_CHARGE_KEY,
+  platformChargeJobs,
+} from './money/platform-charges';
 import { opinlyJobs } from './opinly';
 import { broadcastJobs } from './broadcasts/send';
 import { planJobs } from './money/subscriptions';
@@ -750,6 +755,8 @@ export const jobs: JobMap = {
   ...affiliatePayoutJobs,
   // What's left with Twilio, Deepgram and fal.ai (Admin → Money, 20261027039800), read every hour.
   ...providerBalanceJobs,
+  // Stripe's fees and Vercel's charges (Admin → Money, 20261027040300), read every hour.
+  ...platformChargeJobs,
   // Admin → Broadcasts (20261027039900): one per broadcast, at its time, a batch of emails a run.
   ...broadcastJobs,
   // The AI's hearing and voice, billed from its running totals every quarter of an hour.
@@ -1043,6 +1050,15 @@ export async function ensureRecurringJobs(services: WorkerServices): Promise<voi
     await scheduleJob(tx, {
       kind: PROVIDER_BALANCE_JOBS.read,
       dedupeKey: PROVIDER_BALANCE_KEY,
+      runAt,
+      payload: {},
+      workspaceId: null,
+      organizationId: null,
+    });
+    // Platform charges (Admin → Money, 20261027040300), hourly: Stripe's fees and Vercel's charges.
+    await scheduleJob(tx, {
+      kind: PLATFORM_CHARGE_JOBS.read,
+      dedupeKey: PLATFORM_CHARGE_KEY,
       runAt,
       payload: {},
       workspaceId: null,

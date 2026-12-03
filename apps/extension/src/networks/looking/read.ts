@@ -6,6 +6,7 @@
 import { clean, textLines } from '../facebook/dom';
 import { visible } from '../facebook/fetch';
 import { maskWith, outlineWith, type OutlineOptions, type OutlineSite } from '../outline';
+import { saysNotThere } from '../there';
 import type { LookingRead, LookingSite } from './site';
 
 /** Where a network puts its warnings: never a post or a comment, whose writing a warning's words may be in. */
@@ -59,7 +60,7 @@ function wordsOf(element: Element): string {
   let words = '';
   const walker = element.ownerDocument.createTreeWalker(element, 4 /* NodeFilter.SHOW_TEXT */);
   for (let text = walker.nextNode(); text; text = walker.nextNode())
-    if (!text.parentElement?.closest('svg')) words += text.textContent ?? '';
+    if (!text.parentElement?.closest('svg, script, style')) words += text.textContent ?? '';
   return clean(words);
 }
 
@@ -154,6 +155,10 @@ export function readLooking(
   }
   for (const key of never) places.delete(key);
   const kind = page ? site.kindOf(page) : 'other';
+  // Read off the page's main part only, never its menus: a profile that isn't there says so in place of its header.
+  const gone =
+    kind === 'profile' &&
+    saysNotThere(wordsOf(doc.querySelector('main, [role="main"]') ?? doc.body), site.platform);
   return {
     platform: site.platform,
     kind,
@@ -167,6 +172,7 @@ export function readLooking(
     edits: [...edits],
     warnings: readWarnings(doc, href, site),
     signedOut: doc.querySelector('input[type="password"]') !== null,
+    ...(gone ? { gone: true as const } : {}),
     boxes: [...doc.querySelectorAll(BOXES)].filter(
       (box) =>
         visible(box) &&

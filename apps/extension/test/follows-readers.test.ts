@@ -436,7 +436,7 @@ describe('Threads’ Like and box to reply in, as its pages drew them on 15 Nov 
    * (15 Nov 2026, 0.140.7): typing goes in at the caret, and replaces what's selected once the editor has seen the
    * selection, a moment after select-all; delete takes out the letter before the caret, and nothing with all of it
    * selected. Words in it take the placeholder away and show its arrow named Reply (unless `arrow` is off), which sends
-   * them and empties the box.
+   * them and empties the box. The arrow's icon is named by its `title` alone, as the live page drew it on 3 Dec 2026.
    */
   const wireUnder = (doc: Document, sent: string[], { arrow = true } = {}) => {
     const box = () => doc.querySelector<HTMLElement>('[role="none"] [contenteditable="true"]')!;
@@ -451,7 +451,7 @@ describe('Threads’ Like and box to reply in, as its pages drew them on 15 Nov 
           .querySelector('.tools')!
           .insertAdjacentHTML(
             'afterend',
-            '<div class="send"><div role="button"><span><svg aria-label="Reply" role="img"><title>Reply</title></svg></span></div></div>',
+            `<div class="send"><div role="button"><span>${titled('Reply')}</span></div></div>`,
           );
         doc.querySelector('.send [role="button"]')!.addEventListener('click', () => {
           sent.push(box().textContent ?? '');
