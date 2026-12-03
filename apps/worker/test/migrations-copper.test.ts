@@ -387,12 +387,15 @@ describe('what each record becomes', () => {
         close_date: '1/16/2017',
         loss_reason_id: 41,
         customer_source_id: 31,
+        custom_fields: [{ custom_field_definition_id: 11, value: 101 }],
         date_created: 1_480_000_000,
         date_modified: 1_490_000_000,
       },
       'opportunities',
     );
-    const [env] = valid(adapter.normalize(rec, context()));
+    const [env] = valid(
+      adapter.normalize(rec, context([['11:lead', { key: 'Roof type', type: 'Dropdown' }]])),
+    );
     expect(env!.canonicalType).toBe('lead');
     expect(env!.data).toMatchObject({
       title: 'New roof',
@@ -403,6 +406,7 @@ describe('what each record becomes', () => {
       closedAt: '2017-01-16T12:00:00.000Z',
       lostReason: 'Price',
       source: 'Referral',
+      customFields: { 'Roof type': 'Shingle' },
     });
     expect(env!.relationships.map((r) => `${r.role}:${r.objectType}:${r.objectId}`)).toEqual([
       'pipeline:pipeline:61',

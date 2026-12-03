@@ -1838,6 +1838,7 @@ function opportunityEnvelope(record: SourceRecord, context: MappingContext): Can
           : (record.sourceUpdatedAt?.toISOString() ?? null)
         : null,
       lostReason: asString(p['__lossReason'])?.slice(0, 300) ?? null,
+      customFields: customValues(p, context, 'lead', warnings),
     },
     leftovers(p, [
       'id',
