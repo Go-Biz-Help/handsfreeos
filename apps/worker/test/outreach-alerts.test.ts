@@ -156,10 +156,15 @@ describe('phone alerts', () => {
     });
     expect(queued.state).toBe('waiting');
     await drain(s, ws);
+    const [reply] = await rows<{ id: string }>(
+      admin(),
+      sql`select id from addon_outreach.sends where workspace_id = ${ws} and kind = 'reply'`,
+    );
     expect(await pushes(ws)).toContainEqual({
       title: 'Facebook reply needs you',
       body: 'From Ana Moss: it’s about a refund, so the AI’s answer waits for you. Tap to see it.',
-      path: `/app/w/${ws}/a/outreach?view=waiting`,
+      // Needs you's Replies, at the reply (decision 202).
+      path: `/app/w/${ws}/a/outreach?view=waiting&part=reply&item=${reply!.id}`,
       user_ids: [owner.id],
     });
   });
@@ -199,6 +204,10 @@ describe('phone alerts', () => {
     await friendsNow([ben, { username: 'eli.gray.7', name: 'Eli Gray' }]);
     await friendsNow([cy, dee, ben]);
     await drain(s, ws);
+    const [benProfile] = await rows<{ id: string }>(
+      admin(),
+      sql`select id from addon_outreach.profiles where workspace_id = ${ws} and username = 'ben.cole.4'`,
+    );
     const pushed = await pushes(ws);
     expect(pushed).toHaveLength(2);
     expect(pushed).toEqual(
@@ -206,13 +215,14 @@ describe('phone alerts', () => {
         {
           title: 'Ben Cole accepted your friend request',
           body: 'On Facebook. Tap for your list for today.',
-          path: `/app/w/${ws}/a/outreach?view=today`,
+          // Today's list, at them (decision 202); several together, the list.
+          path: `/app/w/${ws}/a/outreach?view=today&net=facebook&part=list&item=${benProfile!.id}`,
           user_ids: [owner.id],
         },
         {
           title: '2 people accepted your friend requests',
           body: 'Cy Dunn and Dee Fox. On Facebook. Tap for your list for today.',
-          path: `/app/w/${ws}/a/outreach?view=today`,
+          path: `/app/w/${ws}/a/outreach?view=today&net=facebook&part=list`,
           user_ids: [owner.id],
         },
       ]),
@@ -246,11 +256,16 @@ describe('phone alerts', () => {
       looking: true,
     });
     await drain(s, ws);
+    const [dana] = await rows<{ id: string }>(
+      admin(),
+      sql`select id from addon_outreach.profiles where workspace_id = ${ws} and username = 'dana.reyes.12'`,
+    );
     expect(await pushes(ws)).toEqual([
       {
         title: 'Dana Reyes wrote back',
         body: 'On Facebook. Your list for today has them, with drafts for your reply.',
-        path: `/app/w/${ws}/a/outreach?view=today`,
+        // "Your list for today has them": that list, at them (decision 202).
+        path: `/app/w/${ws}/a/outreach?view=today&net=facebook&part=list&item=${dana!.id}`,
         user_ids: [owner.id],
       },
     ]);
@@ -277,6 +292,7 @@ describe('phone alerts', () => {
       expect.objectContaining({
         title: '2 on your list for today',
         body: '2 replies. Open the extension on Facebook to start.',
+        path: `/app/w/${ws}/a/outreach?view=today&net=facebook&part=list`,
         user_ids: [owner.id],
       }),
     ]);
@@ -324,11 +340,17 @@ describe('posts asking for what the business offers', () => {
       ],
     });
     await drain(s, ws);
+    const [asking] = await rows<{ id: string }>(
+      admin(),
+      sql`select po.id from addon_outreach.posts po
+          join addon_outreach.profiles pr on pr.id = po.profile_id
+          where po.workspace_id = ${ws} and pr.name = 'Fast Person 2'`,
+    );
     expect(await pushes(ws)).toEqual([
       {
         title: 'Fast Person 2 is asking for what you offer',
         body: 'In Austin Small Business Owners. Looking for a CRM now. Answer it first: it’s at the top of your list for today.',
-        path: `/app/w/${ws}/a/outreach?view=today`,
+        path: `/app/w/${ws}/a/outreach?view=today&net=facebook&part=list&item=${asking!.id}`,
         user_ids: [owner.id],
       },
     ]);
@@ -372,7 +394,8 @@ describe('live status', () => {
       {
         title: 'Facebook showed a warning.',
         body: 'The extension stopped on Facebook for today.',
-        path: `/app/w/${ws}/a/outreach?view=live`,
+        // Today on the network that warned (decision 202).
+        path: `/app/w/${ws}/a/outreach?view=today&net=facebook`,
         user_ids: [owner.id],
       },
     ]);

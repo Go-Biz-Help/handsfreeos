@@ -53,6 +53,7 @@ import { Screen } from '@/components/shell/screen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { FlashItem } from '@/components/ui/flash-item';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { api, errorMessage, unwrap } from '@/lib/api';
@@ -721,131 +722,134 @@ function ItemCard({
       ? oneByOneWords(item.send)
       : null;
   return (
-    <Card className="gap-2 px-4 py-3.5" testID="today-item">
-      <View className="flex-row flex-wrap items-center gap-2">
-        {/* A partner's name stays words: partners have their own list and marks (decision 81). */}
-        <PersonName
-          who={{
-            profileId: item.partnerId ? null : item.profileId,
-            name: item.name,
-            url: item.profileUrl,
-            platform,
-            threadKey: item.threadKey,
-            personId: item.personId,
-            demoBooked: item.demoBooked,
-          }}
-        />
-        {item.playbookName ? (
-          <Badge variant="gray">
-            <Text>{item.playbookName}</Text>
-          </Badge>
-        ) : null}
-      </View>
-      {step ? <Note testID="today-step">{step}</Note> : null}
-      {item.why.length ? <Note>{item.why.join(' · ')}</Note> : null}
-      {item.kind === 'video' && !item.send ? <Note>{W.videoNext}</Note> : null}
-      {item.summary ? <Text className="text-[14px] leading-[20px]">{item.summary}</Text> : null}
-      {item.nextStep ? <Note>{`${W.nextStepLabel}: ${item.nextStep}`}</Note> : null}
-      {item.partnerHint && item.profileId && !item.partnerId && onPotential ? (
-        // The AI's check thought they look more like a partner (decision 130): the person decides.
-        <View className="gap-2 rounded-control bg-card-2 px-3 py-2" testID="today-partner-hint">
-          <Note>{W.person.partnerHint(item.partnerHint)}</Note>
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={Handshake}
-            onPress={() => onPotential(item.profileId!, item.name)}
-            testID="today-potential-partner"
-          >
-            {W.person.potentialPartner}
-          </Button>
-        </View>
-      ) : null}
-      {item.post ? (
-        // More shows the whole post when it's cut short (decision 141).
-        <PostQuote
-          post={item.post}
-          whole={item.postWhole}
-          className="rounded-control bg-card-2 px-3 py-2 text-[14px] leading-[20px]"
-          testID="today-post"
-        />
-      ) : null}
-      {item.recent.length ? (
-        <View className="gap-1">
-          <Note>{RECENT_WORDS.title}</Note>
-          <ChatBubbles
-            bubbles={recentBubbles(item.recent, Date.now())}
-            label={RECENT_WORDS.title}
-            testID="today-chat-so-far"
+    // A push about them, their post or their chat opens here, at this card (decision 202).
+    <FlashItem ids={[item.profileId, item.postId, item.chatId]}>
+      <Card className="gap-2 px-4 py-3.5" testID="today-item">
+        <View className="flex-row flex-wrap items-center gap-2">
+          {/* A partner's name stays words: partners have their own list and marks (decision 81). */}
+          <PersonName
+            who={{
+              profileId: item.partnerId ? null : item.profileId,
+              name: item.name,
+              url: item.profileUrl,
+              platform,
+              threadKey: item.threadKey,
+              personId: item.personId,
+              demoBooked: item.demoBooked,
+            }}
           />
+          {item.playbookName ? (
+            <Badge variant="gray">
+              <Text>{item.playbookName}</Text>
+            </Badge>
+          ) : null}
         </View>
-      ) : null}
-      {item.send ? (
-        <View className="gap-2" testID="today-send">
-          <Note>
-            {item.send.state === 'waiting'
-              ? comment
-                ? W.commentWaiting
-                : W.sentWaiting
-              : comment
-                ? W.commentOkd
-                : W.sentOkd}
-          </Note>
-          {alone ? <Note testID="today-send-alone">{alone}</Note> : null}
-          <Text
-            selectable
-            className="rounded-control bg-card-2 px-3 py-2 text-[14.5px] leading-[21px]"
-          >
-            {item.send.text}
-          </Text>
-        </View>
-      ) : null}
-      <View className="flex-row flex-wrap gap-2">
-        {item.send?.state === 'waiting' ? (
-          <>
+        {step ? <Note testID="today-step">{step}</Note> : null}
+        {item.why.length ? <Note>{item.why.join(' · ')}</Note> : null}
+        {item.kind === 'video' && !item.send ? <Note>{W.videoNext}</Note> : null}
+        {item.summary ? <Text className="text-[14px] leading-[20px]">{item.summary}</Text> : null}
+        {item.nextStep ? <Note>{`${W.nextStepLabel}: ${item.nextStep}`}</Note> : null}
+        {item.partnerHint && item.profileId && !item.partnerId && onPotential ? (
+          // The AI's check thought they look more like a partner (decision 130): the person decides.
+          <View className="gap-2 rounded-control bg-card-2 px-3 py-2" testID="today-partner-hint">
+            <Note>{W.person.partnerHint(item.partnerHint)}</Note>
             <Button
-              size="md"
-              icon={Check}
-              onPress={() => onOk(item.send!.sendId)}
-              testID="today-ok"
+              size="sm"
+              variant="secondary"
+              icon={Handshake}
+              onPress={() => onPotential(item.profileId!, item.name)}
+              testID="today-potential-partner"
             >
-              {W.ok}
+              {W.person.potentialPartner}
             </Button>
+          </View>
+        ) : null}
+        {item.post ? (
+          // More shows the whole post when it's cut short (decision 141).
+          <PostQuote
+            post={item.post}
+            whole={item.postWhole}
+            className="rounded-control bg-card-2 px-3 py-2 text-[14px] leading-[20px]"
+            testID="today-post"
+          />
+        ) : null}
+        {item.recent.length ? (
+          <View className="gap-1">
+            <Note>{RECENT_WORDS.title}</Note>
+            <ChatBubbles
+              bubbles={recentBubbles(item.recent, Date.now())}
+              label={RECENT_WORDS.title}
+              testID="today-chat-so-far"
+            />
+          </View>
+        ) : null}
+        {item.send ? (
+          <View className="gap-2" testID="today-send">
+            <Note>
+              {item.send.state === 'waiting'
+                ? comment
+                  ? W.commentWaiting
+                  : W.sentWaiting
+                : comment
+                  ? W.commentOkd
+                  : W.sentOkd}
+            </Note>
+            {alone ? <Note testID="today-send-alone">{alone}</Note> : null}
+            <Text
+              selectable
+              className="rounded-control bg-card-2 px-3 py-2 text-[14.5px] leading-[21px]"
+            >
+              {item.send.text}
+            </Text>
+          </View>
+        ) : null}
+        <View className="flex-row flex-wrap gap-2">
+          {item.send?.state === 'waiting' ? (
+            <>
+              <Button
+                size="md"
+                icon={Check}
+                onPress={() => onOk(item.send!.sendId)}
+                testID="today-ok"
+              >
+                {W.ok}
+              </Button>
+              <Button
+                size="md"
+                variant="ghost"
+                icon={X}
+                onPress={() => onSkip(item.send!.sendId)}
+                testID="today-skip"
+              >
+                {W.skip}
+              </Button>
+            </>
+          ) : null}
+          {underAPost(item.kind) && item.postId && !comment ? (
             <Button
               size="md"
               variant="ghost"
               icon={X}
-              onPress={() => onSkip(item.send!.sendId)}
-              testID="today-skip"
+              onPress={() => onNotForMe(item.postId!)}
+              testID="today-not-for-me"
             >
-              {W.skip}
+              {W.notForMe}
             </Button>
-          </>
-        ) : null}
-        {underAPost(item.kind) && item.postId && !comment ? (
-          <Button
-            size="md"
-            variant="ghost"
-            icon={X}
-            onPress={() => onNotForMe(item.postId!)}
-            testID="today-not-for-me"
-          >
-            {W.notForMe}
-          </Button>
-        ) : null}
-        {openAt ? (
-          <Button
-            size="md"
-            variant="ghost"
-            icon={ExternalLink}
-            onPress={() => openOutside(openAt.url)}
-            testID="today-open"
-          >
-            {openAt.words}
-          </Button>
-        ) : null}
-      </View>
-    </Card>
+          ) : null}
+          {openAt ? (
+            <Button
+              size="md"
+              variant="ghost"
+              icon={ExternalLink}
+              onPress={() => openOutside(openAt.url)}
+              testID="today-open"
+            >
+              {openAt.words}
+            </Button>
+          ) : null}
+        </View>
+      </Card>
+    </FlashItem>
   );
 }
 

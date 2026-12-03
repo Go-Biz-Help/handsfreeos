@@ -409,12 +409,13 @@ export const outreachAddon = defineAddon({
     // The whole add-on on the phone, under More (decision 44): one page with the web's tabs (`?view=`), so the pushes'
     // links (`?view=waiting`, `live`, `today`) open the phone's screens; Settings' part (`?part=`, decision 73) and the
     // network shown (`?net=`) with them; the code an ask waits on (`?view=code&ask=`, decision 82); a group's own page
-    // (`?view=groups&group=`, decision 103); and a playbook. Friends came to the phone with People's views (decision
-    // 128); the old Activity stays on the web, and its links open it.
+    // (`?view=groups&group=`, decision 103); the thing a push is about (`?item=`, decision 202), marked on Needs you
+    // or Today; and a playbook. Friends came to the phone with People's views (decision 128); the old Activity stays
+    // on the web, and its links open it.
     phone: [
       {
         path: '',
-        query: ['view', 'part', 'for', 'net', 'show', 'tag', 'q', 'ask', 'group'],
+        query: ['view', 'part', 'for', 'net', 'show', 'tag', 'q', 'ask', 'group', 'item'],
         web: { view: ['activity'] },
       },
       { path: 'playbooks/:playbookId' },

@@ -136,7 +136,11 @@ function ReferralCard({
       onGone();
     });
   return (
-    <Card className="space-y-3 p-5" data-testid={`today-refer-${r.referralId}`}>
+    <Card
+      className="space-y-3 p-5"
+      data-item={r.referralId}
+      data-testid={`today-refer-${r.referralId}`}
+    >
       <div className="space-y-1">
         <h3 className="text-[15px] font-semibold">{RW.refer(r.name)}</h3>
         <p className="text-[13px] text-text-2">{RW.blurb}</p>
@@ -316,7 +320,7 @@ function ReferAskCard({
       else onGone();
     });
   return (
-    <Card className="space-y-3 p-5" data-testid={`today-refer-ask-${a.askId}`}>
+    <Card className="space-y-3 p-5" data-item={a.askId} data-testid={`today-refer-ask-${a.askId}`}>
       <div className="space-y-1">
         <h3 className="text-[15px] font-semibold">{a.name}</h3>
         <p className="text-[13px] text-text-2">{RW.askBlurb(a.name, a.referred)}</p>
