@@ -4,6 +4,7 @@
  */
 import type { CrmSourceAdapter } from '@hfos/core/server';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
+import { createFreshsalesAdapter } from './freshsales';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
 
 export interface MigrationAdapters {
@@ -31,6 +32,8 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   }
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
+    // A pasted address and API key: nothing to configure here.
+    ['freshsales', createFreshsalesAdapter()],
   ]);
   return { get: (s) => byName.get(s), systems: [...byName.keys()], fake: null };
 }
