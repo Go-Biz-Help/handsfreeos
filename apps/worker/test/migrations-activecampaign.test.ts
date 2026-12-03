@@ -2,12 +2,14 @@
  * Reading ActiveCampaign, against a stand-in that answers the way its v3 API is documented to.
  *
  * No database: the adapter is the only thing under test, and `fetch` is the stand-in. What it holds is one
- * small account with something of everything: a contact on a tag, two lists and an account, custom fields
- * of two kinds, a deal that names only its account, tasks and notes on contacts, deals and other tasks, a draft
- * note and a note on an account (both left out), and 45 contacts so the walk takes three pages.
+ * small account with something of everything: a contact on a tag, two lists and an account, custom fields on
+ * contacts, deals and accounts with values on each, a deal that names only its account, tasks and notes on
+ * contacts, deals, accounts and other tasks, a draft note and a note on an activity entry (both left out), and
+ * 45 contacts so the walk takes three pages.
  */
 import {
   parseCanonical,
+  SourceRateLimitError,
   type CanonicalEnvelope,
   type MappingContext,
   type SourceConnection,
@@ -103,6 +105,42 @@ const fieldValues = [
   { id: '3', contact: '30', field: '1', value: 'X200' },
 ];
 const accounts = [{ id: '7', name: 'Acme Roofing', accountUrl: 'https://acme.test' }];
+const dealFields = [
+  {
+    id: '1',
+    fieldLabel: 'Forecast',
+    fieldType: 'date',
+    fieldOptions: null,
+    personalization: 'FORECAST',
+    isRequired: 0,
+    displayOrder: 1,
+  },
+  {
+    id: '2',
+    fieldLabel: 'Trades',
+    fieldType: 'multiselect',
+    fieldOptions: ['Roof', 'Siding'],
+    personalization: '',
+    isRequired: 1,
+    displayOrder: 2,
+  },
+];
+const accountFields = [
+  {
+    id: '1',
+    fieldLabel: 'Credit limit',
+    fieldType: 'currency',
+    fieldOptions: null,
+    personalization: 'CREDIT_LIMIT',
+    displayOrder: 1,
+  },
+];
+const dealValues = [
+  { id: '1', dealId: '100', customFieldId: 1, fieldValue: '2026-12-20' },
+  { id: '2', dealId: '100', customFieldId: 2, fieldValue: ['Roof', 'Siding'] },
+  { id: '3', dealId: '101', customFieldId: 1, fieldValue: '' },
+];
+const accountValues = [{ id: '1', accountId: '7', customFieldId: 1, fieldValue: 250000 }];
 const accountContacts = [{ id: '77', account: '7', contact: '1', jobTitle: 'Owner' }];
 const dealGroups = [{ id: '1', title: 'Sales', stages: ['2', '1'] }];
 const dealStages = [
@@ -210,6 +248,15 @@ const notes = [
     cdate: at(8),
     is_draft: '0',
   },
+  {
+    id: '305',
+    note: 'On an email they opened',
+    reltype: 'Activity',
+    relid: '900',
+    userid: '1',
+    cdate: at(8),
+    is_draft: '0',
+  },
 ];
 
 /** A list answered the documented way: `limit` and `offset`, and the total as a string under `meta`. */
@@ -280,12 +327,21 @@ function account(url: URL): unknown {
     return paged(url, 'notes', reltype ? notes.filter((n) => n.reltype === reltype) : notes);
   }
   if (path === '/automations') return paged(url, 'automations', [{ id: '1' }, { id: '2' }]);
-  if (path === '/dealCustomFieldMeta')
-    return {
-      dealCustomFieldMeta: [{ id: '1', fieldLabel: 'Forecast', fieldType: 'date' }],
-      meta: { total: 1 },
-    };
-  if (path === '/accountCustomFieldMeta') return { accountCustomFieldMeta: [], meta: { total: 0 } };
+  if (path === '/dealCustomFieldMeta') return paged(url, 'dealCustomFieldMeta', dealFields);
+  if (path === '/accountCustomFieldMeta')
+    return paged(url, 'accountCustomFieldMeta', accountFields);
+  if (path === '/dealCustomFieldData')
+    return paged(
+      url,
+      'dealCustomFieldData',
+      dealValues.filter((v) => v.dealId === q.get('filters[dealId]')),
+    );
+  if (path === '/accountCustomFieldData')
+    return paged(
+      url,
+      'accountCustomFieldData',
+      accountValues.filter((v) => v.accountId === q.get('filters[customerAccountId]')),
+    );
   return new Response('{"message":"No Result found"}', { status: 404 });
 }
 
@@ -310,12 +366,12 @@ function serve(
   return calls;
 }
 
-async function readAll(category: string) {
+async function readAll(category: string, reader = adapter) {
   const records: SourceRecord[] = [];
   let cursor: Record<string, unknown> | null = null;
   let pages = 0;
   for (;;) {
-    const page = await adapter.list(connection, scope, category, { cursor, limit: 100 });
+    const page = await reader.list(connection, scope, category, { cursor, limit: 100 });
     pages += 1;
     records.push(...page.records);
     if (page.done || !page.cursor) return { records, pages };
@@ -499,11 +555,35 @@ describe('reading the rest', () => {
     expect(shape(records[0]!).data).toMatchObject({ firstName: 'Dana', email: 'dana@acme.test' });
   });
 
-  it('brings contact fields with their choices, keyed the way their values are', async () => {
+  it('brings contact, deal and account fields with their choices, keyed the way their values are', async () => {
     serve(account);
     const { records } = await readAll('custom_fields');
+    expect(records.map((r) => r.objectId)).toEqual(['1', '2', 'deal-1', 'deal-2', 'account-1']);
     // What the engine reads back off the staged copy to match a value to its field.
     expect(records[1]!.payload).toMatchObject({ fieldKey: 'SERVICES', dataType: 'listbox' });
+    expect(records[3]!.payload).toMatchObject({ fieldKey: 'Trades', dataType: 'multiselect' });
+    expect(shape(records[0]!).data['appliesTo']).toBe('contact');
+    expect(shape(records[2]!).data).toMatchObject({
+      name: 'Forecast',
+      key: 'FORECAST',
+      type: 'date',
+      appliesTo: 'lead',
+      required: false,
+    });
+    expect(shape(records[3]!).data).toMatchObject({
+      name: 'Trades',
+      type: 'multi_choice',
+      options: ['Roof', 'Siding'],
+      required: true,
+      position: 2,
+      appliesTo: 'lead',
+    });
+    expect(shape(records[4]!).data).toMatchObject({
+      name: 'Credit limit',
+      key: 'CREDIT_LIMIT',
+      type: 'money',
+      appliesTo: 'company',
+    });
     expect(shape(records[0]!).data).toMatchObject({
       name: 'Unit model',
       key: 'UNIT_MODEL',
@@ -518,6 +598,14 @@ describe('reading the rest', () => {
     });
   });
 
+  it('reads no deal or account fields from a plan that has none, and carries on', async () => {
+    serve((url) =>
+      url.pathname.endsWith('CustomFieldMeta') ? new Response('{}', { status: 403 }) : account(url),
+    );
+    const { records } = await readAll('custom_fields');
+    expect(records.map((r) => r.objectId)).toEqual(['1', '2']);
+  });
+
   it('brings tags, then each list as a tag, and no template tags', async () => {
     serve(account);
     const { records } = await readAll('tags');
@@ -529,13 +617,43 @@ describe('reading the rest', () => {
     ]);
   });
 
-  it('brings accounts as companies', async () => {
-    serve(account);
+  const fieldsHere = new Map([
+    ['deal-1', { key: 'FORECAST', type: 'date' }],
+    ['deal-2', { key: 'Trades', type: 'multiselect' }],
+    ['account-1', { key: 'CREDIT_LIMIT', type: 'currency' }],
+  ]);
+
+  it('brings accounts as companies, with their custom values, money in dollars', async () => {
+    const calls = serve(account);
     const { records } = await readAll('companies');
-    expect(shape(records[0]!).data).toMatchObject({
+    const acme = shape(records[0]!, context(fieldsHere));
+    expect(acme.data).toMatchObject({
       name: 'Acme Roofing',
       website: 'https://acme.test',
+      customFields: { CREDIT_LIMIT: 2500 },
     });
+    expect(acme.warnings).toEqual([]);
+    expect(
+      calls
+        .filter((c) => c.url.pathname === '/api/3/accountCustomFieldData')
+        .map((c) => c.url.searchParams.get('filters[customerAccountId]')),
+    ).toEqual(['7']);
+    // Custom fields not ticked: the values stay behind, said once.
+    expect(shape(records[0]!).data['customFields']).toEqual({});
+    expect(shape(records[0]!).warnings.map((w) => w.code)).toEqual([
+      'mapping.unknown_custom_field',
+    ]);
+  });
+
+  it('asks for no record’s values when the account has no fields of that kind', async () => {
+    const calls = serve((url) =>
+      url.pathname.endsWith('CustomFieldMeta') ? paged(url, 'none', []) : account(url),
+    );
+    // Its own reader: the shared one remembers that the account above has fields.
+    const fresh = createActiveCampaignAdapter({ requestsPerSecond: Number.POSITIVE_INFINITY });
+    await readAll('companies', fresh);
+    await readAll('opportunities', fresh);
+    expect(calls.filter((c) => c.url.pathname.endsWith('CustomFieldData'))).toEqual([]);
   });
 
   it('brings pipelines with their stages in order', async () => {
@@ -550,47 +668,98 @@ describe('reading the rest', () => {
     });
   });
 
-  it('brings deals as leads, in cents, won or open, each on a customer', async () => {
-    serve(account);
+  it('brings deals as leads, in cents, won or open, on their contact and account', async () => {
+    const calls = serve(account);
     const { records } = await readAll('opportunities');
-    const won = shape(records[0]!);
+    const won = shape(records[0]!, context(fieldsHere));
     expect(won.data).toMatchObject({
       title: 'Roof job',
       valueCents: 45678,
       status: 'won',
       sourceStageId: '2',
       closedAt: at(9),
+      customFields: { FORECAST: '2026-12-20', Trades: ['Roof', 'Siding'] },
     });
     expect(won.relationships.map((r) => [r.role, r.objectId])).toEqual([
       ['contact', '1'],
+      ['company', '7'],
       ['pipeline', '1'],
       ['owner', '1'],
     ]);
-    // Only an account named: it goes on that account's first contact, and says so.
-    const onAccount = shape(records[1]!);
-    expect(onAccount.data).toMatchObject({ valueCents: 1000, status: 'open', closedAt: null });
-    expect(onAccount.relationships.find((r) => r.role === 'contact')?.objectId).toBe('1');
-    expect(onAccount.warnings.map((w) => w.code)).toEqual([
-      'mapping.lead_currency',
-      'mapping.lead_customer_from_account',
+    // Only an account named: it goes on that company, and nobody is guessed at.
+    const onAccount = shape(records[1]!, context(fieldsHere));
+    expect(onAccount.data).toMatchObject({
+      valueCents: 1000,
+      status: 'open',
+      closedAt: null,
+      customFields: {},
+    });
+    expect(onAccount.relationships.map((r) => [r.role, r.objectId])).toEqual([
+      ['company', '7'],
+      ['pipeline', '1'],
+      ['owner', '1'],
     ]);
+    expect(onAccount.warnings.map((w) => w.code)).toEqual(['mapping.lead_currency']);
+    expect(calls.filter((c) => c.url.pathname === '/api/3/accountContacts')).toEqual([]);
+    expect(
+      calls
+        .filter((c) => c.url.pathname === '/api/3/dealCustomFieldData')
+        .map((c) => c.url.searchParams.get('filters[dealId]')),
+    ).toEqual(['100', '101']);
   });
 
-  it('brings tasks, notes and the words on deals, each on the customer it is about', async () => {
+  it('never takes another deal’s values for this one’s, when a filter is ignored', async () => {
+    serve((url) =>
+      url.pathname === '/api/3/dealCustomFieldData'
+        ? paged(url, 'dealCustomFieldData', dealValues)
+        : account(url),
+    );
+    const { records } = await readAll('opportunities');
+    expect(records[0]!.payload['__fieldValues']).toEqual([
+      { field: 'deal-1', value: '2026-12-20' },
+      { field: 'deal-2', value: ['Roof', 'Siding'] },
+    ]);
+    expect(records[1]!.payload['__fieldValues']).toEqual([{ field: 'deal-1', value: '' }]);
+  });
+
+  it('brings tasks, notes and the words on deals, each on what it is about', async () => {
     serve(account);
     const { records } = await readAll('tasks');
     expect(records.map((r) => `${r.objectType}:${r.objectId}`)).toEqual([
       'task:200',
       'task:201',
       'note:300',
-      // 301 is on an account and 303 is a draft: neither comes.
+      'note:301',
       'note:302',
+      // 303 is a draft and 305 is on an activity entry: neither comes.
       'note:304',
       'deal_description:100',
     ]);
     const byId = new Map(records.map((r) => [`${r.objectType}:${r.objectId}`, shape(r)]));
     const contactOf = (e: CanonicalEnvelope) =>
       e.relationships.find((r) => r.role === 'contact')?.objectId;
+    const onWhat = (e: CanonicalEnvelope) =>
+      e.relationships.filter((r) => r.role !== 'owner').map((r) => [r.role, r.objectId]);
+    expect(onWhat(byId.get('task:200')!)).toEqual([['contact', '1']]);
+    expect(byId.get('task:200')!.relationships[0]!.required).toBe(true);
+    // On a deal: the lead, its customer and its company.
+    expect(onWhat(byId.get('task:201')!)).toEqual([
+      ['contact', '1'],
+      ['lead', '100'],
+      ['company', '7'],
+    ]);
+    expect(byId.get('task:201')!.relationships.find((r) => r.role === 'lead')).toMatchObject({
+      category: 'opportunities',
+      objectType: 'deal',
+    });
+    // On an account: the company.
+    expect(onWhat(byId.get('note:301')!)).toEqual([['company', '7']]);
+    expect(byId.get('note:301')!.data['body']).toBe('About the account');
+    expect(onWhat(byId.get('deal_description:100')!)).toEqual([
+      ['contact', '1'],
+      ['lead', '100'],
+      ['company', '7'],
+    ]);
     expect(byId.get('task:200')!.data).toMatchObject({ title: 'Call back', doneAt: null });
     expect(byId.get('task:200')!.data['dueAt']).toBe('2026-12-10T21:00:00.000Z');
     expect(byId.get('task:201')!.data).toMatchObject({
@@ -622,15 +791,16 @@ describe('reading the account honestly', () => {
       capability: 'ready',
     });
     expect(by.get('tags')).toMatchObject({ count: 4 });
-    expect(by.get('tasks')).toMatchObject({ count: 7, countQuality: 'estimated' });
+    // Two on contacts, two on deals and one on accounts.
+    expect(by.get('custom_fields')).toMatchObject({ count: 5, countQuality: 'complete' });
+    expect(by.get('tasks')).toMatchObject({ count: 8, countQuality: 'estimated' });
     expect(by.get('workflows')).toMatchObject({ count: 2, capability: 'not_imported' });
     expect(by.get('tags')!.findings!.map((f) => f.code)).toEqual(['activecampaign.lists_as_tags']);
-    expect(by.get('custom_fields')!.findings!.map((f) => f.code)).toEqual([
-      'activecampaign.other_fields_stay',
-    ]);
+    expect(by.get('custom_fields')!.findings).toEqual([]);
     expect(by.get('tasks')!.findings!.map((f) => f.code)).toEqual([
-      'activecampaign.account_notes_stay',
+      'activecampaign.activity_notes_stay',
     ]);
+    expect(by.get('tasks')!.findings![0]!.affectedCount).toBe(1);
   });
 
   it('reports a refusal as a refusal, not as an empty account', async () => {
@@ -659,6 +829,22 @@ describe('reading the account honestly', () => {
     const { records } = await readAll('users');
     expect(records).toHaveLength(1);
     expect(waits).toEqual([3000]);
+  });
+
+  it('hands a long wait back to the engine, for as long as ActiveCampaign asked', async () => {
+    serve(() => new Response('', { status: 429, headers: { 'retry-after': '120' } }));
+    const refused = await readAll('users').catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(SourceRateLimitError);
+    expect((refused as SourceRateLimitError).retryAfterMs).toBe(120_000);
+    expect(waits).toEqual([]);
+  });
+
+  it('hands the batch back when ActiveCampaign keeps saying wait', async () => {
+    serve(() => new Response('', { status: 429, headers: { 'retry-after': '1' } }));
+    const refused = await readAll('users').catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(SourceRateLimitError);
+    expect((refused as SourceRateLimitError).retryAfterMs).toBe(30_000);
+    expect(waits).toEqual([1000, 1000, 1000]);
   });
 
   it('stops a batch, rather than counting forever, when a list ignores where to start', async () => {

@@ -10,11 +10,13 @@
  * they see, and it never expires. The URL is the account (`https://acme.api-us1.com`), so it is what the
  * connection is known by, and the key is the only thing sealed.
  *
- * **What comes across.** The team (users), contact custom fields, tags, lists, accounts (as companies),
- * contacts, pipelines and their stages, deals (as leads), and tasks and notes. A list is not something
- * HandsFreeOS has: a contact on one gets a tag named after it ("List: Newsletter"), and one who unsubscribed
- * from every list they were on comes across not wanting email. Deal and account custom fields, notes on
- * accounts and the automations are counted and said out loud, not brought.
+ * **What comes across.** The team (users), custom fields on contacts, deals and accounts with their values,
+ * tags, lists, accounts (as companies), contacts, pipelines and their stages, deals (as leads, on their contact
+ * and their account), and tasks and notes (on the contact, deal or account they were written on). A list is
+ * not something HandsFreeOS has: a contact on one gets a tag named after it ("List: Newsletter"), and one who
+ * unsubscribed from every list they were on comes across not wanting email. Notes on a contact's activity
+ * entries and the automations are counted and said out loud, not brought. ActiveCampaign's API has no files
+ * kept on records to bring.
  *
  * **What is verified and what is not.** The paths, fields and limits follow ActiveCampaign's published v3
  * reference (developers.activecampaign.com, read 3 Dec 2026). It has not been run against a real account from
@@ -24,8 +26,9 @@
  * batch outright when a page ends where the last one did. Every call in this file is a GET.
  *
  * **Its budget.** ActiveCampaign allows five requests a second per account, shared with whatever else the
- * business has plugged in. This stays at four, across every batch in the process, and waits out a 429 for as
- * long as the answer asks.
+ * business has plugged in. This stays at four, across every batch in the process, and waits out a short 429
+ * for as long as the answer asks. One that keeps saying wait hands the batch back to the engine to try later
+ * (`SourceRateLimitError`), rather than holding the loop that also sends the business's texts and emails.
  */
 import { createHash } from 'node:crypto';
 import type {
@@ -42,16 +45,23 @@ import type {
   SourcePage,
   SourceRecord,
 } from '@hfos/core/server';
-import { CANONICAL_SCHEMA_VERSION, migrationCategory, releaseCapability } from '@hfos/core/server';
+import {
+  CANONICAL_SCHEMA_VERSION,
+  migrationCategory,
+  releaseCapability,
+  SourceRateLimitError,
+} from '@hfos/core/server';
 import { htmlToText, nameCase } from './gohighlevel';
 
-export const AC_ADAPTER_VERSION = '1.0.0';
+export const AC_ADAPTER_VERSION = '1.1.0';
 const SYSTEM = 'activecampaign';
 
 /** Under ActiveCampaign's five a second, so the business's own tools keep working while it moves. */
 const REQUESTS_PER_SECOND = 4;
-/** How many times one request is asked again after a 429 before the batch is left to its own backoff. */
-const RATE_LIMIT_TRIES = 6;
+/** How many times one request is asked, in all, through 429s before the batch goes back to the engine. */
+const RATE_LIMIT_TRIES = 4;
+/** The longest one 429 is waited out here. A longer wait is the engine's to do, with the batch put back. */
+const LONGEST_WAIT_MS = 10_000;
 /** How many times a request that timed out or dropped is asked, in all, before the page fails. */
 const NETWORK_TRIES = 3;
 /** The most lists give in one answer. */
@@ -205,7 +215,7 @@ const fieldKeyOf = (raw: Record<string, unknown>): string =>
  */
 const PROBES: Readonly<Record<string, readonly string[]>> = {
   users: ['/users'],
-  custom_fields: ['/fields'],
+  custom_fields: ['/fields', '/dealCustomFieldMeta', '/accountCustomFieldMeta'],
   tags: ['/tags', '/lists'],
   companies: ['/accounts'],
   contacts: ['/contacts'],
@@ -280,14 +290,14 @@ export function createActiveCampaignAdapter(options: ActiveCampaignOptions = {})
                   : res.status >= 300 && res.status < 400
                     ? 'redirected'
                     : 'http_error';
-        // Seconds, as ActiveCampaign sends it (30, usually); capped so one answer cannot park a batch past its lease.
+        // Seconds, as ActiveCampaign sends it. Kept whole: `call` decides what is waited here and what is not.
         const retryAfter = Number(res.headers.get('retry-after'));
         throw new AcError(
           `ActiveCampaign answered ${res.status}${body ? `: ${body.slice(0, 200)}` : ''}`,
           res.status,
           code,
           Number.isFinite(retryAfter) && retryAfter > 0
-            ? Math.min(retryAfter * 1000, 30_000)
+            ? Math.min(retryAfter * 1000, 3_600_000)
             : undefined,
         );
       }
@@ -298,9 +308,10 @@ export function createActiveCampaignAdapter(options: ActiveCampaignOptions = {})
   };
 
   /**
-   * One GET, waiting out the rate limit rather than failing on it, and asking again a couple of times when a
+   * One GET, waiting out a short rate limit rather than failing on it, and asking again a couple of times when a
    * request timed out or the answer was a busy 502, 503 or 504. Every call here is a read, so asking twice
-   * changes nothing over there.
+   * changes nothing over there. A 429 that asks for longer than we wait here, or keeps coming, puts the batch
+   * back in the engine's queue for as long as ActiveCampaign asked, and is not counted as a failed try.
    */
   const call = async <T>(
     account: Account,
@@ -318,9 +329,14 @@ export function createActiveCampaignAdapter(options: ActiveCampaignOptions = {})
           await sleep(2_000 * attempt);
           continue;
         }
-        if (!(e instanceof AcError) || err.code !== 'rate_limited' || attempt >= RATE_LIMIT_TRIES)
-          throw e;
-        await sleep(err.retryAfterMs ?? 2_000 * attempt);
+        if (!(e instanceof AcError) || err.code !== 'rate_limited') throw e;
+        const wait = err.retryAfterMs ?? 2_000 * attempt;
+        if (attempt >= RATE_LIMIT_TRIES || wait > LONGEST_WAIT_MS)
+          throw new SourceRateLimitError(
+            'ActiveCampaign asked us to slow down. The move picks up again on its own.',
+            Math.max(wait, 30_000),
+          );
+        await sleep(wait);
       }
     }
   };
@@ -633,27 +649,138 @@ export function createActiveCampaignAdapter(options: ActiveCampaignOptions = {})
   };
 
   /**
-   * Contact custom fields, each with its options. Only the contact's: a deal's or an account's fields have
-   * nowhere to put their values here yet, so they are counted at the scan and said out loud instead.
+   * Custom fields: the contact's, then the deal's (fields on a lead here), then the account's (on a company),
+   * each with its options. A deal's and an account's are kept apart from a contact's by their ids (`deal-1`,
+   * `account-1`), because ActiveCampaign numbers each kind from one. A plan without deals or accounts refuses
+   * their fields, and that is no fields of that kind rather than a failed move.
    *
    * `fieldKey` and `dataType` ride on the payload under those names because the engine reads them back off the
-   * staged copy to tell a contact's values which field each belongs to (engine/run.ts `mappingContext`).
+   * staged copy to tell a record's values which field each belongs to (engine/run.ts `mappingContext`).
    */
-  const fieldPage = (account: Account, options: ListOptions) =>
-    plainPage(account, '/fields', 'fields', 'custom_field', options, (raw, body) => {
-      const id = asString(raw['id']);
-      const choices = rowsOf(body['fieldOptions'])
-        .filter((o) => asString(o['field']) === id)
-        .sort((a, b) => Number(a['orderid'] ?? 0) - Number(b['orderid'] ?? 0))
-        .map((o) => asString(o['value']) ?? asString(o['label']))
-        .filter((o): o is string => !!o);
-      return {
-        ...raw,
-        fieldKey: fieldKeyOf(raw),
-        dataType: asString(raw['type']) ?? 'text',
-        __options: choices,
-      };
-    });
+  const fieldPage = async (account: Account, options: ListOptions): Promise<SourcePage> => {
+    const cursor = (options.cursor ?? {}) as OffsetCursor & { on?: 'contact' | 'deal' | 'account' };
+    const on = cursor.on ?? 'contact';
+    const { on: _on, ...at } = cursor;
+    const pageOptions = { ...options, cursor: at.offset !== undefined ? { ...at } : null };
+    const got: SourcePage =
+      on === 'contact'
+        ? await plainPage(
+            account,
+            '/fields',
+            'fields',
+            'custom_field',
+            pageOptions,
+            (raw, body) => {
+              const id = asString(raw['id']);
+              const choices = rowsOf(body['fieldOptions'])
+                .filter((o) => asString(o['field']) === id)
+                .sort((a, b) => Number(a['orderid'] ?? 0) - Number(b['orderid'] ?? 0))
+                .map((o) => asString(o['value']) ?? asString(o['label']))
+                .filter((o): o is string => !!o);
+              return {
+                ...raw,
+                fieldKey: fieldKeyOf(raw),
+                dataType: asString(raw['type']) ?? 'text',
+                __options: choices,
+              };
+            },
+          )
+        : ((await softly(
+            plainPage(
+              account,
+              `/${on}CustomFieldMeta`,
+              `${on}CustomFieldMeta`,
+              'custom_field',
+              pageOptions,
+              (raw) => ({
+                ...raw,
+                fieldKey:
+                  asString(raw['personalization']) ??
+                  asString(raw['fieldLabel']) ??
+                  `${on}_field_${asString(raw['id']) ?? 'unknown'}`,
+                dataType: asString(raw['fieldType']) ?? 'text',
+                __options: (Array.isArray(raw['fieldOptions']) ? raw['fieldOptions'] : [])
+                  .map(asString)
+                  .filter((o): o is string => !!o),
+                __appliesTo: on === 'deal' ? 'lead' : 'company',
+              }),
+              (raw) => (asString(raw['id']) ? `${on}-${asString(raw['id'])}` : null),
+            ),
+            null,
+          )) ?? { records: [], cursor: null, done: true });
+    if (!got.done)
+      return { ...got, cursor: { ...(got.cursor ?? {}), on } as Record<string, unknown> };
+    const next = on === 'contact' ? 'deal' : on === 'deal' ? 'account' : null;
+    return next ? { ...got, cursor: { on: next }, done: false } : got;
+  };
+
+  /**
+   * Whether the account has custom fields on deals and on accounts, remembered for a few minutes. Their values
+   * are asked for one record at a time (the only way ActiveCampaign hands them over), so an account with none
+   * is not asked once per deal for nothing.
+   */
+  const otherFields = new Map<string, { at: number; deal: number; account: number }>();
+  const otherFieldsOf = async (account: Account) => {
+    const known = otherFields.get(account.host);
+    if (known && Date.now() - known.at < NAMES_TTL_MS) return known;
+    const got = {
+      at: Date.now(),
+      deal: (await countOf(account, '/dealCustomFieldMeta')) ?? 0,
+      account: (await countOf(account, '/accountCustomFieldMeta')) ?? 0,
+    };
+    otherFields.set(account.host, got);
+    return got;
+  };
+
+  /**
+   * One deal's or one account's custom-field values, each kept by the field it belongs to as that field is known
+   * here (`deal-1`, `account-1`). A row for another record (a filter the API ignored) is never taken for this
+   * one's, and stops the asking.
+   */
+  const valuesOf = async (
+    account: Account,
+    kind: 'deal' | 'account',
+    id: string,
+  ): Promise<{ field: string; value: unknown }[]> => {
+    const path =
+      kind === 'deal'
+        ? withQuery('/dealCustomFieldData', { 'filters[dealId]': id })
+        : withQuery('/accountCustomFieldData', { 'filters[customerAccountId]': id });
+    const listKey = `${kind}CustomFieldData`;
+    const out: { field: string; value: unknown }[] = [];
+    let at: OffsetCursor | null = null;
+    for (let pages = 0; pages < 5; pages++) {
+      const got: Awaited<ReturnType<typeof offsetPage>> | null = await softly(
+        offsetPage(account, path, listKey, at),
+        null,
+      );
+      if (!got) break;
+      let strangers = false;
+      for (const v of got.list) {
+        if (asString(v[kind === 'deal' ? 'dealId' : 'accountId']) !== id) {
+          strangers = true;
+          continue;
+        }
+        const field =
+          asString(v['customFieldId']) ?? asString(v[`${kind}CustomFieldMetumId`]) ?? null;
+        if (field) out.push({ field: `${kind}-${field}`, value: v['fieldValue'] });
+      }
+      if (strangers || got.done || !got.next) break;
+      at = got.next;
+    }
+    return out;
+  };
+
+  /** Accounts, each with its custom values when the account has fields on accounts at all. */
+  const companyPage = async (account: Account, options: ListOptions): Promise<SourcePage> => {
+    const got = await plainPage(account, '/accounts', 'accounts', 'company', options);
+    if ((await otherFieldsOf(account)).account === 0) return got;
+    const records = await inPool(got.records, CONCURRENCY, async (r) => ({
+      ...r,
+      payload: { ...r.payload, __fieldValues: await valuesOf(account, 'account', r.objectId) },
+    }));
+    return { ...got, records };
+  };
 
   /**
    * Tags, then lists. A list is not something HandsFreeOS has; each one becomes a tag of its own name, so the
@@ -742,65 +869,56 @@ export function createActiveCampaignAdapter(options: ActiveCampaignOptions = {})
     return { ...got, records };
   };
 
-  /** The first contact on an account, for a deal that names only the account. Remembered for the page. */
-  const firstContactOf = (account: Account, memo: Map<string, Promise<string | null>>) => {
-    return (accountId: string): Promise<string | null> => {
-      let got = memo.get(accountId);
-      if (!got) {
-        got = softly(
-          call<Record<string, unknown>>(
-            account,
-            withQuery('/accountContacts', { 'filters[account]': accountId, limit: 1 }),
-          ).then((b) => idOf(rowsOf(b['accountContacts'])[0]?.['contact'])),
-          null,
-        );
-        memo.set(accountId, got);
-      }
-      return got;
-    };
-  };
-
-  /** Deals, each with the customer it is for: its contact, or the first contact on its account. */
-  const dealPage = async (account: Account, options: ListOptions): Promise<SourcePage> => {
+  /**
+   * Deals, each with its custom values when the account has fields on deals at all. A deal goes on its contact
+   * and on its account, each when it names one; one that names only an account goes on that company here.
+   */
+  const dealPage = async (
+    account: Account,
+    options: ListOptions,
+    withValues = true,
+  ): Promise<SourcePage> => {
     // Deals the business can no longer see over there come back as an id and a title, marked disabled.
     const got = await plainPage(account, '/deals', 'deals', 'deal', options);
-    const firstOf = firstContactOf(account, new Map());
-    const records = await inPool(got.records, CONCURRENCY, async (r) => {
-      const contact = idOf(r.payload['contact']);
-      if (contact) return r;
-      const onAccount = idOf(r.payload['account']) ?? idOf(r.payload['organization']);
-      const found = onAccount ? await firstOf(onAccount) : null;
-      return found
-        ? { ...r, payload: { ...r.payload, __contactId: found, __fromAccount: true } }
-        : r;
-    });
+    if (!withValues || (await otherFieldsOf(account)).deal === 0) return got;
+    const records = await inPool(got.records, CONCURRENCY, async (r) => ({
+      ...r,
+      payload: { ...r.payload, __fieldValues: await valuesOf(account, 'deal', r.objectId) },
+    }));
     return { ...got, records };
   };
 
   /**
-   * What a task or note is about, as the customer it belongs on. A contact's is theirs; a deal's belongs on the
-   * deal's customer and says which deal; a note on a task belongs wherever the task does. Notes on an account or
-   * an activity have no customer to go on, and are left out (the scan counts them and says so).
+   * What a task or note is about, as the records it belongs on here. A contact's is theirs; a deal's goes on the
+   * lead, and on the deal's contact and account; an account's goes on the company; a note on a task goes wherever
+   * the task does. Notes on a contact's activity entries have nowhere to go, and are left out (the scan counts
+   * them and says so).
    */
+  interface About {
+    readonly contact: string | null;
+    readonly lead: string | null;
+    readonly company: string | null;
+    readonly dealTitle: string | null;
+  }
   const aboutResolver = (account: Account) => {
-    const deals = new Map<string, Promise<{ contact: string | null; title: string | null }>>();
+    const deals = new Map<
+      string,
+      Promise<{ contact: string | null; company: string | null; title: string | null }>
+    >();
     const tasks = new Map<string, Promise<{ reltype: string | null; relid: string | null }>>();
-    const firstOf = firstContactOf(account, new Map());
     const deal = (id: string) => {
       let got = deals.get(id);
       if (!got) {
         got = softly(
-          call<Record<string, unknown>>(account, `/deals/${encodeURIComponent(id)}`).then(
-            async (b) => {
-              const d = (b['deal'] ?? {}) as Record<string, unknown>;
-              const onAccount = idOf(d['account']) ?? idOf(d['organization']);
-              return {
-                contact: idOf(d['contact']) ?? (onAccount ? await firstOf(onAccount) : null),
-                title: asString(d['title']),
-              };
-            },
-          ),
-          { contact: null, title: null },
+          call<Record<string, unknown>>(account, `/deals/${encodeURIComponent(id)}`).then((b) => {
+            const d = (b['deal'] ?? {}) as Record<string, unknown>;
+            return {
+              contact: idOf(d['contact']),
+              company: idOf(d['account']) ?? idOf(d['organization']),
+              title: asString(d['title']),
+            };
+          }),
+          { contact: null, company: null, title: null },
         );
         deals.set(id, got);
       }
@@ -822,17 +940,19 @@ export function createActiveCampaignAdapter(options: ActiveCampaignOptions = {})
       }
       return got;
     };
+    const nobody: About = { contact: null, lead: null, company: null, dealTitle: null };
     const about = async (
       reltype: string | null,
       relid: string | null,
       depth = 0,
-    ): Promise<{ contact: string | null; dealTitle: string | null } | null> => {
+    ): Promise<About | null> => {
       if (!relid) return null;
       const kind = (reltype ?? '').toLowerCase();
-      if (kind === 'subscriber' || kind === 'contact') return { contact: relid, dealTitle: null };
+      if (kind === 'subscriber' || kind === 'contact') return { ...nobody, contact: relid };
+      if (kind === 'customeraccount' || kind === 'account') return { ...nobody, company: relid };
       if (kind === 'deal') {
         const d = await deal(relid);
-        return { contact: d.contact, dealTitle: d.title };
+        return { contact: d.contact, lead: relid, company: d.company, dealTitle: d.title };
       }
       if ((kind === 'dealtask' || kind === 'deal-task') && depth === 0) {
         const t = await task(relid);
@@ -843,10 +963,18 @@ export function createActiveCampaignAdapter(options: ActiveCampaignOptions = {})
     return about;
   };
 
+  /** What a task or note was found to be about, as the payload carries it to its mapper. */
+  const aboutPayload = (on: About | null) => ({
+    __contactId: on?.contact ?? null,
+    __leadId: on?.lead ?? null,
+    __companyId: on?.company ?? null,
+    __dealTitle: on?.dealTitle ?? null,
+  });
+
   /**
    * Tasks, then notes, then the descriptions written on deals — all of them "what somebody wrote down and what
    * they still have to do", which is the one category here. A lead here has no description of its own, so a
-   * deal's comes across as a note on its customer, named for the deal.
+   * deal's comes across as a note on the lead and its customer, named for the deal.
    */
   const taskPage = async (account: Account, options: ListOptions): Promise<SourcePage> => {
     const cursor = (options.cursor ?? {}) as OffsetCursor & {
@@ -878,7 +1006,7 @@ export function createActiveCampaignAdapter(options: ActiveCampaignOptions = {})
         return {
           ...r,
           parentObjectId: on?.contact ?? null,
-          payload: { ...r.payload, __contactId: on?.contact ?? null, __dealTitle: on?.dealTitle },
+          payload: { ...r.payload, ...aboutPayload(on) },
         };
       });
       return onward(got, 'notes', records);
@@ -889,25 +1017,25 @@ export function createActiveCampaignAdapter(options: ActiveCampaignOptions = {})
       const records = (
         await inPool(kept, CONCURRENCY, async (r) => {
           const on = await about(asString(r.payload['reltype']), idOf(r.payload['relid']));
-          // A note on an account or an activity: nobody here for it to go on.
+          // A note on a contact's activity entry: nothing here for it to go on.
           if (!on) return null;
           return {
             ...r,
             parentObjectId: on.contact,
-            payload: { ...r.payload, __contactId: on.contact, __dealTitle: on.dealTitle },
+            payload: { ...r.payload, ...aboutPayload(on) },
           };
         })
       ).filter((r): r is NonNullable<typeof r> => !!r);
       return onward(got, 'descriptions', records);
     }
-    // The deals again, for the words written on them.
-    const got = await dealPage(account, pageOptions);
+    // The deals again, for the words written on them. Their custom values are not wanted for that.
+    const got = await dealPage(account, pageOptions, false);
     const records = got.records
       .filter((r) => plainText(r.payload['description']))
       .map((r) => ({
         ...r,
         objectType: 'deal_description',
-        parentObjectId: idOf(r.payload['contact']) ?? asString(r.payload['__contactId']),
+        parentObjectId: idOf(r.payload['contact']),
       }));
     return onward(got, null, records);
   };
@@ -958,7 +1086,9 @@ export function createActiveCampaignAdapter(options: ActiveCampaignOptions = {})
       if (typeof total === 'number') return total;
       const listKey = Object.keys(body).find((k) => k !== 'meta' && Array.isArray(body[k]));
       return listKey ? (body[listKey] as unknown[]).length : 0;
-    } catch {
+    } catch (e) {
+      // Being told to wait is not "none": the batch goes back to wait, rather than reading on without them.
+      if (e instanceof SourceRateLimitError) throw e;
       return null;
     }
   };
@@ -981,36 +1111,19 @@ export function createActiveCampaignAdapter(options: ActiveCampaignOptions = {})
           affectedCount: lists,
         });
     }
-    if (category === 'custom_fields') {
-      const deal = (await countOf(account, '/dealCustomFieldMeta')) ?? 0;
-      const acct = (await countOf(account, '/accountCustomFieldMeta')) ?? 0;
-      if (deal + acct > 0)
-        out.push({
-          code: 'activecampaign.other_fields_stay',
-          capability: 'not_supported',
-          severity: 'review',
-          summary:
-            'Custom fields on deals and accounts stay in ActiveCampaign. Contact fields come across.',
-          whatImports: 'Every contact custom field, and each contact’s values in it.',
-          whatChanges:
-            'Fields here hold their values on customers. Export your deal and account fields from ActiveCampaign before you close it if you need them.',
-          affectedCount: deal + acct,
-          detail: { dealFields: deal, accountFields: acct },
-        });
-    }
     if (category === 'tasks') {
-      const onAccounts =
-        (await countOf(account, '/notes?filters%5Breltype%5D=CustomerAccount')) ?? 0;
-      if (onAccounts > 0)
+      const onActivities = (await countOf(account, '/notes?filters%5Breltype%5D=Activity')) ?? 0;
+      if (onActivities > 0)
         out.push({
-          code: 'activecampaign.account_notes_stay',
+          code: 'activecampaign.activity_notes_stay',
           capability: 'not_supported',
           severity: 'review',
-          summary: `${onAccounts === 1 ? 'A note' : `${onAccounts} notes`} written on accounts stay in ActiveCampaign.`,
-          whatImports: 'Notes on contacts and deals, on the customer they are about.',
+          summary: `${onActivities === 1 ? 'A note' : `${onActivities} notes`} written on entries in a contact’s activity stay in ActiveCampaign.`,
+          whatImports:
+            'Notes on contacts, deals and accounts, on the customer, lead or company they are about.',
           whatChanges:
-            'A note here belongs to a customer, and a note on an account is not about any one of them.',
-          affectedCount: onAccounts,
+            'A note here belongs to a customer, a lead or a company. ActiveCampaign doesn’t say which contact an activity entry was for, so these have nowhere to go.',
+          affectedCount: onActivities,
         });
     }
     return out;
@@ -1240,7 +1353,7 @@ export function createActiveCampaignAdapter(options: ActiveCampaignOptions = {})
             detail: { message: (e as Error).message.slice(0, 200), status: err.status ?? null },
           });
         }
-        // Drafts and notes on accounts are counted and left out; the words on deals come and are not counted.
+        // Drafts and notes on activity entries are counted and left out; the words on deals come and are not.
         if (category === 'tasks' && quality === 'complete') quality = 'estimated';
         yield {
           category,
@@ -1263,7 +1376,7 @@ export function createActiveCampaignAdapter(options: ActiveCampaignOptions = {})
         case 'tags':
           return tagPage(account, options);
         case 'companies':
-          return plainPage(account, '/accounts', 'accounts', 'company', options);
+          return companyPage(account, options);
         case 'contacts':
           return contactPage(account, options);
         case 'pipelines':
@@ -1367,7 +1480,7 @@ const owner = (id: string | null): CanonicalEnvelope['relationships'] =>
   id
     ? [{ category: 'users', objectType: 'user', objectId: id, role: 'owner', required: false }]
     : [];
-const customer = (id: string | null): CanonicalEnvelope['relationships'] =>
+const customer = (id: string | null, required = true): CanonicalEnvelope['relationships'] =>
   id
     ? [
         {
@@ -1375,10 +1488,84 @@ const customer = (id: string | null): CanonicalEnvelope['relationships'] =>
           objectType: 'contact',
           objectId: id,
           role: 'contact',
-          required: true,
+          required,
         },
       ]
     : [];
+const onCompany = (id: string | null): CanonicalEnvelope['relationships'] =>
+  id
+    ? [
+        {
+          category: 'companies',
+          objectType: 'company',
+          objectId: id,
+          role: 'company',
+          required: false,
+        },
+      ]
+    : [];
+const onLead = (id: string | null): CanonicalEnvelope['relationships'] =>
+  id
+    ? [
+        {
+          category: 'opportunities',
+          objectType: 'deal',
+          objectId: id,
+          role: 'lead',
+          required: false,
+        },
+      ]
+    : [];
+/**
+ * What a task or a note belongs on: its contact, its lead and its company, each when there is one. Any one of
+ * them is enough here, so none is required while another is named.
+ */
+const belongsOn = (contact: string | null, lead: string | null, company: string | null) => [
+  ...customer(contact, !lead && !company),
+  ...onLead(lead),
+  ...onCompany(company),
+];
+
+/**
+ * A record's custom values, keyed the way their fields came across, from the `__fieldValues` the walk put on it.
+ * Only for fields that came: with Custom fields not ticked none did, and that is said once on the record.
+ * A deal's and an account's money is in cents over there and in dollars here.
+ */
+function customValuesOf(
+  p: Record<string, unknown>,
+  context: MappingContext,
+  warnings: Warning[],
+  whose: 'Customers’' | 'Leads’' | 'Companies’',
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  let leftOut = false;
+  for (const v of (Array.isArray(p['__fieldValues']) ? p['__fieldValues'] : []) as {
+    field?: string;
+    value?: unknown;
+  }[]) {
+    if (v.value === null || v.value === undefined || v.value === '') continue;
+    if (Array.isArray(v.value) && v.value.length === 0) continue;
+    const known = v.field ? context.customFields.get(v.field) : undefined;
+    if (!known) {
+      leftOut = true;
+      continue;
+    }
+    const inCents = whose !== 'Customers’' && known.type === 'currency';
+    const n = inCents ? Number(v.value) : NaN;
+    out[known.key] = inCents
+      ? Number.isFinite(n)
+        ? Math.round(n) / 100
+        : v.value
+      : fieldValueOf(known.type, v.value);
+  }
+  if (leftOut)
+    warnings.push({
+      code: 'mapping.unknown_custom_field',
+      field: 'customFields',
+      message: `${whose} custom info was left out, because Custom fields wasn’t ticked. Tick it on your next move to bring it.`,
+    });
+  return out;
+}
 
 function userEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
   const p = record.payload;
@@ -1400,10 +1587,19 @@ function userEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
   );
 }
 
+/** What a deal's or an account's field is on here. A contact's field carries none, and is a customer's. */
+const APPLIES_TO: Readonly<Record<string, 'contact' | 'lead' | 'company'>> = {
+  lead: 'lead',
+  company: 'company',
+};
+
 function customFieldEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
   const p = record.payload;
-  const raw = asString(p['type']) ?? '';
+  // A contact's field says `type`; a deal's and an account's say `fieldType`.
+  const raw = asString(p['type']) ?? asString(p['fieldType']) ?? '';
   const type = FIELD_TYPES[raw];
+  const required = asString(p['isrequired']) ?? asString(p['isRequired']);
+  const position = Number(p['ordernum'] ?? p['displayOrder'] ?? 0);
   const warnings: Warning[] = type
     ? []
     : [
@@ -1419,13 +1615,15 @@ function customFieldEnvelope(record: SourceRecord, context: MappingContext): Can
     'custom_field',
     'custom_fields',
     {
-      name: asString(p['title']) ?? 'Unnamed field',
+      name: (asString(p['title']) ?? asString(p['fieldLabel']) ?? 'Unnamed field').slice(0, 1000),
       key: asString(p['fieldKey']) ?? fieldKeyOf(p),
       type: type ?? 'text',
-      options: (Array.isArray(p['__options']) ? p['__options'] : []).map(String).slice(0, 500),
-      required: asString(p['isrequired']) === '1',
-      position: Math.min(10_000, Math.max(0, Math.round(Number(p['ordernum'] ?? 0) || 0))),
-      appliesTo: 'contact',
+      options: (Array.isArray(p['__options']) ? p['__options'] : [])
+        .map((o) => String(o).slice(0, 200))
+        .slice(0, 500),
+      required: required === '1' || required === 'true' || p['isRequired'] === true,
+      position: Math.min(10_000, Math.max(0, Math.round(position) || 0)),
+      appliesTo: APPLIES_TO[asString(p['__appliesTo']) ?? ''] ?? 'contact',
     },
     leftovers(p, [
       'id',
@@ -1439,6 +1637,14 @@ function customFieldEnvelope(record: SourceRecord, context: MappingContext): Can
       'dataType',
       'cdate',
       'udate',
+      'fieldLabel',
+      'fieldType',
+      'fieldOptions',
+      'isRequired',
+      'displayOrder',
+      'personalization',
+      'createdTimestamp',
+      'updatedTimestamp',
     ]),
     warnings,
   );
@@ -1461,6 +1667,16 @@ function tagEnvelope(record: SourceRecord, context: MappingContext): CanonicalEn
 function companyEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
   const p = record.payload;
   const name = asString(p['name']);
+  const warnings: Warning[] = name
+    ? []
+    : [
+        {
+          code: 'mapping.company_without_name',
+          field: 'name',
+          message: 'This account had no name in ActiveCampaign.',
+        },
+      ];
+  const customFields = customValuesOf(p, context, warnings, 'Companies’');
   return envelopeOf(
     record,
     context,
@@ -1473,7 +1689,7 @@ function companyEnvelope(record: SourceRecord, context: MappingContext): Canonic
       website: asString(p['accountUrl'])?.slice(0, 400) ?? null,
       address: null,
       tags: [],
-      customFields: {},
+      customFields,
     },
     leftovers(p, [
       'id',
@@ -1484,15 +1700,7 @@ function companyEnvelope(record: SourceRecord, context: MappingContext): Canonic
       'contactCount',
       'dealCount',
     ]),
-    name
-      ? []
-      : [
-          {
-            code: 'mapping.company_without_name',
-            field: 'name',
-            message: 'This account had no name in ActiveCampaign.',
-          },
-        ],
+    warnings,
   );
 }
 
@@ -1588,37 +1796,8 @@ function contactEnvelope(record: SourceRecord, context: MappingContext): Canonic
   );
 
   // Custom-field values, by the field each belongs to. Only the fields that came across; the rest is said once.
-  const customFields: Record<string, unknown> = {};
-  for (const v of (Array.isArray(p['__fieldValues']) ? p['__fieldValues'] : []) as {
-    field?: string;
-    value?: unknown;
-  }[]) {
-    if (v.value === null || v.value === undefined || v.value === '') continue;
-    const known = v.field ? context.customFields.get(v.field) : undefined;
-    if (!known) {
-      warnings.push({
-        code: 'mapping.unknown_custom_field',
-        field: 'customFields',
-        message:
-          'Customers’ custom info was left out, because Custom fields wasn’t ticked. Tick it on your next move to bring it.',
-      });
-      continue;
-    }
-    customFields[known.key] = fieldValueOf(known.type, v.value);
-  }
-
-  const company = asString(p['__accountId']);
-  const relationships: CanonicalEnvelope['relationships'] = company
-    ? [
-        {
-          category: 'companies',
-          objectType: 'company',
-          objectId: company,
-          role: 'company',
-          required: false,
-        },
-      ]
-    : [];
+  const customFields = customValuesOf(p, context, warnings, 'Customers’');
+  const relationships = onCompany(asString(p['__accountId']));
   const jobTitle = asString(p['__jobTitle']);
 
   return envelopeOf(
@@ -1716,17 +1895,14 @@ function leadEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       field: 'currency',
       message: `Some deals were in ${currency}. Their values came across as the same number, not converted.`,
     });
-  const contact = idOf(p['contact']) ?? asString(p['__contactId']);
-  if (!idOf(p['contact']) && contact)
-    warnings.push({
-      code: 'mapping.lead_customer_from_account',
-      field: 'contact',
-      message:
-        'Some deals named only an account, so each went on the first contact of that account.',
-    });
+  // Its contact and its account, each when it names one. One that names only an account goes on that company.
+  const contact = idOf(p['contact']);
+  const company = idOf(p['account']) ?? idOf(p['organization']);
+  const customFields = customValuesOf(p, context, warnings, 'Leads’');
   const pipeline = idOf(p['group']);
   const relationships: CanonicalEnvelope['relationships'] = [
-    ...customer(contact),
+    ...customer(contact, !company),
+    ...onCompany(company),
     ...(pipeline
       ? [
           {
@@ -1756,6 +1932,7 @@ function leadEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       stageEnteredAt: record.sourceCreatedAt?.toISOString() ?? null,
       closedAt: closed ? (record.sourceUpdatedAt?.toISOString() ?? null) : null,
       lostReason: null,
+      customFields,
     },
     leftovers(p, [
       'id',
@@ -1764,6 +1941,8 @@ function leadEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       'currency',
       'status',
       'contact',
+      'account',
+      'organization',
       'group',
       'stage',
       'owner',
@@ -1815,7 +1994,10 @@ function taskEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       'udate',
     ]),
     [],
-    [...customer(asString(p['__contactId'])), ...owner(idOf(p['assignee']) ?? idOf(p['user']))],
+    [
+      ...belongsOn(asString(p['__contactId']), asString(p['__leadId']), asString(p['__companyId'])),
+      ...owner(idOf(p['assignee']) ?? idOf(p['user'])),
+    ],
   );
 }
 
@@ -1844,11 +2026,14 @@ function noteEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       'mdate',
     ]),
     [],
-    [...customer(asString(p['__contactId'])), ...owner(idOf(p['userid']))],
+    [
+      ...belongsOn(asString(p['__contactId']), asString(p['__leadId']), asString(p['__companyId'])),
+      ...owner(idOf(p['userid'])),
+    ],
   );
 }
 
-/** The words written on a deal, as a note on its customer, named for the deal. */
+/** The words written on a deal, as a note on the lead and its customer, named for the deal. */
 function descriptionEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
   const p = record.payload;
   const title = asString(p['title']) ?? 'Lead';
@@ -1864,6 +2049,13 @@ function descriptionEnvelope(record: SourceRecord, context: MappingContext): Can
     },
     {},
     [],
-    [...customer(idOf(p['contact']) ?? asString(p['__contactId'])), ...owner(idOf(p['owner']))],
+    [
+      ...belongsOn(
+        idOf(p['contact']),
+        record.objectId,
+        idOf(p['account']) ?? idOf(p['organization']),
+      ),
+      ...owner(idOf(p['owner'])),
+    ],
   );
 }
