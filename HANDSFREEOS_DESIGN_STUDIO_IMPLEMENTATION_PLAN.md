@@ -139,7 +139,11 @@ from the first batch, the order is:
     opening hours, what's in each package. With it, Show sizes in: a switch between inches and pixels for the
     sizes of things, which the owner asked for while it was being built.
 
-16. **Animations, and a video to download with sound.** For words, for things and between pages.
+16. **Animations (built).** Twenty ways for a thing to come in and go out, five of them for words alone, eight
+    things to do while it shows, six ways for one page to give way to the next, and Play, which shows the design
+    moving on the page itself.
+
+    16b. **A video to download, with sound.** Made in the browser from the same frames Play shows.
 
 Then, each after the owner's picks, since they cost money or are big builds: stock videos and music (never Pexels
 or Pixabay), mockups, 3D, whether forms and sheets belong in a design at all, and AI designs (what's missing from
@@ -507,6 +511,29 @@ what the Assistant makes and changes today).
 - **Where it differs from the notes.** The notes asked for several of each kind of thing, with a picture of
   another tool's list. The ten looks and their names are ours. A table's words are typed or pasted, never read
   from the business's own price list. No migration.
+
+## Part 16 as built
+
+- **Play, along the top.** The design plays on the page itself, from the page that's showing to the last, with
+  pause, a bar to drag through it and Stop. Esc stops it.
+- **Motion, in the rail.** With something picked: how it comes in, what it does while it shows, how it goes
+  out, when it starts and how fast. Every way is a tile that plays itself under the pointer, and picking one
+  plays that part of the page once.
+- **Twenty ways in and out.** Fade, rise, drop, from the left or right, grow, settle, pop, bounce, spin, swing,
+  flip, unfold, fly in and drift, and for words: typed, letter by letter, word by word, line by line and hop.
+  Going out is the same ways backwards.
+- **Eight things to do while it shows:** pulse, float, sway, turn, blink, shake, heartbeat and wobble.
+- **The whole page at once.** With nothing picked, Everything comes in sets every thing on the page, one after
+  another from the top down. Grouped things come in together.
+- **Pages.** Each shows for five seconds unless it's given another time, 1 to 30, and can give way to the next
+  by a fade, a slide, a push, a push up, a zoom or a wipe.
+- **Stills are untouched.** A picture, a PDF, a file on a customer, an email and the phone show every thing in
+  its place, as before.
+- **The Assistant** sets all of it on the card it already uses for changing a design: how a thing comes in,
+  goes out and moves, when and how fast; how long a page shows and how it turns; and a whole page coming in.
+- **Where it differs from the notes.** The notes came with pictures of another tool's lists of animations.
+  The ways, their names and how each moves are ours, worked out by sums of our own. No timeline and no
+  keyframes: a thing says how it comes in and when. No migration. The video file and sound are part 16b.
 
 ## Staying clear of Canva
 

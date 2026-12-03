@@ -563,7 +563,7 @@ describe('changing a drawing a step at a time', () => {
         [step({ do: 'add_picture', pictureId: '44444444-4444-4444-8444-444444444444' })],
         /isn’t in Your pictures/,
       ],
-      [[step({ do: 'change_page', page: 1 })], /Say the page’s new color/],
+      [[step({ do: 'change_page', page: 1 })], /Say what to change about the page/],
       [[step({ do: 'move_page', page: 1, to: 'earlier' })], /already the first/],
       [[step({ do: 'move_page', page: 2 })], /earlier or later/],
       [[step({ do: 'remove_page' })], /Say which page/],

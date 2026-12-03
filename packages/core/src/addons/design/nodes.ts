@@ -14,6 +14,10 @@
  * a trail, a color split, a shifted fill) are the engine's own drawing of them, asked for once for each copy
  * (`drawWords`). Curved and wavy words (./curve.ts) are the engine's own drawing too: it draws them a letter at a
  * time, and each letter is moved onto the arc or the wave and turned as it goes (`bendLetters`).
+ *
+ * A design that plays (./motion.ts) is the same drawing at each moment: a page laid out once, and its things put
+ * where they are just then (`posePage`). Words that come in a letter, a word or a line at a time are the engine's
+ * own letters too, each moved and faded as it's drawn (`playLetters`).
  */
 import {
   chartWeights,
@@ -42,6 +46,17 @@ import { FRAME_FILL, FRAME_MARK, frameShows } from './frames';
 import { designGraphic, graphicInks, graphicPartColor } from './graphics';
 import { ICON_GRID, ICON_LINE, iconStrokes } from './icons';
 import { turnedBox, type Box, type PageSize } from './layout';
+import {
+  isWordMotion,
+  letterPose,
+  lettersAt,
+  poseAt,
+  posedAttrs,
+  wordUnit,
+  type LettersPlay,
+  type MotionStage,
+  type WordUnits,
+} from './motion';
 import { drawnShape } from './shapes';
 import { pageSizeOn } from './sizes';
 
@@ -585,6 +600,7 @@ const drawEmptyFrame: Draw = (pen, shape) => {
 /** A line of words as the engine laid it out. */
 interface DrawnLine {
   readonly width: number;
+  readonly text?: string;
 }
 /** A box of words, as far as this file reads the engine's own: its lines, and its own drawing of them. */
 type DrawnWords = DrawnNode & {
@@ -648,7 +664,23 @@ interface DrawnLetter {
   readonly x: number;
   readonly width: number;
   readonly lineIndex: number;
+  /** Which letter of its line it is, counted from 0. */
+  readonly column: number;
   readonly context: Pen;
+}
+
+/** Moves the pen so the letter about to be drawn lands on the arc or the wave, standing on it. */
+function ontoBend(node: DrawnNode, now: BentNow, letter: DrawnLetter): void {
+  const wide = now.lines[letter.lineIndex]?.width ?? 0;
+  const fit = lineFit(node, now.bend, wide);
+  const drawn = letter.x + letter.width / 2;
+  // The engine lined the words up in the room it was told of; here they're lined up along their arc's.
+  const along = fit.start + (drawn - lineStart(node, node.width(), wide)) * fit.squeeze;
+  const spot = bentSpot(now.bend, now.tall, letter.lineIndex, now.count, along);
+  letter.context.translate(spot.x, spot.y);
+  letter.context.rotate(spot.turn);
+  // The engine draws from the letter's place on the straight line: the middle of that line is now on the arc.
+  letter.context.translate(-drawn, -(letter.lineIndex + 0.5) * now.bend.lineTall);
 }
 
 /**
@@ -660,17 +692,124 @@ const bendLetters =
   (node: DrawnNode) =>
   (letter: DrawnLetter): void => {
     const now = bentNow(node);
-    if (!now) return;
-    const wide = now.lines[letter.lineIndex]?.width ?? 0;
-    const fit = lineFit(node, now.bend, wide);
-    const drawn = letter.x + letter.width / 2;
-    // The engine lined the words up in the room it was told of; here they're lined up along their arc's.
-    const along = fit.start + (drawn - lineStart(node, node.width(), wide)) * fit.squeeze;
-    const spot = bentSpot(now.bend, now.tall, letter.lineIndex, now.count, along);
-    letter.context.translate(spot.x, spot.y);
-    letter.context.rotate(spot.turn);
-    // The engine draws from the letter's place on the straight line: the middle of that line is now on the arc.
-    letter.context.translate(-drawn, -(letter.lineIndex + 0.5) * now.bend.lineTall);
+    if (now) ontoBend(node, now, letter);
+  };
+
+// ------------------------------------------------------------------------------------------------ words that move
+
+/** Words into letters the way the engine does it: an emoji made of several parts is one. */
+const lettersOf: (text: string) => string[] = (() => {
+  const Segmenter = (
+    globalThis as {
+      Intl?: {
+        Segmenter?: new () => { segment(text: string): Iterable<{ readonly segment: string }> };
+      };
+    }
+  ).Intl?.Segmenter;
+  if (!Segmenter) return (text: string) => [...text];
+  const segmenter = new Segmenter();
+  return (text: string) => Array.from(segmenter.segment(text), (s) => s.segment);
+})();
+
+/** A box of words as the engine laid it out, counted: for words that come in a piece at a time. */
+interface WordsLaid {
+  readonly units: WordUnits;
+  /** Each line's letters. */
+  readonly letters: readonly (readonly string[])[];
+  /** How many letters come before each line. */
+  readonly before: readonly number[];
+  /** Which word each letter of each line is in, counted from the first word of the box. */
+  readonly wordOf: readonly (readonly number[])[];
+  /** Where the engine's own drawing of a whole line puts each letter, from the line's start: worked out as asked. */
+  readonly kerned: (number | undefined)[][];
+}
+/** Kept by the engine's own lines, which it makes afresh whenever the words are laid out again. */
+const laidWords = new WeakMap<object, WordsLaid>();
+
+function wordsLaid(node: DrawnNode): WordsLaid | null {
+  const lines = (node as DrawnWords).textArr;
+  if (!lines?.length) return null;
+  const had = laidWords.get(lines);
+  if (had) return had;
+  const letters = lines.map((l) => lettersOf(l.text ?? ''));
+  const before: number[] = [];
+  const wordOf: number[][] = [];
+  let count = 0;
+  let word = -1;
+  for (const line of letters) {
+    before.push(count);
+    count += line.length;
+    // A line starts a word, whatever came before it; a gap ends one.
+    let inWord = false;
+    wordOf.push(
+      line.map((letter) => {
+        if (/^\s+$/.test(letter)) inWord = false;
+        else if (!inWord) {
+          inWord = true;
+          word += 1;
+        }
+        return Math.max(0, word);
+      }),
+    );
+  }
+  const laid: WordsLaid = {
+    units: { letters: Math.max(1, count), words: Math.max(1, word + 1), lines: lines.length },
+    letters,
+    before,
+    wordOf,
+    kerned: lines.map(() => []),
+  };
+  laidWords.set(lines, laid);
+  return laid;
+}
+
+/**
+ * How far along its line the engine's own drawing of the whole line puts a letter. A line drawn whole has its
+ * letters tucked together where their shapes allow (an A under a V); drawn a letter at a time they aren't. So a
+ * letter drawn on its own is moved to where it sits in the line: the words up to and with it, less the letter.
+ */
+function tuckedAt(laid: WordsLaid, letter: DrawnLetter): number {
+  const line = laid.kerned[letter.lineIndex];
+  const letters = laid.letters[letter.lineIndex];
+  if (!line || !letters) return letter.x;
+  let at = line[letter.column];
+  if (at === undefined) {
+    at =
+      letter.context.measureText(letters.slice(0, letter.column + 1).join('')).width - letter.width;
+    line[letter.column] = at;
+  }
+  return at;
+}
+
+/**
+ * Draws words a letter at a time while they come in or go out a piece at a time (`letterPlay`: ./motion.ts): each
+ * letter where its piece is just then, and as faint. Bent words are put on their arc or their waves first, so a
+ * letter rises along its own upright. Straight words are laid out as the engine draws them whole, so each letter is
+ * put back where the whole line has it (`tuckedAt`): nothing shifts as the words come to rest.
+ */
+const playLetters =
+  (node: DrawnNode) =>
+  (letter: DrawnLetter): void => {
+    const now = bentNow(node);
+    const laid = wordsLaid(node);
+    if (now) ontoBend(node, now, letter);
+    else if (laid && !num(node, 'letterSpacing')) {
+      const lines = (node as DrawnWords).textArr ?? [];
+      const start = lineStart(node, node.width(), lines[letter.lineIndex]?.width ?? 0);
+      letter.context.translate(tuckedAt(laid, letter) - (letter.x - start), 0);
+    }
+    const play = node.getAttr('letterPlay') as LettersPlay | undefined;
+    if (!play || !laid) return;
+    const piece =
+      play.kind === 'lines'
+        ? letter.lineIndex
+        : play.kind === 'words'
+          ? (laid.wordOf[letter.lineIndex]?.[letter.column] ?? 0)
+          : (laid.before[letter.lineIndex] ?? 0) + letter.column;
+    const pose = letterPose(play, piece, laid.units[wordUnit(play.kind)], num(node, 'fontSize'));
+    if (pose.dx || pose.dy) letter.context.translate(pose.dx, pose.dy);
+    if (pose.alpha < 1)
+      letter.context.setAttr('globalAlpha', (letter.context.globalAlpha ?? 1) * pose.alpha);
   };
 
 /** The box bent words fill, for the engine: the frame of their arc or their waves, from the shape's own corner. */
@@ -1381,6 +1520,9 @@ export const picturesReady = (page: DesignPage, pictures: PictureSource): Promis
 export interface LaidOutPage<S extends DrawnStage = DrawnStage> {
   readonly stage: S;
   readonly boxes: Record<string, Box>;
+  /** What its things are drawn on, and each thing's shape by its id: for a design that plays (`posePage`). */
+  readonly layer: DrawnLayer;
+  readonly nodes: Record<string, DrawnNode>;
 }
 
 /**
@@ -1403,12 +1545,65 @@ export function layOutPage<S extends DrawnStage = DrawnStage>(
   if (opts.paper !== false)
     layer.add(new kit.Rect({ width: size.width, height: size.height, fill: page.background }));
   const boxes: Record<string, Box> = {};
+  const nodes: Record<string, DrawnNode> = {};
   for (const l of page.layers) {
     const node = makeNode(kit, l);
     dressNode(node, l, pictures, () => undefined);
     layer.add(node);
     boxes[l.id] = nodeBox(node);
+    nodes[l.id] = node;
   }
   layer.draw();
-  return { stage: stage as S, boxes };
+  return { stage: stage as S, boxes, layer, nodes };
+}
+
+/** A drawn thing's own size at rest, before it's turned: a box of words as its words came out, a line with no height. */
+function restSize(node: DrawnNode): { width: number; height: number } {
+  const kind = node.getClassName();
+  if (kind === 'Line')
+    return { width: Number((node.getAttr('points') as number[] | undefined)?.[2] ?? 0), height: 0 };
+  if (kind === 'Text') return { width: wordsWide(node), height: wordsTallOf(node) };
+  return { width: node.width(), height: node.height() };
+}
+
+/**
+ * Puts a laid-out page's things where they are `t` seconds into the page's own time (./motion.ts), and draws it.
+ * `size` is the page's, and `seconds` how long it has to itself. A thing that doesn't move is left as it was laid
+ * out. Asked again for another moment, it's the same page drawn again: nothing is laid out twice.
+ */
+export function posePage(
+  laid: Pick<LaidOutPage, 'layer' | 'nodes'>,
+  page: DesignPage,
+  size: PageSize,
+  t: number,
+  seconds: number,
+): void {
+  for (const l of page.layers) {
+    const node = laid.nodes[l.id];
+    if (!l.motion || !node) continue;
+    const { width, height } = restSize(node);
+    const words = l.kind === 'text';
+    const units = words ? wordsLaid(node)?.units : undefined;
+    const on: MotionStage = { page: size, seconds, width, height, ...(units ? { units } : {}) };
+    const pose = posedAttrs(l, width, height, poseAt(l, t, on));
+    node.setAttrs({ ...pose, visible: pose.opacity > 0 });
+    if (!words || !(isWordMotion(l.motion.in) || isWordMotion(l.motion.out))) continue;
+    // Its letters are drawn one at a time only while they're coming in or going out: at rest, and bent, words are
+    // the engine's own drawing as ever. None of this lays the words out again.
+    const play = lettersAt(l, t, on);
+    const bent = !!bentNow(node);
+    const letters =
+      (node.getAttr('lettersPlayed') as ReturnType<typeof playLetters> | undefined) ??
+      playLetters(node);
+    node.setAttrs({
+      lettersPlayed: letters,
+      letterPlay: play ?? undefined,
+      charRenderFunc: play || bent ? letters : undefined,
+      // An underline would be there whole before its words: it comes back as they come to rest.
+      ...(bent
+        ? { under: play ? undefined : l.underline }
+        : { textDecoration: l.underline && !play ? 'underline' : '' }),
+    });
+  }
+  laid.layer.draw();
 }

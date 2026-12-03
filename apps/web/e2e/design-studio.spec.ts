@@ -84,6 +84,12 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   last cell is a new row. Its first row, its stripes, its lines and where a column's words sit are its own to
  *   change. Bigger words make it taller, and a height typed shorter than its words isn't taken. It's all kept after
  *   a reload.
+ * - Motion: Play is off while one page has nothing moving. Motion offers every way in on a tile, five more for
+ *   words, what a thing does while it shows, and the same ways out. One pressed plays that part of the page once
+ *   and the page is back. A thing that comes in can start later and at another speed. With nothing picked it's the
+ *   page: how long it shows, everything on it coming in one after another, and, once there's a second page, how it
+ *   goes to the next. Play plays it from the page that's showing, with pause, a bar to drag through it and how far
+ *   in it is; Esc is back to changing it. It's all kept after a reload.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -1932,4 +1938,132 @@ test('an owner adds a table, types in its cells, pastes rows from a spreadsheet 
   await paper.focus();
   await page.keyboard.press('Enter');
   await expect(typing).toHaveValue('Mow');
+});
+
+test('an owner makes a heading come in letter by letter, brings a whole page in, turns to a second page and plays it', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-motion');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Spring special');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const paper = editor.getByTestId('design-page');
+  const play = editor.getByTestId('design-play');
+  const player = editor.getByTestId('design-player');
+  // A look at one change plays, and then the page is back.
+  const looked = async () => {
+    await expect(player).toBeVisible();
+    await expect(player).toHaveCount(0, { timeout: 20_000 });
+  };
+
+  // One page with nothing moving on it: there's nothing to play.
+  await expect(play).toBeDisabled();
+
+  // A heading, then Motion: every way in on a tile with five more for words, eight things to do while it shows,
+  // and the same ways out. Each list starts with None.
+  await editor.getByTestId('design-add-heading').click();
+  await editor.getByTestId('design-rail-motion').click();
+  const panel = editor.getByTestId('design-panel-motion');
+  await expect(editor.getByTestId('design-motion-thing')).toBeVisible();
+  await expect(panel.locator('[data-testid^="design-motion-in-"]')).toHaveCount(21);
+  await expect(panel.locator('[data-testid^="design-motion-loop-"]')).toHaveCount(9);
+  await expect(panel.locator('[data-testid^="design-motion-out-"]')).toHaveCount(21);
+  await expect(editor.getByTestId('design-motion-in-none')).toHaveAttribute('aria-pressed', 'true');
+  const startsAfter = editor.getByTestId('design-motion-at');
+  await expect(startsAfter).toHaveCount(0);
+
+  // Letter by letter: that part of the page plays once. Now there's something to play, and it can start later.
+  const letters = editor.getByTestId('design-motion-in-letters');
+  await letters.click();
+  await looked();
+  await expect(letters).toHaveAttribute('aria-pressed', 'true');
+  await expect(play).toBeEnabled();
+  await startsAfter.fill('0.5');
+  const slow = editor.getByTestId('design-motion-pace-slow');
+  await slow.click();
+  await looked();
+  await expect(slow).toHaveAttribute('aria-selected', 'true');
+  const pulse = editor.getByTestId('design-motion-loop-pulse');
+  await pulse.click();
+  await looked();
+  await expect(pulse).toHaveAttribute('aria-pressed', 'true');
+
+  // A box has no ways for words.
+  await editor.getByTestId('design-rail-shapes').click();
+  await editor.getByTestId('design-add-rect').click();
+  await editor.getByTestId('design-rail-motion').click();
+  await expect(panel.locator('[data-testid^="design-motion-in-"]')).toHaveCount(16);
+
+  // Nothing picked: it's the page. It shows for five seconds unless it says, and it's the last page, so there's no
+  // next page to go to.
+  await paper.click({ position: { x: 12, y: 12 } });
+  await expect(editor.getByTestId('design-motion-page')).toBeVisible();
+  const shows = editor.getByTestId('design-motion-page-seconds');
+  const whole = editor.getByTestId('design-motion-whole');
+  await expect(shows).toHaveValue('5');
+  await expect(whole).toHaveText('The whole design plays for 5 s.');
+  await shows.fill('3');
+  await expect(whole).toHaveText('The whole design plays for 3 s.');
+  await expect(panel).toContainText('This is the last page');
+  await expect(panel.locator('[data-testid^="design-motion-turn-"]')).toHaveCount(0);
+
+  // Everything comes in: both things rise, one after another, and the heading's own way in is replaced.
+  const allRise = editor.getByTestId('design-motion-all-rise');
+  await allRise.click();
+  await looked();
+  await expect(allRise).toHaveAttribute('aria-pressed', 'true');
+
+  // A second page. Back on the first, it can go to the next by a push, which plays the turn once.
+  await editor.getByTestId('design-page-add').click();
+  await expect(whole).toHaveText('The whole design plays for 6 s.');
+  await editor.getByTestId('design-page-1').click();
+  await expect(panel.locator('[data-testid^="design-motion-turn-"]')).toHaveCount(7);
+  const push = editor.getByTestId('design-motion-turn-push');
+  await push.click();
+  await looked();
+  await expect(push).toHaveAttribute('aria-pressed', 'true');
+
+  // Play: from the page that's showing, with a bar. Pause holds it; dragged to the end, Play starts it again.
+  await play.click();
+  await expect(player).toBeVisible();
+  const toggle = editor.getByTestId('design-player-toggle');
+  const time = editor.getByTestId('design-player-time');
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  await toggle.click();
+  await expect(player).toHaveAttribute('data-state', 'paused');
+  await expect(time).toContainText('of 6 s');
+  await editor.getByTestId('design-player-scrub').fill('6');
+  await expect(time).toHaveText('6 s of 6 s');
+  await expect(toggle).toHaveAttribute('aria-label', 'Play again');
+  await toggle.click();
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  // Esc is back to changing it.
+  await page.keyboard.press('Escape');
+  await expect(player).toHaveCount(0);
+  await saved(page);
+
+  // It's kept: the page's time and its turn, and both things rising in, the heading still pulsing slowly.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-motion').click();
+  await expect(shows).toHaveValue('3');
+  await expect(push).toHaveAttribute('aria-pressed', 'true');
+  await expect(allRise).toHaveAttribute('aria-pressed', 'true');
+  await paper.focus();
+  await page.keyboard.press('ControlOrMeta+A');
+  await expect(editor.getByTestId('design-motion-for')).toHaveText('2 things');
+  await expect(editor.getByTestId('design-motion-in-rise')).toHaveAttribute('aria-pressed', 'true');
+  await editor.getByTestId('design-rail-layers').click();
+  await editor.getByTestId('design-layer').last().click();
+  await editor.getByTestId('design-rail-motion').click();
+  await expect(pulse).toHaveAttribute('aria-pressed', 'true');
+  await expect(slow).toHaveAttribute('aria-selected', 'true');
 });

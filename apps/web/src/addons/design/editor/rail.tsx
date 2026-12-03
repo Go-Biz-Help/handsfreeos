@@ -5,8 +5,9 @@
  * uploading and Make a picture for people who may, and Free photos where they're on), Shapes (a box, a circle, a line
  * and the drawn ones, each a tile of its own outline), Icons, Graphics (seals, ribbons, dividers, backdrops, doodles
  * and borders, each a tile of its own drawing), Frames (shapes that hold a picture, and photo grids of them), Charts
- * and Tables (each kind and each ready-made table a tile of its own small picture), QR code, Brand kit (the logo,
- * color and font), and Layers (what's on the page, the front first, each with a lock).
+ * and Tables (each kind and each ready-made table a tile of its own small picture), QR code, Motion (how what's
+ * picked, or the page, moves when the design plays: ./motion-panel.tsx), Brand kit (the logo, color and font), and
+ * Layers (what's on the page, the front first, each with a lock).
  */
 import { blankTag, DESIGN_BLANKS, MAILING_ADDRESS } from '@hfos/core/addons/design/blanks';
 import { brandHeadingFontOf } from '@hfos/core/addons/design/brand';
@@ -75,6 +76,7 @@ import { PICTURE_UPLOAD_AT_ONCE, type PictureRow } from '@hfos/core';
 import {
   ChartColumn,
   Circle,
+  Clapperboard,
   Group,
   Image as ImageIcon,
   Layers,
@@ -120,6 +122,7 @@ export const RAIL = [
   'charts',
   'tables',
   'qr',
+  'motion',
   'kit',
   'layers',
 ] as const;
@@ -135,6 +138,7 @@ const RAIL_ICONS: Readonly<Record<RailKey, LucideIcon>> = {
   charts: ChartColumn,
   tables: TableIcon,
   qr: QrCode,
+  motion: Clapperboard,
   kit: Palette,
   layers: Layers,
 };
@@ -199,6 +203,7 @@ export function Rail({
   canCharts,
   canTables,
   intoFrame,
+  motion,
 }: {
   workspaceId: string;
   open: RailKey | null;
@@ -223,13 +228,19 @@ export function Rail({
   canTables: boolean;
   /** Whether a picture chosen now goes in a frame that's picked, and not on the page as a new one. */
   intoFrame: boolean;
+  /**
+   * Motion's panel (./motion-panel.tsx), made by the editor, which knows the page and what's picked. Null where
+   * the API reached keeps no motion (see `motion` on `design.design.get`): Motion isn't offered then.
+   */
+  motion: ReactNode | null;
 }) {
   const rail = RAIL.filter(
     (key) =>
       (key !== 'graphics' || canGraphics) &&
       (key !== 'frames' || canFrames) &&
       (key !== 'charts' || canCharts) &&
-      (key !== 'tables' || canTables),
+      (key !== 'tables' || canTables) &&
+      (key !== 'motion' || motion !== null),
   );
   return (
     <div className="flex flex-none border-r border-border bg-card">
@@ -294,6 +305,7 @@ export function Rail({
           {open === 'charts' ? <ChartsPanel kit={kit} actions={actions} /> : null}
           {open === 'tables' ? <TablesPanel kit={kit} actions={actions} /> : null}
           {open === 'qr' ? <QrPanel kit={kit} actions={actions} /> : null}
+          {open === 'motion' ? motion : null}
           {open === 'kit' ? (
             <KitPanel workspaceId={workspaceId} kit={kit} picked={picked} actions={actions} />
           ) : null}

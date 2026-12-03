@@ -1074,13 +1074,16 @@ export const canAddPage = (doc: DesignDoc): boolean => doc.pages.length < DESIGN
 
 /**
  * A new blank page, the size and the color of the page it comes after (still following the brand kit where that one
- * does), so a carousel or a card's back starts on the same paper.
+ * does), so a carousel or a card's back starts on the same paper. It shows for as long and gives way the same way
+ * too, so a design that plays keeps its pace.
  */
 export const newPage = (like?: DesignPage): DesignPage => ({
   id: newLayerId(),
   ...(like?.size ? { size: like.size } : {}),
   background: like?.background ?? '#ffffff',
   ...(like?.backgroundFrom ? { backgroundFrom: like.backgroundFrom } : {}),
+  ...(like?.seconds ? { seconds: like.seconds } : {}),
+  ...(like?.turn ? { turn: like.turn } : {}),
   layers: [],
 });
 
