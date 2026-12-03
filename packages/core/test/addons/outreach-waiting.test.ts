@@ -94,6 +94,13 @@ const intro = (ws: string, username: string, line: string) =>
     sql`update addon_outreach.profiles set intro = array[${line}]
         where workspace_id = ${ws} and username = ${username}`,
   );
+/**
+ * A step handed to the person before decision 200. One Today's list takes back (a request, a confirm, a like before a
+ * request, a comment on a post kept) goes again on its own now, off Steps it needs you for, so those still on it are
+ * ones handed over before (and messages and comments that may have gone).
+ */
+const handedBefore = (needId: string) =>
+  rows(admin(), sql`update addon_outreach.needs set retry_at = null where id = ${needId}`);
 const events = async (ws: string, type: string) =>
   (
     await rows<{ n: number }>(
@@ -198,7 +205,9 @@ describe('Waiting for you', () => {
       url: 'https://www.facebook.com/eli.brook.2',
       why: 'couldn’t find “Add friend”',
     });
-    expect(noted).toEqual({ needId: expect.any(String), fresh: true });
+    // It goes again on its own (decision 200), and nobody hears of it: here, one handed over before that.
+    expect(noted).toEqual({ needId: expect.any(String), fresh: false });
+    await handedBefore(noted.needId);
     await requests(owner, ws, [
       { username: 'rowan.vale.4', name: 'Rowan Vale', mutual: 6 },
       { username: 'kit.morrow.8', name: 'Kit Morrow', mutual: 0 },
@@ -232,13 +241,17 @@ describe('Waiting for you', () => {
       why: ['Paints houses'],
       request: { answer: 'ask', why: 'Paints houses, but nothing says they’d buy' },
     });
-    await runAs(member, ws, 'outreach.need.note', {
-      step: 'warm_up',
-      profileId: dana,
-      name: 'Dana Reyes',
-      url: null,
-      why: 'couldn’t find “Like”',
-    });
+    await handedBefore(
+      (
+        await runAs(member, ws, 'outreach.need.note', {
+          step: 'warm_up',
+          profileId: dana,
+          name: 'Dana Reyes',
+          url: null,
+          why: 'couldn’t find “Like”',
+        })
+      ).needId,
+    );
 
     expect(await list()).toEqual([
       'reply: Ana Moss',
@@ -282,6 +295,7 @@ describe('Waiting for you', () => {
 
   it('keeps a step noted again as the same need, and quiet a week after Let it go', async () => {
     const before = await events(ws, 'outreach.need.noted');
+    const need = ((await waiting()).items as Item[]).find((i) => i.kind === 'need')!.need!;
     const again = await runAs(owner, ws, 'outreach.need.note', {
       step: 'friend_request',
       profileId: eli,
@@ -289,10 +303,16 @@ describe('Waiting for you', () => {
       url: null,
       why: 'Facebook showed a different page',
     });
-    expect(again.fresh).toBe(false);
+    expect(again).toEqual({ needId: need.needId, fresh: false });
     expect(await events(ws, 'outreach.need.noted')).toBe(before);
-    const need = ((await waiting()).items as Item[]).find((i) => i.kind === 'need')!.need!;
-    expect(need).toMatchObject({ needId: again.needId, why: 'Facebook showed a different page' });
+    // Seen again, it goes again on its own the next day (decision 200), off Steps till then, with the newest why.
+    expect(await list()).not.toContain('need: Eli Brook');
+    const [kept] = await rows<{ why: string; retry_at: string }>(
+      admin(),
+      sql`select why, retry_at from addon_outreach.needs where id = ${need.needId}`,
+    );
+    expect(kept!.why).toBe('Facebook showed a different page');
+    expect(new Date(kept!.retry_at).getTime()).toBeGreaterThan(Date.now() + 19 * 60 * MIN);
 
     expect(
       await runAs(owner, ws, 'outreach.need.clear', { needId: need.needId, how: 'dismissed' }),
@@ -352,39 +372,82 @@ describe('Waiting for you', () => {
     ).toBe('not_found');
   });
 
-  it('comes back, and says so, once it has been off the list a week', async () => {
+  it('goes again on its own the day after it didn’t, off Steps, and is let go after five days of tries', async () => {
+    // Decision 200 (the owner's Steps of 3 Dec 2026): never handed to the person, as the extension can do it.
     const kit = await profileOf(ws, 'kit.morrow.8');
-    const first = await runAs(
-      owner,
-      ws,
-      'outreach.need.note',
-      {
-        step: 'confirm',
-        profileId: kit,
-        name: 'Kit Morrow',
-        url: null,
-        why: 'couldn’t find “Confirm”',
-      },
-      ago(9 * DAY),
-    );
-    expect(first.fresh).toBe(true);
-    expect(await list()).not.toContain('need: Kit Morrow');
-    const back = await runAs(owner, ws, 'outreach.need.note', {
+    const confirm = {
       step: 'confirm',
       profileId: kit,
       name: 'Kit Morrow',
       url: null,
       why: 'couldn’t find “Confirm”',
+    } as const;
+    const before = await events(ws, 'outreach.need.noted');
+    const first = await runAs(owner, ws, 'outreach.need.note', confirm);
+    expect(first).toEqual({ needId: expect.any(String), fresh: false });
+    expect(await events(ws, 'outreach.need.noted')).toBe(before);
+    expect(await list()).not.toContain('need: Kit Morrow');
+    const retried = async () =>
+      (
+        (await runAs(owner, ws, 'outreach.today', {})).items as {
+          kind: string;
+          name: string;
+          why: string[];
+          retry?: { needId: string };
+        }[]
+      ).find((i) => i.name === 'Kit Morrow' && i.retry);
+    // Not till its time comes, the next day: then first on Today's list, saying why.
+    expect(await retried()).toBeUndefined();
+    const due = (createdAgo = '0 days') =>
+      rows(
+        admin(),
+        sql`update addon_outreach.needs set retry_at = now() - interval '1 minute',
+              created_at = now() - ${createdAgo}::interval where id = ${first.needId}`,
+      );
+    await due();
+    const item = await retried();
+    expect(item).toMatchObject({ kind: 'confirm', retry: { needId: first.needId } });
+    expect(item!.why[0]).toBe(RETRIED_WHY);
+    // It didn't go again: the next day once more, still off Steps, and still nobody hears of it.
+    expect(await runAs(owner, ws, 'outreach.need.note', confirm)).toEqual({
+      needId: first.needId,
+      fresh: false,
     });
-    expect(back).toEqual({ needId: first.needId, fresh: true });
-    expect(await list()).toContain('need: Kit Morrow');
+    expect(await retried()).toBeUndefined();
+    expect(await list()).not.toContain('need: Kit Morrow');
+    // Five days of tries, and it still didn't go: let go on its own, said in the day's feed, and quiet after.
+    await due('6 days');
+    const cleared = await events(ws, 'outreach.need.cleared');
+    expect(await runAs(owner, ws, 'outreach.need.note', confirm)).toEqual({
+      needId: null,
+      fresh: false,
+    });
+    expect(await events(ws, 'outreach.need.cleared')).toBe(cleared + 1);
+    const [gone] = await rows<{ state: string }>(
+      admin(),
+      sql`select state from addon_outreach.needs where id = ${first.needId}`,
+    );
+    expect(gone!.state).toBe('dismissed');
+    const [line] = await rows<{ kind: string; line: string }>(
+      admin(),
+      sql`select kind, line from addon_outreach.live_steps
+          where workspace_id = ${ws} and user_id = ${owner.id} order by at desc limit 1`,
+    );
+    expect(line).toEqual({
+      kind: 'passed',
+      line: 'Let go of answering Kit Morrow’s request on Facebook: it didn’t go in 5 days of tries (couldn’t find “Confirm”).',
+    });
+    expect(await runAs(owner, ws, 'outreach.need.note', confirm)).toEqual({
+      needId: null,
+      fresh: false,
+    });
+    expect(await list()).not.toContain('need: Kit Morrow');
     // Confirm pressed: it's done.
     await runAs(owner, ws, 'outreach.friend.note', {
       answer: 'confirm',
       profile: fb('kit.morrow.8'),
       name: 'Kit Morrow',
     });
-    expect(await list()).not.toContain('need: Kit Morrow');
     expect(await list()).not.toContain('request: Kit Morrow');
   });
 
@@ -404,21 +467,29 @@ describe('Waiting for you', () => {
           returning id, url`,
     );
     for (const post of [one!, two!])
-      await runAs(owner, ws, 'outreach.need.note', {
-        step: 'comment',
-        profileId: noor,
-        postId: post.id,
-        name: 'Noor Haddad',
-        url: post.url,
-        why: 'Facebook didn’t take the comment',
-      });
-    await runAs(owner, ws, 'outreach.need.note', {
-      step: 'friend_request',
-      profileId: noor,
-      name: 'Noor Haddad',
-      url: null,
-      why: 'couldn’t find “Add friend”',
-    });
+      await handedBefore(
+        (
+          await runAs(owner, ws, 'outreach.need.note', {
+            step: 'comment',
+            profileId: noor,
+            postId: post.id,
+            name: 'Noor Haddad',
+            url: post.url,
+            why: 'Facebook didn’t take the comment',
+          })
+        ).needId,
+      );
+    await handedBefore(
+      (
+        await runAs(owner, ws, 'outreach.need.note', {
+          step: 'friend_request',
+          profileId: noor,
+          name: 'Noor Haddad',
+          url: null,
+          why: 'couldn’t find “Add friend”',
+        })
+      ).needId,
+    );
     expect((await list()).filter((n) => n === 'need: Noor Haddad')).toHaveLength(3);
     await runAs(owner, ws, 'outreach.touch.save', {
       kind: 'comment',
@@ -469,6 +540,7 @@ describe('Waiting for you', () => {
       url: 'https://example.com/ivy',
       why: 'couldn’t find “Like”',
     });
+    await handedBefore(elsewhere.needId);
     const shown = ((await waiting()).items as Item[]).filter((i) => i.need?.name === 'Ivy Stone');
     expect(shown.find((i) => i.need!.needId === elsewhere.needId)!.need).toMatchObject({
       platform: 'facebook',
@@ -503,6 +575,7 @@ describe('Waiting for you', () => {
       url: page,
       why: 'couldn’t find Connect on their page',
     });
+    await handedBefore(noted.needId);
     const shown = async () =>
       ((await waiting()).items as Item[]).find((i) => i.need?.needId === noted.needId)!.need!;
     expect(await shown()).toMatchObject({
@@ -544,6 +617,7 @@ describe('Waiting for you', () => {
       { step: 'warm_up', profileId: lee, name: 'Lee Ford', url: null, why: 'couldn’t find “Like”' },
       ago(2 * 60 * MIN),
     );
+    await handedBefore(noted.needId);
     // Seen again after the person pressed I did it on a phone with no signal.
     await runAs(
       owner,
@@ -561,7 +635,11 @@ describe('Waiting for you', () => {
         ago(60 * MIN),
       ),
     ).toEqual({ needId: noted.needId, state: 'open' });
-    expect(await list()).toContain('need: Lee Ford');
+    const [still] = await rows<{ state: string }>(
+      admin(),
+      sql`select state from addon_outreach.needs where id = ${noted.needId}`,
+    );
+    expect(still!.state).toBe('open');
     expect(
       await runAs(owner, ws, 'outreach.need.clear', { needId: noted.needId, how: 'done' }),
     ).toEqual({ needId: noted.needId, state: 'done' });
@@ -729,6 +807,7 @@ describe('Retry on any step (decision 145)', () => {
       },
       ago(2 * MIN),
     );
+    await handedBefore(noted.needId);
     expect(await stepsOf(ws)).toEqual(['Sky Lane']);
     // Someone else's isn't theirs to try again.
     expect(
@@ -750,7 +829,7 @@ describe('Retry on any step (decision 145)', () => {
       await refused(runAs(owner, ws, 'outreach.need.retry', { needIds: [noted.needId] })),
     ).toBe('not_found');
 
-    // It couldn't go again: handed back, quietly, as the person heard of it before.
+    // It couldn't go again: it goes again on its own the next day (decision 200), off Steps, quietly.
     const before = await events(ws, 'outreach.need.noted');
     expect(
       await runAs(owner, ws, 'outreach.need.note', {
@@ -762,11 +841,21 @@ describe('Retry on any step (decision 145)', () => {
       }),
     ).toEqual({ needId: noted.needId, fresh: false });
     expect(await events(ws, 'outreach.need.noted')).toBe(before);
-    expect(await stepsOf(ws)).toEqual(['Sky Lane']);
+    expect(await stepsOf(ws)).toEqual([]);
     expect((await todayOf(ws)).find((i) => i.name === 'Sky Lane')?.retry).toBeUndefined();
+    // Waiting for its next try, it isn't the person's to press Retry on.
+    expect(
+      await refused(runAs(owner, ws, 'outreach.need.retry', { needIds: [noted.needId] })),
+    ).toBe('not_found');
 
-    // Tried again, and it went: done.
-    await runAs(owner, ws, 'outreach.need.retry', { needIds: [noted.needId] });
+    // Its time came, and it went: done.
+    await rows(
+      admin(),
+      sql`update addon_outreach.needs set retry_at = now() - interval '1 minute' where id = ${noted.needId}`,
+    );
+    expect((await todayOf(ws)).find((i) => i.name === 'Sky Lane')?.retry).toMatchObject({
+      needId: noted.needId,
+    });
     await runAs(owner, ws, 'outreach.touch.save', {
       kind: 'friend_request',
       profile: fb('sky.lane.5'),
@@ -834,13 +923,17 @@ describe('Retry on any step (decision 145)', () => {
       why: 'couldn’t find the box to write in',
     });
     const confirmer = await keep(ws, 'max.cole.1', 'Max Cole');
-    await runAs(owner, ws, 'outreach.need.note', {
-      step: 'confirm',
-      profileId: confirmer,
-      name: 'Max Cole',
-      url: null,
-      why: 'couldn’t find “Confirm”',
-    });
+    await handedBefore(
+      (
+        await runAs(owner, ws, 'outreach.need.note', {
+          step: 'confirm',
+          profileId: confirmer,
+          name: 'Max Cole',
+          url: null,
+          why: 'couldn’t find “Confirm”',
+        })
+      ).needId,
+    );
     expect(await stepsOf(ws)).toEqual(['Lou Hart', 'Max Cole']);
     // The extension's own Retry all after an update: the confirm goes back on Today, the message waits for a press.
     const auto = await runAs(owner, ws, 'outreach.need.retry', { sends: false });
@@ -943,8 +1036,8 @@ describe('a friend request accepted', () => {
         { list: 'friends', people: [{ profile: fb('opal.reed.3'), name: 'Opal Reed' }] },
         at,
       );
-    await need(owner);
-    await need(member);
+    await handedBefore((await need(owner)).needId);
+    await handedBefore((await need(member)).needId);
     // A look at the friends list from before the need leaves it open (Waiting for you hides it all the same, as
     // they're friends now).
     const cleared = await events(ws, 'outreach.need.cleared');

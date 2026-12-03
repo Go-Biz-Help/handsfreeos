@@ -944,6 +944,57 @@ describe('comments through Waiting for you (decision 92)', () => {
     });
   });
 
+  it('sends one that surely went nowhere again the next day on its own, and lets it go after five tries', async () => {
+    // Decision 200 (the owner's Steps of 3 Dec 2026): its box never found, nothing went, so it's never the person's.
+    const sky = await profileOf('sky.lane.plumbing');
+    const post = await goodPost('instagram', `${IG}/p/DQcomment09/`, account('sky.lane.plumbing'));
+    const text = 'A shared inbox fixed this for us.';
+    const first = await queue(sky, post, text);
+    await runAs(owner, ws, 'outreach.send.approve', { sends: [{ sendId: first.sendId }] });
+    const why = 'couldn’t find the post’s own box to comment in';
+    const open = async () =>
+      rows<{ id: string; state: string; text: string; not_before: string | null }>(
+        admin(),
+        sql`select id, state, text, not_before from addon_outreach.sends
+            where workspace_id = ${ws} and post_id = ${post} and state in ('waiting', 'approved')`,
+      );
+    const needOf = async () =>
+      (await runAs(owner, ws, 'outreach.waiting', {})).items.find(
+        (i: { need?: { postId: string | null } }) => i.need?.postId === post,
+      );
+    let sendId: string = first.sendId;
+    for (let tried = 1; tried < 5; tried++) {
+      expect(
+        await runAs(owner, ws, 'outreach.send.done', { sendId, sent: false, why }),
+      ).toMatchObject({ state: 'failed' });
+      // OK'd as it was, for the next day, and nothing for the person.
+      const [again] = await open();
+      expect(again).toMatchObject({ state: 'approved', text });
+      expect(new Date(again!.not_before!).getTime()).toBeGreaterThan(Date.now() + 19 * 3_600_000);
+      expect(await needOf()).toBeUndefined();
+      // Its post isn't set aside, so Today lists it again once it may go.
+      const [kept] = await rows<{ aside: boolean }>(
+        admin(),
+        sql`select skipped_at is not null as aside from addon_outreach.posts where id = ${post}`,
+      );
+      expect(kept!.aside).toBe(false);
+      sendId = again!.id;
+    }
+    // The fifth in as many days: let go, said in the day's feed, and still nothing for the person.
+    await runAs(owner, ws, 'outreach.send.done', { sendId, sent: false, why });
+    expect(await open()).toEqual([]);
+    expect(await needOf()).toBeUndefined();
+    const [line] = await rows<{ kind: string; line: string }>(
+      admin(),
+      sql`select kind, line from addon_outreach.live_steps
+          where workspace_id = ${ws} and user_id = ${owner.id} order by at desc limit 1`,
+    );
+    expect(line).toEqual({
+      kind: 'passed',
+      line: `Let go of the comment on sky.lane.plumbing’s post on Instagram: it didn’t go in 5 days of tries (${why}).`,
+    });
+  });
+
   it('goes on its own after a week of comments and 25 OK’d, but never under training wheels', async () => {
     // A week and more of comments the person OK'd themselves, each on a post of its own.
     const vic = await goodPost('instagram', `${IG}/p/DQcomment05/`, account('vic.hale.roofing'));

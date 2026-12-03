@@ -35,6 +35,7 @@ import {
   emptyIn,
   mainOf,
   pause,
+  pressEnter,
   waitFor,
   writeIn,
   writingIn,
@@ -469,21 +470,6 @@ function sendFor(box: Element, m: FollowMessages): HTMLElement | null {
     if (send.length) return send.length === 1 ? send[0]! : null;
   }
   return null;
-}
-
-/** Enter in the box, as a person sends a message where no Send shows. */
-function pressEnter(doc: Document, box: HTMLElement): void {
-  for (const type of ['keydown', 'keypress', 'keyup'])
-    box.dispatchEvent(
-      new doc.defaultView!.KeyboardEvent(type, {
-        key: 'Enter',
-        code: 'Enter',
-        keyCode: 13,
-        which: 13,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
 }
 
 /**

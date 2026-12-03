@@ -73,7 +73,13 @@ import { commentSendsOn, LINKEDIN_COMMENTS_WAIT_SINCE } from '../profile-parts';
 import { OUTREACH_WORDS } from '../words';
 import { heldForOthers } from '../owners';
 import { fileChats, needs, openerUses, playbooks, posts, profiles, sends } from '../tables';
-import { RETRY_GAP_MINUTES } from '../waiting-words';
+import {
+  letGoLine,
+  NEED_AUTO_RETRY_DAYS,
+  NEED_AUTO_RETRY_HOURS,
+  RETRY_GAP_MINUTES,
+  wentNowhere,
+} from '../waiting-words';
 import { CALL_WORDS } from '../calls';
 import { OCCASION_WORDS } from '../occasions';
 import { isOccasionKind, isPartnerKind } from '../today';
@@ -96,6 +102,7 @@ import {
 } from './common';
 import { tally } from './tallies';
 import { workingBuild } from './live';
+import { writeLine } from './day';
 import { openNeed } from './needs';
 import { someoneElses } from './owners';
 import { notePartnerSent } from './partners';
@@ -900,7 +907,7 @@ export const sendDone = defineAddonCommand(outreachAddon, {
   output: SendDoneOutput,
   permission: 'outreach.use',
   scope: inWorkspace,
-  emits: ['outreach.send.done', 'outreach.need.noted'],
+  emits: ['outreach.send.done', 'outreach.need.noted', 'outreach.send.approved'],
   async handler(ctx, input) {
     const me = requireHuman(ctx).userId;
     const at = changeMoment(ctx.meta);
@@ -935,13 +942,14 @@ export const sendDone = defineAddonCommand(outreachAddon, {
           ? { intro: row.opener ? kindStartsAChat(row.opener.kind) : false }
           : {}),
       });
-    // One that didn't go is the person's to send: it waits in Waiting for you with its words.
+    // One that didn't go goes again on its own when it surely went nowhere (decision 200); else it's the person's to
+    // send: it waits in Waiting for you with its words.
     if (!input.sent) {
       const [to] = await ctx.tx
         .select({ name: profiles.name, url: profiles.url, platform: profiles.platform })
         .from(profiles)
         .where(eq(profiles.id, row.profileId));
-      if (to)
+      if (to && !(await goesAgainOnItsOwn(ctx, me, row, 'message', input.why, to, at)))
         await openNeed(
           ctx,
           me,
@@ -970,8 +978,8 @@ export const sendDone = defineAddonCommand(outreachAddon, {
 
 /**
  * A comment the extension posted, or couldn't (decision 92): one posted moves nobody's conversation on, as a message's
- * does; one that didn't go sets its post aside and waits for the person in Waiting for you, with its words and its
- * post.
+ * does; one that didn't go sets its post aside and, unless it goes again on its own (decision 200), waits for the
+ * person in Waiting for you, with its words and its post.
  */
 async function commentDone(
   ctx: CommandContext,
@@ -989,7 +997,7 @@ async function commentDone(
     const [post] = row.postId
       ? await ctx.tx.select({ url: posts.url }).from(posts).where(eq(posts.id, row.postId))
       : [];
-    if (to)
+    if (to && !(await goesAgainOnItsOwn(ctx, me, row, 'comment', input.why, to, at)))
       await openNeed(
         ctx,
         me,
@@ -1101,7 +1109,6 @@ export async function sendsAgain(
   open: readonly (typeof needs.$inferSelect)[],
   at: Date,
 ): Promise<{ retried: { needId: string; sendId: string; at: string }[]; passed: number }> {
-  const ws = ctx.scope.workspaceId!;
   const failed: Row[] = open.length
     ? await ctx.tx
         .select()
@@ -1128,42 +1135,11 @@ export async function sendsAgain(
       continue;
     }
     const notBefore = new Date(next);
-    // A new send, OK'd as it was: the extension tries each send once a day, by its own id. One open to them already
-    // (a newer draft, or one tried again) is theirs instead.
-    const [made] = await ctx.tx
-      .insert(sends)
-      .values({
-        workspaceId: ws,
-        userId: me,
-        profileId: row.profileId,
-        kind: row.kind,
-        chatId: row.chatId,
-        threadKey: row.threadKey,
-        text: row.text,
-        drafted: row.drafted,
-        opener: row.opener,
-        state: 'approved',
-        handedOver: row.handedOver,
-        needsYou: row.needsYou,
-        offerVersion: row.offerVersion,
-        postId: row.postId,
-        approvedAt: at,
-        notBefore,
-        // Drafted under older rules, it's written again instead (decision 157).
-        rulesVersion: row.rulesVersion,
-      })
-      .onConflictDoNothing()
-      .returning({ id: sends.id });
+    const made = await sendOnceMore(ctx, me, row, notBefore, at);
     if (!made) {
       passed++;
       continue;
     }
-    // A comment that didn't go set its post aside: back on the list, unless the person set it aside since.
-    if (underAPost(row.kind) && row.postId && row.doneAt)
-      await ctx.tx
-        .update(posts)
-        .set({ skippedAt: null })
-        .where(and(eq(posts.id, row.postId), eq(posts.skippedAt, row.doneAt)));
     await ctx.tx
       .update(needs)
       .set({ state: 'done', clearedAt: at, updatedAt: new Date() })
@@ -1174,16 +1150,101 @@ export async function sendsAgain(
       entityId: need.id,
       payload: { userId: me, how: 'done', step: need.step },
     });
-    await ctx.emit({
-      type: 'outreach.send.approved',
-      entityType: 'outreach_profile',
-      entityId: row.profileId,
-      payload: { kind: row.kind, changed: false },
-    });
-    retried.push({ needId: need.id, sendId: made.id, at: notBefore.toISOString() });
+    retried.push({ needId: need.id, sendId: made, at: notBefore.toISOString() });
     next += RETRY_GAP_MS.least + Math.random() * (RETRY_GAP_MS.most - RETRY_GAP_MS.least);
   }
   return { retried, passed };
+}
+
+/**
+ * A message or comment that didn't go, as a new send OK'd as it was, that may go from `notBefore` (the extension tries
+ * each send once a day, by its own id): its id, or null when one is open to them already (a newer draft, or one tried
+ * again), which is theirs instead. A comment's post, set aside when it didn't go, is back on the list, unless the
+ * person set it aside since.
+ */
+async function sendOnceMore(
+  ctx: CommandContext,
+  me: string,
+  row: Row,
+  notBefore: Date,
+  at: Date,
+): Promise<string | null> {
+  const [made] = await ctx.tx
+    .insert(sends)
+    .values({
+      workspaceId: ctx.scope.workspaceId!,
+      userId: me,
+      profileId: row.profileId,
+      kind: row.kind,
+      chatId: row.chatId,
+      threadKey: row.threadKey,
+      text: row.text,
+      drafted: row.drafted,
+      opener: row.opener,
+      state: 'approved',
+      handedOver: row.handedOver,
+      needsYou: row.needsYou,
+      offerVersion: row.offerVersion,
+      postId: row.postId,
+      approvedAt: at,
+      notBefore,
+      // Drafted under older rules, it's written again instead (decision 157).
+      rulesVersion: row.rulesVersion,
+    })
+    .onConflictDoNothing()
+    .returning({ id: sends.id });
+  if (!made) return null;
+  if (underAPost(row.kind) && row.postId && row.doneAt)
+    await ctx.tx
+      .update(posts)
+      .set({ skippedAt: null })
+      .where(and(eq(posts.id, row.postId), eq(posts.skippedAt, row.doneAt)));
+  await ctx.emit({
+    type: 'outreach.send.approved',
+    entityType: 'outreach_profile',
+    entityId: row.profileId,
+    payload: { kind: row.kind, changed: false },
+  });
+  return made.id;
+}
+
+/**
+ * A message or comment that didn't go, and surely went nowhere (`wentNowhere`: its box never found, or nothing sent),
+ * goes again on its own the next day (decision 200), `NEED_AUTO_RETRY_HOURS` from now, as Retry would send it; tried
+ * so `NEED_AUTO_RETRY_DAYS` times in as many days, it's let go instead, with a line in the day's feed. Either way it
+ * isn't handed to the person: true. One that may have gone would go twice: false, for the caller to hand it over.
+ */
+async function goesAgainOnItsOwn(
+  ctx: CommandContext,
+  me: string,
+  row: Row,
+  step: 'message' | 'comment',
+  why: string | null,
+  to: { readonly name: string; readonly platform: Platform },
+  at: Date,
+): Promise<boolean> {
+  if (!wentNowhere(step, why)) return false;
+  const since = new Date(at.getTime() - NEED_AUTO_RETRY_DAYS * 86_400_000).toISOString();
+  // How many times it didn't go lately, this one too: a comment by its post, a message by its person and kind.
+  const [tried] = await rows<{ n: number }>(
+    ctx.tx,
+    sql`select count(*)::int as n from addon_outreach.sends s
+        where s.workspace_id = ${ctx.scope.workspaceId!} and s.user_id = ${me} and s.state = 'failed'
+          and s.kind = ${row.kind} and s.done_at >= ${since}::timestamptz
+          and ${underAPost(row.kind) && row.postId ? sql`s.post_id = ${row.postId}` : sql`s.profile_id = ${row.profileId}`}`,
+  );
+  if ((tried?.n ?? 0) < NEED_AUTO_RETRY_DAYS) {
+    await sendOnceMore(
+      ctx,
+      me,
+      row,
+      new Date(at.getTime() + NEED_AUTO_RETRY_HOURS * 3_600_000),
+      at,
+    );
+    return true;
+  }
+  await writeLine(ctx, me, at, 'passed', letGoLine(step, to.name, to.platform, why ?? ''));
+  return true;
 }
 
 /**

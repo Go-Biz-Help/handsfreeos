@@ -396,6 +396,26 @@ describe('live status', () => {
       sql`insert into addon_outreach.live_steps (workspace_id, user_id, at, kind, line)
           values (${ws}, ${owner.id}, now() - interval '8 days', 'done', 'A line from last week')`,
     );
+    // Steps that go again on their own (decision 200), no pass tried since they were due, Facebook not run: one first
+    // missed 2 days ago, due yesterday, and one first missed 6 days ago.
+    const need = async (username: string, name: string, created: string, due: string) => {
+      const { profileId } = await runAs(owner, ws, 'outreach.friend.set', {
+        profile: fb(username),
+        name,
+        keep: false,
+      });
+      const [made] = await rows<{ id: string }>(
+        admin(),
+        sql`insert into addon_outreach.needs (workspace_id, user_id, step, profile_id, name, why, seen_at,
+              created_at, retry_at)
+            values (${ws}, ${owner.id}, 'friend_request', ${profileId}, ${name}, 'Facebook didn’t take it',
+              now() - ${created}::interval, now() - ${created}::interval, now() - ${due}::interval)
+            returning id`,
+      );
+      return made!.id;
+    };
+    const missed = await need('ivy.reed.40', 'Ivy Reed', '2 days', '30 hours');
+    const tried = await need('jo.park.40', 'Jo Park', '6 days', '30 hours');
     await drain(s, ws);
     const [armed] = await rows<{ id: string }>(
       admin(),
@@ -411,6 +431,17 @@ describe('live status', () => {
     );
     expect(kept.map((k) => k.line)).not.toContain('A line from last week');
     expect(kept.map((k) => k.line)).toContain('Sent Dana Reyes a friend request');
+    // Ivy's is due again now, still off Steps; Jo's was let go after its days of tries, said in the feed.
+    const after = await rows<{ id: string; state: string; due: boolean }>(
+      admin(),
+      sql`select id, state, retry_at > now() - interval '5 minutes' as due from addon_outreach.needs
+          where workspace_id = ${ws}`,
+    );
+    expect(after.find((n) => n.id === missed)).toMatchObject({ state: 'open', due: true });
+    expect(after.find((n) => n.id === tried)).toMatchObject({ state: 'dismissed' });
+    expect(kept.map((k) => k.line)).toContain(
+      'Let go of the friend request to Jo Park on Facebook: it didn’t go in 5 days of tries (Facebook didn’t take it).',
+    );
     const [again] = await rows<{ run_at: Date }>(
       admin(),
       sql`select run_at from app.scheduled_jobs

@@ -253,12 +253,13 @@ describe('pushes about what waits', () => {
       owner,
       ws,
       'outreach.need.note',
+      // A comment on a post not kept: still the person's. A request goes again on its own (decision 200).
       {
-        step: 'friend_request',
+        step: 'comment',
         profileId: eli!.id,
         name: 'Eli Brook',
-        url: null,
-        why: 'couldn’t find “Add friend”',
+        url: 'https://www.facebook.com/groups/77/posts/25/',
+        why: 'couldn’t find the box to comment in',
       },
       new Date(Date.now() - 5 * 60 * MIN),
     );
@@ -308,12 +309,13 @@ describe('pushes about what waits', () => {
       admin(),
       sql`select id from addon_outreach.profiles where workspace_id = ${ws} and username = 'eli.brook.23'`,
     );
+    // A comment on a post not kept: still the person's. A request goes again on its own (decision 200).
     await runAs(owner, ws, 'outreach.need.note', {
-      step: 'friend_request',
+      step: 'comment',
       profileId: eli!.id,
       name: 'Eli Brook',
-      url: 'https://www.facebook.com/eli.brook.23',
-      why: 'couldn’t find “Add friend”',
+      url: 'https://www.facebook.com/groups/77/posts/23/',
+      why: 'couldn’t find the box to comment in',
     });
     await drain(s, ws);
     expect(await pushes(ws)).toEqual([
@@ -325,7 +327,7 @@ describe('pushes about what waits', () => {
       },
       {
         title: 'Facebook step for you',
-        body: 'Send Eli Brook a friend request yourself, or let it go. Tap to open it.',
+        body: 'Comment on Eli Brook’s post yourself, or let it go. Tap to open it.',
         path: `/app/w/${ws}/a/outreach?view=waiting`,
         user_ids: [owner.id],
       },

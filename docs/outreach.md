@@ -3714,7 +3714,9 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
 145.  **Retry all on every step, and once on its own after each update** (Chris, 1 Nov 2026, with Steps it needs you
       for showing six Alignable "didn’t take the request" and a LinkedIn invite: "any failures we should have a retry
       all option because we should be fixing those issues after updates"), answered "yes on picks"; extension
-      **0.123.0**, migration `20261027021800_outreach_need_retry.sql`.
+      **0.123.0**, migration `20261027021800_outreach_need_retry.sql`. Since decision 200 a step Today's list takes
+      back goes again on its own, so Retry is left for a message or comment that may have gone, and steps handed over
+      before then.
       - **Retry on any step** (`outreach.need.retry`; the Assistant's `outreach_retry_steps`, on a Confirm card). Each
         step there that can be tried again has **Retry**, and with two or more, **Retry all** tops the group, on the web
         and the phone (`needRetryable`). A message or comment that didn't go goes again through its send, as decision
@@ -5630,6 +5632,39 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         skip" and were marked good).
       - **A warm-up never comments on politics** (`keepWarmPost`): a liked post about politics isn't kept for its
         one comment. A warm-up's comment on someone's own post about their team still goes, as it's about them.
+200.  **Steps go again on their own, and the network's own refusals are passed over** (Chris, 3 Dec 2026: "find out
+      why the things in the needs you > steps page ... are failing. i want to never have to do anything manually",
+      then "if the platform itself is preventing us from doing the action then we move on but if it can be done
+      manually then it should be done by the extension", and "Yes, fix all three" on the card "OK to change the
+      extension to fix Threads comments, reel comments and gone accounts?"). Steps it needs you for held 8 that day,
+      4 causes: Facebook's "Can't Send Request" box on 3 friend requests (Facebook limiting the account; 3 of 6 went
+      through when Retried days later), 3 Threads comments "couldn't find the post's own box", 1 Instagram reel
+      comment the same, and 1 Instagram warm-up on an account that was gone. Extension 0.162.0; no migration.
+      - **A step Today's list takes back goes again on its own** (`openNeed`, `NEED_AUTO_RETRY_HOURS`,
+        `NEED_AUTO_RETRY_DAYS`): a friend or connection request, a follow, a confirm, a like before one and a comment
+        on a post kept, whatever stopped it, is due again 20 hours later, off Steps meanwhile and pushed to nobody,
+        and Today offers it first then (decision 145's `RETRIED_WHY`). Not done 5 days from the first time it didn't
+        go, it's let go on its own (`letGo`: as Let it go, quiet a week), with a line in the day's feed ("Let go of the
+        friend request to Dana Reyes on Facebook: it didn't go in 5 days of tries (…)"). The daily prune
+        (`outreach.live_prune`) keeps one due when no pass got to it, so it never lands on Steps, and lets go of one
+        past its days. A network that limits the person (Facebook's box, decision 192) is tried on later days this
+        way, never handed over.
+      - **A message or comment that surely went nowhere goes again too** (`wentNowhere`, `goesAgainOnItsOwn`): its
+        box never found, or the extension saying nothing was sent. It's sent once more the next day, OK'd as it was,
+        5 times in 5 days at most, then let go with its line. One that may have gone (pressed, and the box didn't
+        empty) is still the person's, as it would go twice. The extension's own Retry all after an update takes
+        these with the list's steps, so the comments waiting from before go again once 0.162.0 is in.
+      - **Threads' comments** (`sendFor`): the arrow that sends the box under a post is named by its icon's `title`
+        alone (the live page, 3 Dec 2026), which the controls' names never read, so every Threads comment stopped
+        with nothing sent (one ever went, on 19 Nov). It's found by its icon now, never past the post's own Like.
+      - **Instagram's reel comments** (`writeTheirComment`): in the reels player the comments open beside the video
+        with a bare box beside Emoji and no form (the problem report of 29 Nov 2026). Their box is waited on 15
+        seconds, their Post is found anywhere in that box over the page, and with no Post the comment goes with
+        Enter, as a person sends it. Nothing went, it's taken out again.
+      - **An account the network says isn't there is passed over** (`gone` on a page's read, from `saysNotThere`):
+        Instagram's "Sorry, this page isn't available.", X's "This account doesn't exist", Threads' "Profile isn't
+        available", in place of their profile. The step is skipped with nothing for the person or the AI helper, and
+        `outreach.request.closed` (decision 156) keeps Today from picking them to warm up or follow again.
 
 ## Rules worth knowing before changing anything
 
@@ -5645,7 +5680,8 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
   as I scroll a group**). Facebook's warnings are read there always. The extension's own work tabs are never read this way,
   but for who wrote last on the messages pages it keeps open (decision 125).
   While noting is on, it also tells HandsFreeOS who wrote last in the chats on the page (decision 22), and the runner
-  hands over a step it couldn't do (`outreach.need.note`, decision 42). Reading any other page only looks things up.
+  hands over a step it couldn't do (`outreach.need.note`, decision 42; a step Today's list takes back goes again on its
+  own instead, decision 200). Reading any other page only looks things up.
 - **Settings live in HandsFreeOS, never in the extension** (decision 37). A new choice for what the extension does
   is a field on `AutomationSettings` (each person's, with a column in `addon_outreach.automation`) or on the business's
   `rules`, set on the Settings tab; the extension reads it from `outreach.automation` and keeps no copy but the one

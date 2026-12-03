@@ -2212,9 +2212,10 @@ export async function todayFor(
       );
   }
 
-  // Steps the person tried again from Steps it needs you for (decision 145): first of their kind, within today's
-  // limits, with the rest of a limit's kinds after them as far as it goes. A request or a like before one waits
-  // while new requests are held; one to someone on Don't pitch, or a comment on a post gone, isn't offered.
+  // Steps the person tried again from Steps it needs you for (decision 145), and those that go again on their own the
+  // day after they didn't go (decision 200), once their time comes: first of their kind, within today's limits, with
+  // the rest of a limit's kinds after them as far as it goes. A request or a like before one waits while new requests
+  // are held; one to someone on Don't pitch, or a comment on a post gone, isn't offered.
   const retried = await rows<{
     id: string;
     step: (typeof LIST_RETRY_STEPS)[number];
@@ -2235,7 +2236,8 @@ export async function todayFor(
           join addon_outreach.profiles p on p.workspace_id = n.workspace_id and p.id = n.profile_id
           left join addon_outreach.posts po on po.workspace_id = n.workspace_id and po.id = n.post_id
           where n.workspace_id = ${ws} and n.user_id = ${me} and n.state = 'open' and n.send_id is null
-            and n.retry_at >= ${retrySince(now)}::timestamptz and p.platform = ${input.platform}
+            and n.retry_at >= ${retrySince(now)}::timestamptz
+            and n.retry_at <= ${new Date(now).toISOString()}::timestamptz and p.platform = ${input.platform}
             and n.step in (${sql.join(
               LIST_RETRY_STEPS.filter(
                 (step) => !requestsOff || (step !== 'friend_request' && step !== 'warm_up'),
