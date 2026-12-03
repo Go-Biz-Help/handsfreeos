@@ -3636,9 +3636,11 @@
                     "copy_page",
                     "change_page",
                     "move_page",
-                    "remove_page"
+                    "remove_page",
+                    "change_sound",
+                    "remove_sound"
                   ],
-                  "description": "add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page."
+                  "description": "add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundFrom, fadeOut, playAgain), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one."
                 },
                 "thingId": {
                   "description": "The thing to change, copy or remove: its id from design_get_design.",
@@ -4305,6 +4307,26 @@
                   "description": "For change_page: how the page gives way to the one after it. fade (this page fades into the next), slide (the next page slides in over this one), push (the next page pushes this one off to the left), up (the next page pushes this one up and away), zoom (this page grows and fades off the next), wipe (the next page is uncovered from left to right). none: the next page is simply there.",
                   "type": "string",
                   "enum": ["fade", "slide", "push", "up", "zoom", "wipe", "none"]
+                },
+                "volume": {
+                  "description": "For change_sound: how loud the design’s sound is, from 0 (silent) to 100 (as loud as the file is).",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "soundFrom": {
+                  "description": "For change_sound: where in the sound it starts, in seconds from the sound’s own start. 0 is its beginning.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "fadeOut": {
+                  "description": "For change_sound: true, the sound fades away over the design’s last second; false, it stops dead at the end.",
+                  "type": "boolean"
+                },
+                "playAgain": {
+                  "description": "For change_sound: true, a sound shorter than the design starts again when it runs out; false, it plays once and then there’s quiet.",
+                  "type": "boolean"
                 }
               },
               "required": ["do"]

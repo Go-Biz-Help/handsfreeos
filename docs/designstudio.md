@@ -68,6 +68,8 @@ business.
 | Change size: laying a drawing out for another page              | `resize.ts` (pure)                                                                   |
 | A customer's details on a design: the blanks, and filling them  | `blanks.ts` (pure; the editor, the server and the worker all fill with it)           |
 | What each customer, company, lead or record fills a blank with  | `ops/fill.ts`                                                                        |
+| A design's sound: its kinds, what's heard when, and how loud    | `sound.ts` (pure; the player and a video both ask it)                                |
+| The sound's file: adding one, and getting one back to play      | the web's `editor/sound.ts` (core's files, on the design's record)                   |
 | Where the Assistant finds each page                             | `ai-places.ts`                                                                       |
 | The phone: how a page is drawn for it, and its words as a list  | `phone.ts` (pure; the phone's screens and the worker share it)                       |
 | The worker's half: the kit's catch-up, drawing, and AI words    | `apps/worker/src/addons/design/` (`draw.ts`, `files.ts`, `words.ts`)                 |
@@ -1065,7 +1067,53 @@ like every download, and nothing is sent anywhere.
 - **It keeps going in a tab that isn't being looked at.** Between pictures it waits on a message, not a timer,
   which a browser slows to a crawl in the background.
 - **Save to Your pictures isn't offered for a video.** The library keeps pictures.
-- **No sound yet** (part 16c).
+- **A design's sound goes in it** ("Sound", below).
+
+## Sound
+
+A design can have **one sound under the whole of it**: a jingle, a song, a voice. It's heard in Play and in a
+video, and nowhere else: a picture, a PDF and a print are what they were.
+
+- **It's added under Motion, with nothing picked on the page:** Add a sound, and a file from the computer. An
+  MP3, M4A or AAC file (and the web's own `.weba`), up to 25 MB and ten minutes (`SOUND_SECONDS_MOST`). What's
+  taken is told by how the file's name ends (`soundKindOf`), because a browser calls an M4A three different
+  things. A WAV or an OGG isn't taken yet: core's files don't keep them.
+- **The file is one of core's files, on the design's own record.** A design is a record, so the editor uploads
+  with core's `file.begin_upload` and `file.confirm`, to the same bucket every record's files are in. There's no
+  table and no migration for it, and the file shows with the design's other files. Adding one takes
+  `records.write`, as any file on a record does; someone without it is told who to ask.
+- **The drawing keeps which file, and how it's played** (`sound` on the drawing, `DesignSound` in `sound.ts`):
+  the file's id, its name, how long it is, and only what a person changed from the usual: how loud (`volume`),
+  where in the sound it starts (`from`), stopping dead instead of fading (`fade: false`), and starting again
+  when it runs out (`again`). So it's undone, saved, versioned and copied like everything else in a drawing.
+- **`design.design.get` says where the file is** (`soundFile`: its bucket and place), looked up as the person
+  asking: a ready sound file on one of this business's designs. A copy of a design plays the sound of the
+  design it was copied from. When the file is gone the answer is null, and the panel says so, with Add it again
+  and Remove.
+- **What's heard at each moment is worked out once, in core** (`soundParts`, `soundAt`, `soundVolumeAt`): the
+  stretches of the file that play, where each starts, and how loud. Play and a video both ask it, so the file
+  sounds like what was played.
+- **It fades away over the design's last second** (`SOUND_FADE_SECONDS`) unless it's told not to. A sound longer
+  than the design is cut where the design ends. A shorter one runs out and the rest is quiet, unless it starts
+  again. The panel says which of these will happen.
+- **A page played or downloaded on its own is heard with the part of the sound that's under it**
+  (`secondsBefore`), so page three alone sounds as it does when the whole design plays.
+- **In Play the pictures keep the time.** The player has the browser play the file, and puts it where core says
+  it should be whenever it drifts (`DRIFT_MOST`). Pause stops it, the bar's sound button turns it off and on,
+  and a look at one change plays without it. A browser that won't start a sound by itself shows it turned off,
+  and one press turns it on.
+- **In a video it's mixed by the browser** (`mixed` in the editor's `video.ts`): the file is read out whole, the
+  stretches are laid down at their moments with the volume and the fade, and the result goes in beside the
+  pictures a second at a time. It's packed as AAC wherever the browser can (what every phone and app plays),
+  and as Opus where it can't, and the dialog says first that some phones and apps won't play that. A browser
+  that can put no sound in a video makes it silent, and the dialog says that first too.
+- **A design with a sound can be played even when nothing moves** (`canPlay`): one still page with a song under
+  it is a video people make.
+- **The Assistant reads a design's sound** (`sound` on `design_get_design`, with `fileGone` when its file was
+  deleted) **and changes how it's played:** `change_sound` (volume, soundFrom, fadeOut, playAgain) and
+  `remove_sound`. It can't add one: it has no file to give. Its refusal says a person adds one, and where.
+- **Removing a sound leaves its file on the design's record.** Undo, an earlier version and a copy of the
+  design all still play it. The file is deleted where any record's file is, or with the design.
 
 ## A design on a customer
 
@@ -1248,7 +1296,8 @@ dragging things about the page.
   cut, a box, an oval or a drawn shape; a frame's picture, put in, swapped or taken out (`takeOut`); a chart's kind, names and numbers, colors and
   what shows; a table's words, its look, where each column's words sit and their size; which icon; a
   QR code's link); group things or take their group apart; copy or remove a
-  thing; add, copy, recolor, move or remove a page. A color or a font said as `brand` follows the brand kit.
+  thing; add, copy, recolor, move or remove a page; change how the design's sound is played (`change_sound`)
+  or take it off (`remove_sound`: see "Sound"). A color or a font said as `brand` follows the brand kit.
 - **Up to 40 steps in one change** (`DESIGN_STEPS_MOST`), done in order, **all or none.** A step that can't be done
   refuses the whole change with which step and why (`design_step_refused`): "Step 3: there's no thing with that id
   on this design…". A change that would leave something too far off the page is refused too
@@ -1500,6 +1549,8 @@ link to Templates opens the web.
   ended ("nothing on this design can stay as words", say). See "Not yet".
 - **It can't download to the person's computer.** Putting the PDF or PNG on a customer's page is its way to hand
   a file over.
+- **It can't add a sound to a design.** The file is picked from the person's own computer. It reads a design's
+  sound, changes how it's played and takes it off, in steps on the same card.
 - **`design.brand.follow` is the add-on's own work,** run by the worker as the system. No person and no Assistant
   runs it.
 - **The phone's page picture isn't one of its tools.** `design.page.draw` answers with a picture, which the
@@ -1705,6 +1756,18 @@ link to Templates opens the web.
 - **A video's sides are even, and it's an MP4 first.** Don't offer a size or a kind `videoSizeOf` and `planWith`
   don't choose: an odd side is refused by H.264, and a WebM is refused by half the places a video is posted.
 - **mediabunny is loaded with `import()` inside `video.ts` only.** It mustn't land in the editor's first load.
+- **What's heard is worked out in core's `sound.ts`, once.** The player and a video both ask `soundParts`,
+  `soundAt` and `soundFadeFrom`. Don't time a sound a second way in either: the file would stop sounding like
+  what was played. `sound.ts` never reads `doc.ts`, as `motion.ts` doesn't.
+- **A sound's file is core's, on the design's record.** Don't add a table, a bucket or an upload route for it,
+  and don't keep its bytes or its address in the drawing: a drawing keeps the file's id, and
+  `design.design.get` finds where it is each time, as the person asking.
+- **A sound's place is never trusted from a drawing.** `soundFileOf` answers only a ready sound file on one of
+  this business's own designs. Don't answer a file by its id alone: a drawing could name a customer's file.
+- **Removing a sound never deletes its file.** Undo, an earlier version and a copy still point at it.
+- **A sound's parts as a drawing keeps them (`file`, `name`, `seconds`, `volume`, `from`, `fade`, `again`) and
+  as the Assistant says them (`volume`, `soundFrom`, `fadeOut`, `playAgain`) are never renamed or reused.**
+- **A video's sound is AAC first.** Opus is only for a browser that can't make AAC, and the dialog says so.
 - **A locked thing is picked alone.** Nothing can be done to it with other things, so it never joins them: not by
   Shift and a click, a dragged box, or Ctrl or ⌘ with A. Only its own group brings it along, and leaves it where
   it is.
@@ -1996,9 +2059,27 @@ link to Templates opens the web.
   published. It's used unchanged.
 - **No worker and no table.** Nothing is kept, so there's no migration.
 
+## Where part 16c differs from the plan
+
+- **Not in the plan.** It's the "audio" in the owner's note of 2 Dec 2026, and the second half of part 16b.
+- **No table and no migration.** Part 16b put sound off because a design had nowhere to keep one. A design is a
+  record, and a record keeps files, so the sound is one of them.
+- **One sound for the whole design, from a file of the person's own.** A sound for each page, several at once,
+  a voice recorded in the editor and a library of music to pick from are all later, and the library waits on
+  the owner's pick of where the music comes from.
+- **Ten minutes at most, though core's files would keep longer.** A video's sound is mixed in the browser's
+  memory, where the whole file is read out first.
+- **Opus in an MP4 where the browser can't make AAC,** which is Chrome on Linux and Firefox. The other choices
+  were no sound at all, or a WebM that fewer places take.
+- **The Assistant can't add a sound.** It can change how one is played and take it off.
+
 ## Not yet
 
-- Sound on a design, in Play and in a video (part 16c).
+- A WAV or an OGG as a design's sound: core's files don't keep them.
+- A sound for one page, more than one sound at once, a sound that fades in, and one cut at its end as well as
+  its start.
+- A voice recorded in the editor, and a library of music to pick from (waits on the owner's pick of a source).
+- A sound added by the Assistant or on the phone, and a design's sound on the phone at all.
 - A video longer than three minutes, a GIF, and a video with a see-through background.
 - A video the Assistant, the phone or the worker makes, and a video put on a customer or kept in the business's
   library. A person downloads one in a browser.

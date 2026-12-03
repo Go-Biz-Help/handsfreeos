@@ -7,19 +7,26 @@
  *
  * Every frame is the stage's (./stage.ts, `drawFilm`): the same drawing a file is made from, put where core's sums
  * say each thing is at that moment. What plays is the design as it was when Play was pressed.
+ *
+ * A design's sound (docs/designstudio.md, "Sound") plays along. The pictures keep the time: the sound is put where
+ * core says it is at each moment, as loud as core says, so it stops, starts again and fades as a video's does. A look
+ * at one change plays without it.
  */
 import type { DesignDoc } from '@hfos/core/addons/design/doc';
 import { secondsShown } from '@hfos/core/addons/design/film';
 import type { PageSize } from '@hfos/core/addons/design/layout';
+import { soundAt, type DesignSound } from '@hfos/core/addons/design/sound';
 import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
-import { Pause, Play, RotateCcw, X } from 'lucide-react';
+import { Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { soundAddress, type SoundSrc } from './sound';
 import { srcOf } from './src';
 import { drawFilm, type DrawnFilm } from './stage';
 
 const M = DESIGN_WORDS.editor.motion;
+const S = DESIGN_WORDS.editor.sound;
 
 /** What to play. */
 export interface Playing {
@@ -31,14 +38,28 @@ export interface Playing {
   readonly span?: readonly [from: number, to: number];
 }
 
+/** The design's sound, to play under it: how it's played, where its bytes are, and how far into the design this starts. */
+export interface PlayingSound {
+  readonly sound: DesignSound;
+  readonly src: SoundSrc;
+  readonly before: number;
+}
+
 /** The longest gap between two frames that's played as it was: a tab that was away picks up where it left off. */
 const GAP_MOST = 0.1;
+/** How far the sound may be from where the pictures are before it's put back, in seconds. */
+const DRIFT_MOST = 0.3;
+/** How long the pictures wait for the sound to be ready, in milliseconds: after that they play without it. */
+const SOUND_WAIT = 4000;
+/** How long a place the sound was put is left to take before it's put there again, in milliseconds. */
+const PUT_WAIT = 500;
 
 export function FilmPlayer({
   doc,
   page,
   place,
   playing,
+  sound,
   onDone,
 }: {
   doc: DesignDoc;
@@ -47,6 +68,8 @@ export function FilmPlayer({
   /** Where that page is on screen, inside the page's holder, and the zoom. */
   place: { readonly left: number; readonly top: number; readonly zoom: number };
   playing: Playing;
+  /** The design's sound, when it has one that can be got. */
+  sound?: PlayingSound | null;
   onDone: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -61,6 +84,16 @@ export function FilmPlayer({
   const done = useRef(onDone);
   done.current = onDone;
   const first = useRef({ doc, page, zoom: place.zoom, playing });
+  // Like the drawing, the sound is as it was when Play was pressed. A look at one change is seen, not heard.
+  const [under] = useState<PlayingSound | null>(() => (playing.span ? null : (sound ?? null)));
+  /** The sound's own player. The pictures keep the time, and it's put where they are (`hear`). */
+  const voice = useRef<HTMLAudioElement | null>(null);
+  const [voiceReady, setVoiceReady] = useState(!under);
+  const [muted, setMuted] = useState(false);
+  const quiet = useRef(false);
+  /** Where the sound was last put, and when: a file that can't be jumped about in isn't asked every picture. */
+  const put = useRef({ at: -1, when: 0 });
+  const lasts = useRef(0);
 
   // Made once: what plays is the design as it was when Play was pressed.
   useEffect(() => {
@@ -84,6 +117,7 @@ export function FilmPlayer({
           el.width = made.width;
           el.height = made.height;
         }
+        lasts.current = made.film.seconds;
         setLength(made.film.seconds);
         setReady(true);
       })
@@ -99,18 +133,97 @@ export function FilmPlayer({
     };
   }, []);
 
+  // The sound, got once: from the file itself when it was added here, else from where it's kept.
+  useEffect(() => {
+    if (!under) return;
+    let on = true;
+    let letGo = () => {};
+    const el = new Audio();
+    el.preload = 'auto';
+    const set = () => {
+      if (on) setVoiceReady(true);
+    };
+    const failed = () => {
+      if (!on) return;
+      voice.current = null;
+      toast.error(S.cantPlay);
+      set();
+    };
+    // On a slow connection the pictures don't wait for it forever.
+    const wait = window.setTimeout(set, SOUND_WAIT);
+    el.addEventListener('canplay', set);
+    el.addEventListener('error', failed);
+    soundAddress(under.src)
+      .then((got) => {
+        if (!on) {
+          got.done();
+          return;
+        }
+        letGo = got.done;
+        voice.current = el;
+        el.src = got.url;
+      })
+      .catch(failed);
+    return () => {
+      on = false;
+      window.clearTimeout(wait);
+      el.removeEventListener('canplay', set);
+      el.removeEventListener('error', failed);
+      el.pause();
+      el.removeAttribute('src');
+      el.load();
+      voice.current = null;
+      letGo();
+    };
+  }, [under]);
+
+  /** Puts the sound where the pictures are: going or not, at its place in the file, as loud as it is just then. */
+  const hear = useCallback(
+    (t: number, going: boolean) => {
+      const el = voice.current;
+      if (!el || !under) return;
+      const heard =
+        going && !quiet.current ? soundAt(under.sound, t, lasts.current, under.before) : null;
+      if (!heard) {
+        if (!el.paused) el.pause();
+        return;
+      }
+      el.volume = Math.min(1, Math.max(0, heard.volume));
+      if (Math.abs(el.currentTime - heard.at) > DRIFT_MOST) {
+        const when = performance.now();
+        const since = when - put.current.when;
+        const same = Math.abs(heard.at - (put.current.at + since / 1000)) < DRIFT_MOST;
+        if (!same || since > PUT_WAIT) {
+          put.current = { at: heard.at, when };
+          el.currentTime = heard.at;
+        }
+      }
+      if (el.paused)
+        el.play().catch((err: unknown) => {
+          // A browser that won't start a sound by itself: the sound button, pressed, starts it.
+          if (err instanceof DOMException && err.name === 'NotAllowedError') {
+            quiet.current = true;
+            setMuted(true);
+          }
+        });
+    },
+    [under],
+  );
+
   const span = playing.span;
   const end = Math.min(length, span?.[1] ?? length);
+  const set = ready && voiceReady;
 
   useEffect(() => {
     const made = film.current;
     const pen = canvas.current?.getContext('2d');
-    if (!ready || !made || !pen) return;
+    if (!set || !made || !pen) return;
     made.drawAt(now.current, pen);
     if (paused || ended) return;
     let frame = 0;
     let last = performance.now();
     let said = last;
+    hear(now.current, true);
     const tick = (time: number) => {
       now.current = Math.min(end, now.current + Math.min(GAP_MOST, (time - last) / 1000));
       last = time;
@@ -122,6 +235,7 @@ export function FilmPlayer({
         else setEnded(true);
         return;
       }
+      hear(now.current, true);
       if (time - said > 100) {
         said = time;
         setAt(now.current);
@@ -129,8 +243,11 @@ export function FilmPlayer({
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [ready, paused, ended, end, span]);
+    return () => {
+      cancelAnimationFrame(frame);
+      hear(now.current, false);
+    };
+  }, [set, paused, ended, end, span, hear]);
 
   const toggle = useCallback(() => {
     // At its end, however it got there, Play starts it again from the beginning.
@@ -174,15 +291,15 @@ export function FilmPlayer({
       tabIndex={-1}
       role="group"
       aria-label={M.player}
-      aria-busy={!ready}
+      aria-busy={!set}
       onClick={() => onDone()}
-      className={cn('absolute inset-0 z-10 focus:outline-none', ready && 'bg-card-2')}
+      className={cn('absolute inset-0 z-10 focus:outline-none', set && 'bg-card-2')}
       data-testid="design-player"
-      data-state={!ready ? 'getting' : ended ? 'ended' : paused ? 'paused' : 'playing'}
+      data-state={!set ? 'getting' : ended ? 'ended' : paused ? 'paused' : 'playing'}
     >
       <canvas
         ref={canvas}
-        className={cn('absolute shadow-2', !ready && 'invisible')}
+        className={cn('absolute shadow-2', !set && 'invisible')}
         style={{
           left: place.left,
           top: place.top,
@@ -191,7 +308,7 @@ export function FilmPlayer({
         }}
         data-testid="design-player-page"
       />
-      {ready && !span ? (
+      {set && !span ? (
         <div
           onClick={(e) => e.stopPropagation()}
           className="absolute bottom-3 left-1/2 flex w-[min(440px,calc(100%-24px))] -translate-x-1/2 items-center gap-2 rounded-full bg-toast-bg py-1 pl-1 pr-1 text-toast-text shadow-2"
@@ -232,6 +349,28 @@ export function FilmPlayer({
           >
             {M.time(secondsShown(Math.floor(at * 10) / 10), secondsShown(length))}
           </span>
+          {under ? (
+            <button
+              type="button"
+              aria-label={muted ? S.unmute : S.mute}
+              title={muted ? S.unmute : S.mute}
+              onClick={() => {
+                quiet.current = !muted;
+                setMuted(!muted);
+                // Started from the press itself, which is what a browser that holds sound back wants.
+                hear(now.current, !paused && !ended);
+              }}
+              className={button}
+              data-testid="design-player-sound"
+              data-state={muted ? 'off' : 'on'}
+            >
+              {muted ? (
+                <VolumeX className="h-4 w-4" aria-hidden />
+              ) : (
+                <Volume2 className="h-4 w-4" aria-hidden />
+              )}
+            </button>
+          ) : null}
           <button
             type="button"
             aria-label={M.stop}

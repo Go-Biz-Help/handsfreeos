@@ -61,13 +61,22 @@ import {
   graphicInks,
 } from './graphics';
 import { designIcon, designIconName, findDesignIcons } from './icons';
-import { motionChanged, withPageAnimated, withPageTimed, type MotionChange } from './film';
+import {
+  motionChanged,
+  secondsShown,
+  withPageAnimated,
+  withPageTimed,
+  withSound,
+  withSoundChanged,
+  type MotionChange,
+} from './film';
 import { alignOnPage, turnedAboutMiddle, turnedBox, type PageSize } from './layout';
 import { newLookText, wordLook } from './looks';
 import type { Motion, PageTurn } from './motion';
 import type { DesignStep } from './schemas';
 import type { DrawnShapeKey } from './shapes';
 import { pageSizeOf, pageSizeOn, sizeWords } from './sizes';
+import { SOUND_START_ROOM, type DesignSound, type SoundChange } from './sound';
 import { wordsLines } from './starters/sketch';
 import {
   canGroup,
@@ -1261,6 +1270,35 @@ export function applySteps(
         said.push(W.removePage(no));
         break;
       }
+      case 'change_sound': {
+        const sound = doc.sound ?? refuse(W.noSound);
+        const change: SoundChange = {
+          ...(s.volume !== undefined ? { volume: s.volume / 100 } : {}),
+          ...(s.soundFrom !== undefined ? { from: s.soundFrom } : {}),
+          ...(s.fadeOut !== undefined ? { fade: s.fadeOut } : {}),
+          ...(s.playAgain !== undefined ? { again: s.playAgain } : {}),
+        };
+        const what = (Object.keys(change) as (keyof SoundChange)[]).map((k) => W.soundParts[k]);
+        if (!what.length) refuse(W.soundChangeNeeded);
+        const latest = Math.max(0, sound.seconds - SOUND_START_ROOM);
+        if (s.soundFrom !== undefined && s.soundFrom > latest + 1e-9)
+          refuse(
+            W.soundFromPast(
+              secondsShown(sound.seconds),
+              secondsShown(s.soundFrom),
+              secondsShown(latest),
+            ),
+          );
+        doc = withSoundChanged(doc, change);
+        said.push(W.changeSound(sound.name, what));
+        break;
+      }
+      case 'remove_sound': {
+        const sound = doc.sound ?? refuse(W.noSound);
+        doc = withSound(doc, null);
+        said.push(W.removeSound(sound.name));
+        break;
+      }
     }
   });
   return { doc, said, added };
@@ -1561,6 +1599,31 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
 export const OUTLINE_MOST = 11_000;
 
 const lettersOf = (v: unknown): number => JSON.stringify(v).length;
+
+/** A design's sound as the Assistant reads it: what change_sound takes, in its own words. */
+export interface SoundRead {
+  readonly name: string;
+  /** How long the file is, in seconds. */
+  readonly seconds: number;
+  /** From 0 to 100. */
+  readonly volume: number;
+  /** Where in the sound it starts, in seconds. */
+  readonly soundFrom: number;
+  readonly fadeOut: boolean;
+  readonly playAgain: boolean;
+  /** Its file was deleted: nothing is heard until a person adds it again, or it's taken off. */
+  readonly fileGone?: true;
+}
+
+export const soundToRead = (sound: DesignSound, fileGone = false): SoundRead => ({
+  name: sound.name,
+  seconds: sound.seconds,
+  volume: Math.round((sound.volume ?? 1) * 100),
+  soundFrom: sound.from ?? 0,
+  fadeOut: sound.fade !== false,
+  playAgain: sound.again === true,
+  ...(fileGone ? { fileGone: true as const } : {}),
+});
 
 /**
  * The outline, short enough to read at once. A design with a great deal on it has its long words cut short first;

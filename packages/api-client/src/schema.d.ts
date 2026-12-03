@@ -39967,10 +39967,10 @@ export interface operations {
                             value: number;
                         }[];
                         /**
-                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page.
+                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundFrom, fadeOut, playAgain), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one.
                          * @enum {string}
                          */
-                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_chart" | "add_table" | "add_qr" | "add_photo" | "add_frame" | "add_grid" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page";
+                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_chart" | "add_table" | "add_qr" | "add_photo" | "add_frame" | "add_grid" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page" | "change_sound" | "remove_sound";
                         /**
                          * @description An effect on words: shadow, glow, outline, hollow (the letters’ outline alone), highlight (a band of color behind them), soft (a wide soft shadow below), solid (a shadow with a hard edge), block (letters with depth), trail (fainter copies behind), split (a copy in two opposite colors either side), neon (pale letters glowing in their own color), sticker (a thick edge all round and a little shadow) or shifted (the letters’ outline with their fill a step away); none takes it off.
                          * @enum {string}
@@ -39980,6 +39980,8 @@ export interface operations {
                         effectAmount?: number;
                         /** @description The effect’s color. Left out, one that suits the words’ own color. Hollow and neon have none: they’re in the words’ own color. */
                         effectColor?: string;
+                        /** @description For change_sound: true, the sound fades away over the design’s last second; false, it stops dead at the end. */
+                        fadeOut?: boolean;
                         /** @description A shape’s fill: a color, or "none" for an outline only. For a QR code, the color behind its squares, or "none". */
                         fill?: string;
                         /** @description "brand" for the brand kit’s font, "heading" for its heading font, or a font’s name. Either of the kit’s follows it from then on. For words, a chart’s names and numbers, or a table’s words. */
@@ -40094,6 +40096,8 @@ export interface operations {
                         pictureId?: string;
                         /** @description For add_grid: Your pictures to fill its frames with, in reading order. Frames left over stay empty. */
                         pictureIds?: string[];
+                        /** @description For change_sound: true, a sound shorter than the design starts again when it runs out; false, it plays once and then there’s quiet. */
+                        playAgain?: boolean;
                         /** @description Rounded corners, for a box or a picture. */
                         radius?: number;
                         /** @description Turned to this many degrees clockwise, about its middle, so it stays where it is unless x or y is given too. */
@@ -40111,6 +40115,8 @@ export interface operations {
                         side?: boolean;
                         /** @description The words’ size, in the page’s units. For a table too: the size of all its words; it grows taller or shorter to fit them. */
                         size?: number;
+                        /** @description For change_sound: where in the sound it starts, in seconds from the sound’s own start. 0 is its beginning. */
+                        soundFrom?: number;
                         /** @description Space between letters: 0 to 0.2. */
                         spacing?: number;
                         /** @description With comeIn: when it starts coming in, in seconds after its page starts. Left out, at once. Later ones build a page up: a heading at 0, what’s under it at 0.4. */
@@ -40146,6 +40152,8 @@ export interface operations {
                          */
                         turn?: "fade" | "slide" | "push" | "up" | "zoom" | "wipe" | "none";
                         underline?: boolean;
+                        /** @description For change_sound: how loud the design’s sound is, from 0 (silent) to 100 (as loud as the file is). */
+                        volume?: number;
                         /** @description How wavy words are: 0 is not at all, 0.5 gently, 1 as high as the waves go; below 0 the first wave falls instead of rising. Wavy words stop being curved, so say `wave` or `curve`, never both. */
                         wave?: number;
                         /** @description How many waves cross a wavy box of words: 1 to 8, two when it’s left out. More waves are lower ones. Said with `wave`, or for words that are wavy already. */
@@ -40987,6 +40995,18 @@ export interface operations {
                             /** @enum {string} */
                             turn?: "fade" | "slide" | "push" | "up" | "zoom" | "wipe";
                         }[];
+                        sound?: {
+                            /** @enum {boolean} */
+                            again?: true;
+                            /** @enum {boolean} */
+                            fade?: false;
+                            /** Format: uuid */
+                            file: string;
+                            from?: number;
+                            name: string;
+                            seconds: number;
+                            volume?: number;
+                        };
                         /** @enum {number} */
                         v: 1;
                     };
@@ -41644,6 +41664,18 @@ export interface operations {
                                 /** @enum {string} */
                                 turn?: "fade" | "slide" | "push" | "up" | "zoom" | "wipe";
                             }[];
+                            sound?: {
+                                /** @enum {boolean} */
+                                again?: true;
+                                /** @enum {boolean} */
+                                fade?: false;
+                                /** Format: uuid */
+                                file: string;
+                                from?: number;
+                                name: string;
+                                seconds: number;
+                                volume?: number;
+                            };
                             /** @enum {number} */
                             v: 1;
                         };
@@ -89670,6 +89702,18 @@ export interface operations {
                                 /** @enum {string} */
                                 turn?: "fade" | "slide" | "push" | "up" | "zoom" | "wipe";
                             }[];
+                            sound?: {
+                                /** @enum {boolean} */
+                                again?: true;
+                                /** @enum {boolean} */
+                                fade?: false;
+                                /** Format: uuid */
+                                file: string;
+                                from?: number;
+                                name: string;
+                                seconds: number;
+                                volume?: number;
+                            };
                             /** @enum {number} */
                             v: 1;
                         };
@@ -89693,6 +89737,12 @@ export interface operations {
                         revision: number;
                         size: string;
                         sizeKey: string | null;
+                        /** @enum {boolean} */
+                        sound: true;
+                        soundFile: {
+                            bucket: string;
+                            objectPath: string;
+                        } | null;
                         /** @enum {boolean} */
                         tables: true;
                         template: boolean;
@@ -90386,6 +90436,18 @@ export interface operations {
                                     /** @enum {string} */
                                     turn?: "fade" | "slide" | "push" | "up" | "zoom" | "wipe";
                                 }[];
+                                sound?: {
+                                    /** @enum {boolean} */
+                                    again?: true;
+                                    /** @enum {boolean} */
+                                    fade?: false;
+                                    /** Format: uuid */
+                                    file: string;
+                                    from?: number;
+                                    name: string;
+                                    seconds: number;
+                                    volume?: number;
+                                };
                                 /** @enum {number} */
                                 v: 1;
                             };
@@ -90847,6 +90909,18 @@ export interface operations {
                                 /** @enum {string} */
                                 turn?: "fade" | "slide" | "push" | "up" | "zoom" | "wipe";
                             }[];
+                            sound?: {
+                                /** @enum {boolean} */
+                                again?: true;
+                                /** @enum {boolean} */
+                                fade?: false;
+                                /** Format: uuid */
+                                file: string;
+                                from?: number;
+                                name: string;
+                                seconds: number;
+                                volume?: number;
+                            };
                             /** @enum {number} */
                             v: 1;
                         };

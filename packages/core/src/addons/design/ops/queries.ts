@@ -31,8 +31,9 @@ import {
   type DesignVersionRow,
 } from '../schemas';
 import { DESIGN_SIZES, pageSizeOf, sizeWords } from '../sizes';
+import { SOUND_TYPES } from '../sound';
 import { starterDoc, startersFor, starterSize } from '../starters';
-import { outlineToRead } from '../steps';
+import { outlineToRead, soundToRead } from '../steps';
 import { DESIGN_REFUSALS } from '../words';
 import {
   brandKitOf,
@@ -45,6 +46,7 @@ import {
   loadKit,
   rowOut,
   sizeOfRow,
+  type Ctx,
   type DesignSqlRow,
 } from './common';
 import { readFills } from './fill';
@@ -96,6 +98,29 @@ export const designList = defineAddonQuery(designAddon, {
   },
 });
 
+/**
+ * Where a drawing's sound is kept in storage (docs/designstudio.md, "Sound"): a sound file that's ready, on one of
+ * this business's designs. A copy of a design plays the sound of the design it was copied from, so the file is looked
+ * for on any of them, never on a customer's record. Nothing when the drawing has no sound or its file is gone.
+ */
+async function soundFileOf(
+  ctx: Ctx,
+  doc: DesignDoc,
+): Promise<{ bucket: string; objectPath: string } | null> {
+  const id = doc.sound?.file;
+  if (!id) return null;
+  const [f] = await rows<{ bucket: string; object_path: string }>(
+    ctx.tx,
+    sql`select f.bucket, f.object_path
+        from app.files f
+        join addon_design.designs d on d.record_id = f.record_id and d.workspace_id = f.workspace_id
+        where f.id = ${id} and f.workspace_id = ${ctx.scope.workspaceId!}
+          and f.record_type = 'custom_record' and f.status = 'ready' and f.deleted_at is null
+          and f.mime_type = any(${`{${SOUND_TYPES.join(',')}}`}::text[])`,
+  );
+  return f ? { bucket: f.bucket, objectPath: f.object_path } : null;
+}
+
 export const designGet = defineAddonQuery(designAddon, {
   name: 'design.design.get',
   description:
@@ -107,7 +132,7 @@ export const designGet = defineAddonQuery(designAddon, {
   ai: {
     tool: 'design_get_design',
     description:
-      'Read one design or template: its name, size, when it was last changed, the link to open it in the editor, and what’s on each page, back to front: every box of words, picture and shape with its id, its place and its size, in the page’s own units from its top left corner. `page` is the design’s page in those units; a page that is another size says its own size, width and height. A thing that moves when the design plays says its motion, and a page how long it shows (seconds) and how it gives way to the next (turn), when they say. Read it before design_change_design, which names things by these ids.',
+      'Read one design or template: its name, size, when it was last changed, the link to open it in the editor, and what’s on each page, back to front: every box of words, picture and shape with its id, its place and its size, in the page’s own units from its top left corner. `page` is the design’s page in those units; a page that is another size says its own size, width and height. A thing that moves when the design plays says its motion, and a page how long it shows (seconds) and how it gives way to the next (turn), when they say. A design with a sound under it says so (`sound`: its name, how long it is, how it’s played, and `fileGone` when its file was deleted, so nothing is heard until the person adds it again in the editor). Read it before design_change_design, which names things by these ids.',
     // The model reads what's on each page as a list it can name things from, not the drawing as it's kept.
     answer: (output, input) => {
       const d = output as DesignGetOutput;
@@ -124,6 +149,7 @@ export const designGet = defineAddonQuery(designAddon, {
         editedBy: d.editedBy,
         things: d.doc.pages.reduce((n, p) => n + p.layers.length, 0),
         on: read.on,
+        ...(d.doc.sound ? { sound: soundToRead(d.doc.sound, !d.soundFile) } : {}),
         ...(read.note ? { note: read.note } : {}),
         link: designPath(String((input as { designId?: unknown }).designId ?? d.id)),
       };
@@ -146,6 +172,8 @@ export const designGet = defineAddonQuery(designAddon, {
       charts: true as const,
       tables: true as const,
       motion: true as const,
+      sound: true as const,
+      soundFile: await soundFileOf(ctx, doc),
     };
   },
 });

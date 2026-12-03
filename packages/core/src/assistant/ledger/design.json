@@ -1,6 +1,6 @@
 {
   "area": "design",
-  "title": "The Design Studio add-on: Designs, Templates (ready-made and the business’s own), New design, the editor with its pages, icons, graphics, frames and photo grids, charts, tables, QR codes, free photos, AI pictures, cropping, groups, a box to pick with and a right-click menu, drawn shapes, locks, typed sizes and holds, word effects on tiles that show them, ready-made looks for words, curved and wavy words, motion and Play, AI words, the brand kit’s logos, colors and fonts and the Assistant beside it, Download, Earlier versions, Change size, Put on a customer, Make one for each customer and Make it an email; and on the phone, Designs and one design to see, share and reword",
+  "title": "The Design Studio add-on: Designs, Templates (ready-made and the business’s own), New design, the editor with its pages, icons, graphics, frames and photo grids, charts, tables, QR codes, free photos, AI pictures, cropping, groups, a box to pick with and a right-click menu, drawn shapes, locks, typed sizes and holds, word effects on tiles that show them, ready-made looks for words, curved and wavy words, motion, a sound under the design and Play, AI words, the brand kit’s logos, colors and fonts and the Assistant beside it, Download, Earlier versions, Change size, Put on a customer, Make one for each customer and Make it an email; and on the phone, Designs and one design to see, share and reword",
   "checkedOn": "2026-12-03",
   "files": {
     "apps/mobile/src/addons/design/design.tsx": "5016205bd4b0",
@@ -19,8 +19,8 @@
     "apps/web/src/addons/design/editor/attach-dialog.tsx": "3469940f7e2a",
     "apps/web/src/addons/design/editor/color.tsx": "f2eb4708faff",
     "apps/web/src/addons/design/editor/crop-dialog.tsx": "32dd527ec855",
-    "apps/web/src/addons/design/editor/download-dialog.tsx": "7b95fb8d4b64",
-    "apps/web/src/addons/design/editor/editor.tsx": "dda5daa67f38",
+    "apps/web/src/addons/design/editor/download-dialog.tsx": "21e5749a2285",
+    "apps/web/src/addons/design/editor/editor.tsx": "4452071c9689",
     "apps/web/src/addons/design/editor/font-pick.tsx": "3e85ea362592",
     "apps/web/src/addons/design/editor/many-dialog.tsx": "52c2faee5555",
     "apps/web/src/addons/design/editor/open.tsx": "177cc1395b84",
@@ -417,119 +417,119 @@
     {
       "path": "Editor → ‹ Designs (or ‹ Templates): saves what isn’t saved, then goes back",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1707",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1781",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
     {
       "path": "Editor → the design’s name (type over it; Enter saves, Escape puts it back)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1727",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1801",
       "covered": "yes",
       "by": "design_rename_design"
     },
     {
       "path": "Editor → Template badge, and “You’re changing a template. Designs already started from it stay as they are.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1939",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2013",
       "covered": "yes",
       "by": "design_get_design template: true; the Templates place says the same"
     },
     {
       "path": "Editor → Saving… / Saved / Not saved yet / Couldn’t save, with Try saving again",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1737",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1811",
       "covered": "person",
       "by": "the editor’s own saving as the person works; design.design.save is on the add-on’s notForTheAssistant"
     },
     {
       "path": "Editor → someone saved a newer one: “<name> changed this design 5 minutes ago… Reload the page”, with Reload the page",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1928",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2002",
       "covered": "person",
       "by": "the editor’s own save being refused (design_changed_elsewhere); the Assistant reads the newest with design_get_design"
     },
     {
       "path": "Editor → Undo, Redo (also Ctrl/⌘ Z, and Shift or Y to redo)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1760",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1834",
       "covered": "person",
       "by": "the steps the person took in this window, kept only there"
     },
     {
       "path": "Editor → zoom: −, the percent, +, Fit the page (also Ctrl/⌘ and the wheel)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1776",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1850",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
     {
-      "path": "Editor → Play (plays the design on the page itself, from the page that’s showing to the last; off, with “Nothing moves yet…”, while there’s one page and nothing on it moves)",
+      "path": "Editor → Play (plays the design on the page itself, with its sound, from the page that’s showing to the last; off, with “Nothing moves yet…”, while there’s one page, nothing on it moves and it has no sound)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1809",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1883",
       "covered": "person",
-      "by": "watching a design move is the person’s, in the editor. The Assistant reads how it plays (design_get_design: each thing’s motion, each page’s seconds and turn), says how long it runs, and the editor place says where Play is"
+      "by": "watching a design move is the person’s, in the editor. The Assistant reads how it plays (design_get_design: each thing’s motion, each page’s seconds and turn, and its sound), says how long it runs, and the editor place says where Play is"
     },
     {
-      "path": "Editor → while it plays: Pause, Play and Play again at the end (the space bar too); a bar to drag through it; how far in it is (“2.5 s of 15 s”); Stop (Esc, or a click beside the bar, too)",
+      "path": "Editor → while it plays: Pause, Play and Play again at the end (the space bar too); a bar to drag through it; how far in it is (“2.5 s of 15 s”); on a design with a sound, a button that turns the sound off and on; Stop (Esc, or a click beside the bar, too)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/player.tsx:198",
+      "file": "apps/web/src/addons/design/editor/player.tsx:315",
       "covered": "person",
-      "by": "watching a design move is the person’s, in the editor. The Assistant reads how it plays (design_get_design: each thing’s motion, each page’s seconds and turn), says how long it runs, and the editor place says where Play is"
+      "by": "watching and hearing a design play is the person’s, in the editor. The Assistant reads how it plays (design_get_design: each thing’s motion, each page’s seconds and turn, and its sound), says how long it runs, and the editor place says where Play is"
     },
     {
       "path": "Editor → Download (opens the Download box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1860",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1934",
       "covered": "person",
       "by": "a file drawn in the person’s browser and saved to their computer; the Assistant says where the button is, and can put the PDF or PNG on a customer’s page instead (design_put_on_record)"
     },
     {
       "path": "Editor → ⋯ (More for this design): Earlier versions, Change size, and Put on a customer and Make one for each customer (not on a template)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1870",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1944",
       "covered": "yes",
       "by": "design_list_versions and design_bring_back_version; design_resize_design; design_put_on_record and design_put_on_each, which refuse a template with design_attach_template; the editor place says where the menu is"
     },
     {
       "path": "Editor → ⋯ → Make one for each customer (opens the box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1913",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1987",
       "covered": "yes",
       "by": "design_put_on_each (Confirm card) puts a file on each one’s page; the editor place says where the box is and what it hands over"
     },
     {
       "path": "Editor → ⋯ → Change size (opens the box, on the design itself)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1888",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1962",
       "covered": "yes",
       "by": "design_resize_design (Confirm card): a copy, or with copy false the design itself; the editor place says where it is"
     },
     {
       "path": "Editor → Ask HandsFreeOS (also Ctrl/⌘ J): the Assistant opens beside the editor, which moves over for it",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1831",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1905",
       "covered": "yes",
       "by": "the Assistant itself; the editor place says where the button is and what it can change from there"
     },
     {
       "path": "Editor → the Assistant changed this design: the page shows it at once (“The Assistant changed this design. Undo takes it back.”), a new name too",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1645",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1719",
       "covered": "yes",
       "by": "design_change_design and design_rename_design answer what was done; the editor place says Undo takes it back and Earlier versions keeps what it was"
     },
     {
       "path": "Editor → a screen too small: “The editor needs a bigger screen…”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1700",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1774",
       "covered": "yes",
       "by": "the editor place says it needs a computer or a tablet turned sideways"
     },
     {
       "path": "Editor → leaving with changes not saved yet: the browser’s own “leave?” question",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:723",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:727",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
@@ -809,77 +809,140 @@
     {
       "path": "Editor → Motion, something picked → Comes in: None, and a tile for each way that plays itself under the pointer (Fade, Rise, Drop, From the left, From the right, Grow, Settle, Pop, Bounce, Spin, Swing, Flip, Unfold, Fly in, Drift; and For words: Typed, Letter by letter, Word by word, Line by line, Hop). Picking one plays that part of the page once. Several things picked change together",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:505",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:692",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads how each thing moves, under motion, and each page’s seconds and turn): change on the thing’s id with comeIn: fade, rise, drop, left, right, grow, settle, pop, bounce, spin, swing, flip, unfold, fly or drift, and for words alone type, letters, words, lines or hop (on anything else one of those is kept as rise); none takes it off. An add step takes it too, so a thing can be added already moving"
     },
     {
       "path": "Editor → Motion, something picked → Comes in → Starts after: seconds after its page starts, 0 to 30 (shown once it has a way in)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:547",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:734",
       "covered": "yes",
       "by": "design_change_design change with startAt: seconds, 0 to 30, kept to a tenth. Refused, saying to pick how it comes in first, on a thing with no way in"
     },
     {
       "path": "Editor → Motion, something picked → While it shows: None, Pulse, Float, Sway, Turn, Blink, Shake, Heartbeat, Wobble (each a tile that plays itself; it starts as the thing finishes coming in)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:568",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:755",
       "covered": "yes",
       "by": "design_change_design change with whileShown: pulse, float, sway, turn, blink, shake, beat or wobble; none takes it off"
     },
     {
       "path": "Editor → Motion, something picked → Goes out: None, and the same ways backwards under their own names (Fade, Sink, Lift, To the left, To the right, Shrink, Swell, Pop, Bounce, Spin, Swing, Flip, Fold up, Fly out, Drift; and For words: Rubbed out, Letter by letter, Word by word, Line by line, Hop). It has just gone as its page ends",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:517",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:704",
       "covered": "yes",
       "by": "design_change_design change with goOut: fade, rise, drop, left, right, grow, settle, pop, bounce, spin, swing, flip, unfold, fly or drift, and for words alone type, letters, words, lines or hop (on anything else one of those is kept as rise); none takes it off"
     },
     {
       "path": "Editor → Motion, something picked → Speed: Slow, Medium or Fast (shown once it moves)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:588",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:775",
       "covered": "yes",
       "by": "design_change_design change with pace: slow, medium or fast. Refused, saying to pick a motion first, on a thing that doesn’t move"
     },
     {
       "path": "Editor → Motion → Play this page (the page that’s showing, on its own)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:395",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:577",
       "covered": "person",
       "by": "watching a design move is the person’s, in the editor. The Assistant reads how it plays (design_get_design: each thing’s motion, each page’s seconds and turn), says how long it runs, and the editor place says where Play is"
     },
     {
       "path": "Editor → Motion, nothing picked → “Pick something on the page to choose how it moves. With nothing picked, this is the whole page.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:405",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:587",
       "covered": "yes",
       "by": "the editor place says what Motion sets for a thing and for a page"
     },
     {
       "path": "Editor → Motion, nothing picked → This page → Shows for: seconds, 1 to 30 (5 unless it says)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:414",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:596",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads how each thing moves, under motion, and each page’s seconds and turn): change_page with seconds: 1 to 30, on the page named (the first when none is)"
     },
     {
       "path": "Editor → Motion, nothing picked → Everything comes in: None, and a tile for each way (“One after another, from the top of the page down.”; grouped things come in together; “There’s nothing on this page yet.” on an empty page)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:437",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:619",
       "covered": "yes",
       "by": "design_change_design change_page with comeIn: a way, which sets every thing on the page to come in that way one after another from the top down, or none to take that off them all. Refused on a page with nothing on it"
     },
     {
       "path": "Editor → Motion, nothing picked → Then, to the next page: None, Fade, Slide over, Push, Push up, Zoom, Wipe (each a tile that plays itself; picking one plays the turn once; “This is the last page, so there’s no next page to go to.” on the last)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:468",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:650",
       "covered": "yes",
       "by": "design_change_design change_page with turn: fade, slide, push, up, zoom or wipe; none takes it off. Refused on the last page, saying there’s no next page"
     },
     {
+      "path": "Editor → Motion, nothing picked → Sound → “One sound plays under the whole design: in Play, and in a video of it.”, and Add a sound: a file from the computer (“An MP3, M4A or AAC file, up to 25 MB and 10 minutes.”, “Use a sound that’s yours to use…”; for people who can change the business’s records, and who to ask otherwise; why a file wasn’t taken)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:438",
+      "covered": "person",
+      "by": "the file is picked from the person’s own computer, so only a person adds a sound or swaps it; the editor place says where, which files a design takes, and that one sound plays under the whole design. change_sound and remove_sound on a design with no sound are refused, saying a person adds one under Motion"
+    },
+    {
+      "path": "Editor → Motion, nothing picked → Sound → the sound it has (“Jingle.mp3 · 12 s”), or “This design’s sound isn’t there anymore: its file was deleted. Add it again, or remove it.”",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:461",
+      "covered": "yes",
+      "by": "design_get_design sound: its name and seconds, and fileGone when its file was deleted"
+    },
+    {
+      "path": "Editor → Motion, nothing picked → Sound → How loud: 0 to 100%",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:487",
+      "covered": "yes",
+      "by": "design_change_design (Confirm card; after design_get_design, which reads the sound: its name, seconds, volume, soundFrom, fadeOut and playAgain): change_sound with volume: 0 to 100"
+    },
+    {
+      "path": "Editor → Motion, nothing picked → Sound → Starts at: seconds into the sound (up to half a second before its end)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:491",
+      "covered": "yes",
+      "by": "design_change_design (Confirm card; after design_get_design, which reads the sound: its name, seconds, volume, soundFrom, fadeOut and playAgain): change_sound with soundFrom, in seconds; one past the sound’s end is refused, saying how long the sound is"
+    },
+    {
+      "path": "Editor → Motion, nothing picked → Sound → Fade out at the end (ticked unless it’s unticked: over the design’s last second)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:504",
+      "covered": "yes",
+      "by": "design_change_design (Confirm card; after design_get_design, which reads the sound: its name, seconds, volume, soundFrom, fadeOut and playAgain): change_sound with fadeOut: true or false"
+    },
+    {
+      "path": "Editor → Motion, nothing picked → Sound → Start again when it runs out (offered when the sound is shorter than the design)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:512",
+      "covered": "yes",
+      "by": "design_change_design (Confirm card; after design_get_design, which reads the sound: its name, seconds, volume, soundFrom, fadeOut and playAgain): change_sound with playAgain: true or false"
+    },
+    {
+      "path": "Editor → Motion, nothing picked → Sound → what will happen: “It runs out 3 s in. After that the design plays in silence.”, or “The design plays for 10 s, so the sound stops there.”",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:516",
+      "covered": "yes",
+      "by": "design_get_design: the sound’s seconds, soundFrom and playAgain beside every page’s seconds (5 where it says none) say whether it runs out or is cut where the design ends"
+    },
+    {
+      "path": "Editor → Motion, nothing picked → Sound → Use another (another file from the computer takes its place)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:526",
+      "covered": "person",
+      "by": "the file is picked from the person’s own computer, so only a person adds a sound or swaps it; the editor place says where, which files a design takes, and that one sound plays under the whole design. change_sound and remove_sound on a design with no sound are refused, saying a person adds one under Motion"
+    },
+    {
+      "path": "Editor → Motion, nothing picked → Sound → Remove (“The sound is off your design.”; its file stays with the design’s files)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:534",
+      "covered": "yes",
+      "by": "design_change_design remove_sound (Confirm card): the sound is off the design, and its file stays on the design’s record, so an earlier version still plays it"
+    },
+    {
       "path": "Editor → Motion, nothing picked → “The whole design plays for 15 s.”, and “A picture or a PDF shows everything in its place.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:477",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:664",
       "covered": "yes",
       "by": "design_get_design: every page’s seconds (5 where it says none) add up to how long it plays; the editor place says a file is a still picture"
     },
@@ -970,7 +1033,7 @@
     {
       "path": "Editor → the page: the design itself, drawn",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1987",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2062",
       "covered": "partly",
       "by": "design_get_design says its words, size and how many things are on it; how it looks is a picture"
     },
@@ -1054,7 +1117,7 @@
     {
       "path": "Editor → the page: guides while dragging one thing, or several together as the box they fill, and “Centered on the page / side to side / top to bottom”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:303",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:307",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
@@ -1068,21 +1131,21 @@
     {
       "path": "Editor → the page: double-click words, or press Enter, to type over them (emptied words are removed)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2005",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2080",
       "covered": "yes",
       "by": "design_change_design change with text; remove takes a box of words away"
     },
     {
       "path": "Editor → the page: double-click a table’s cell, or press Enter with the table picked, to type in it (a box over the cell with its words picked; the row grows as the words wrap). Tab goes to the next cell and Shift+Tab back, Tab past the last cell adds a row, Enter goes down a row, Esc is done, and a click on another cell moves there",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2060",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2135",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads a table as is: table, with its words row by row, its look, where each column’s words sit, its colors and its words’ size): change on the table’s id with cells: the whole table as it should be, row by row (it reads the table first, changes the cell that’s asked, and sends them all). The table is made as tall as its words need"
     },
     {
       "path": "Editor → the page: rows copied from a spreadsheet, pasted into the cell being typed in, fill the cells from that one on, and the table grows to hold them (up to 20 rows of 8)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2027",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2102",
       "covered": "yes",
       "by": "design_change_design change with cells, from rows the person pastes or says in the chat. A row shorter or longer than the first is refused, saying which row and to use \"\" for an empty cell"
     },
@@ -1096,14 +1159,14 @@
     {
       "path": "Editor → keys: arrows nudge (Shift for 10; not the way a thing is held), Delete removes, Ctrl/⌘ C, V and D copy, Ctrl/⌘ A picks everything, Ctrl/⌘ G groups (with Shift, ungroups), Escape lets go",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1394",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1468",
       "covered": "yes",
       "by": "design_change_design: change x and y to nudge, remove, copy, group and ungroup"
     },
     {
       "path": "Editor → “A page holds up to 200 things. Remove some to add more.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:747",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:751",
       "covered": "yes",
       "by": "design_get_design things; the limit is in the editor place"
     },
@@ -1152,7 +1215,7 @@
     {
       "path": "Editor → Pages → “A design holds up to 12 pages. Remove one to add another.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1199",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1203",
       "covered": "yes",
       "by": "design_get_design pages; the limit is in the editor place"
     },
@@ -1866,70 +1929,70 @@
     {
       "path": "Download → “<name> · Flyer · 8.5 × 11 in”, File type: PNG (sharpest), JPG (smaller) PDF (every page in one file) or, on a design that can move, Video (the design playing)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:277",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:312",
       "covered": "person",
       "by": "a file drawn in the person’s browser; the editor place says what each type is best for. design_put_on_record puts a PDF or a PNG on a customer’s page"
     },
     {
       "path": "Download → Pages, on a design with more than one: All n pages (“n pictures, one for each page, in one zip file.”) or Page n only; for a video, “All n pages, one after another” or Page n only",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:305",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:340",
       "covered": "person",
       "by": "a choice about a file drawn in the person’s browser; the editor place says pictures of several pages come as one zip and a PDF holds them all"
     },
     {
       "path": "Download → See-through background (PNG): leaves the page’s own color out",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:324",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:359",
       "covered": "person",
       "by": "a choice about a file drawn in the person’s browser; the editor place says what it’s for"
     },
     {
       "path": "Download → Print edges (a PDF of a design in inches): an eighth of an inch past the cut, with marks where to cut",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:336",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:371",
       "covered": "person",
       "by": "a choice about a file drawn in the person’s browser; the editor place says what a print shop means by them"
     },
     {
-      "path": "Download → how big it comes out: “2,550 × 3,300 pixels, 300 dots an inch”, “2 pages, 300 dots an inch”, or “Each page comes out at its own size” for pictures of pages that differ; for a video “1,080 × 1,350 pixels, 10 s long”; and why a very big design is less sharp",
+      "path": "Download → how big it comes out: “2,550 × 3,300 pixels, 300 dots an inch”, “2 pages, 300 dots an inch”, or “Each page comes out at its own size” for pictures of pages that differ; for a video “1,080 × 1,350 pixels, 10 s long”, and “with its sound” when the design’s sound will be in it; and why a very big design is less sharp",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:341",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:376",
       "covered": "yes",
-      "by": "design_get_design size and pages, and every page’s seconds for how long a video is (the editor place says a video comes out at the page’s own shape, up to full HD), with each page’s own size when it says one; the editor place says a post downloads at its pixels, print at up to 300 dots an inch, and each page at its own size"
+      "by": "design_get_design size and pages, and every page’s seconds for how long a video is, and its sound for whether one will be in it (the editor place says a video comes out at the page’s own shape, up to full HD), with each page’s own size when it says one; the editor place says a post downloads at its pixels, print at up to 300 dots an inch, and each page at its own size"
     },
     {
       "path": "Download → Download PNG / JPG / PDF / video (“<file> is in your downloads.”, or why it couldn’t be drawn)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:424",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:481",
       "covered": "person",
       "by": "the file is drawn by the person’s browser and saved on their computer"
     },
     {
-      "path": "Download → Video → what’s said under its size: “Nothing here moves yet, so the video will show it standing still…”, that this browser makes a WebM, that this browser can’t make a video (the button is off), or that a video can be up to 3 min long and how long this would be (the button is off)",
+      "path": "Download → Video → what’s said under its size: “Nothing here moves yet, so the video will show it standing still…”, that this browser makes a WebM, that the design’s sound isn’t there anymore so the video will be silent, that this browser can’t put sound in a video, that this browser makes the sound in a way some phones and apps won’t play, that this browser can’t make a video (the button is off), or that a video can be up to 3 min long and how long this would be (the button is off)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:359",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:394",
       "covered": "yes",
-      "by": "design_get_design says whether anything moves (each thing’s motion, each page’s turn) and every page’s seconds; the editor place says a video can be up to 3 minutes, that it has no sound yet, and that Chrome and Edge on a computer make an MP4"
+      "by": "design_get_design says whether anything moves (each thing’s motion, each page’s turn) and every page’s seconds; the editor place says a video can be up to 3 minutes, that a sound on the design is in the video and the dialog says first when a browser can’t put it in (design_get_design’s sound says fileGone when its file was deleted), and that Chrome and Edge on a computer make an MP4"
     },
     {
       "path": "Download → Video → while it’s made: how far along it is (“Making your video… 42%”, and a bar), and Stop (“Stopped. No video was made.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:404",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:461",
       "covered": "person",
       "by": "a video is made in the person’s own browser and saved on their computer; the editor place says what it is, how long one can be and which browsers make an MP4"
     },
     {
       "path": "Download → Save to Your pictures (not for a video; people who can change the business’s pages; “<name> is in Your pictures.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:415",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:472",
       "covered": "yes",
       "by": "design_keep_as_picture (Confirm card): HandsFreeOS draws the page asked for and keeps it in Your pictures in about a minute; refused with design_keep_forbidden (who can), design_page_gone or picture_library_full. read_picture_list sees it once it is ready"
     },
     {
       "path": "Download → under the buttons: put it in a campaign email above some words and a button, or who can save it for you (not under a video)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:437",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:494",
       "covered": "yes",
       "by": "the editor place says both, and why an email of only a picture often lands in spam"
     },
@@ -2139,7 +2202,7 @@
     {
       "path": "Editor → Make it an email (opens the Make it an email box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1847",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1921",
       "covered": "no",
       "by": "no tool yet: a design becomes an email only in the person’s browser, which measures its words and draws the parts that become pictures (gap design-3). The Assistant can read a design’s words (design_get_design) and write an email in blocks itself (edit_campaign change_email)"
     },

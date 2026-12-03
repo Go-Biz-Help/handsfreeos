@@ -77,10 +77,13 @@ import {
   filmSeconds,
   motionLook,
   pageSeconds,
+  secondsBefore,
   turnLook,
   withMotion,
   withPageAnimated,
   withPageTimed,
+  withSound,
+  withSoundChanged,
 } from '@hfos/core/addons/design/film';
 import {
   frameCropped,
@@ -186,7 +189,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useWorkspaceShell } from '@/components/shell/workspace-shell';
+import { useCan, useWorkspaceShell } from '@/components/shell/workspace-shell';
 import { ApiError, apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 import { designHref, templatesHref } from '../bits';
@@ -198,10 +201,11 @@ import { CropDialog } from './crop-dialog';
 import { DownloadDialog } from './download-dialog';
 import { fontsReady } from './fonts';
 import { ManyDialog } from './many-dialog';
-import { MotionPanel, type MotionActions } from './motion-panel';
+import { MotionPanel, type MotionActions, type SoundPanel } from './motion-panel';
 import { PageMenu, type PageMenuActions } from './page-menu';
 import { PagesStrip, type PagesActions } from './pages-strip';
 import { FilmPlayer, type Playing } from './player';
+import { addSoundFile, SoundRefused, type SoundSrc } from './sound';
 import { PropsPanel, type BlockOf, type PropsActions } from './props';
 import { Rail, type RailActions, type RailKey } from './rail';
 import { ResizeDialog } from './resize-dialog';
@@ -1264,6 +1268,76 @@ export default function DesignEditor({
     playPage: () => play({ from: pageNo, only: true }),
   };
   const canPlayNow = canPlay(doc);
+
+  // ---------------------------------------------------------------- sound
+
+  /**
+   * Where each sound this design has had since it opened is: the one it came with, in storage, and any added here,
+   * as the file itself. `null` is one whose file isn't there anymore.
+   */
+  const [soundSrcs, setSoundSrcs] = useState<ReadonlyMap<string, SoundSrc | null>>(() => {
+    const came = (design.doc as unknown as DesignDoc).sound?.file;
+    return new Map(came ? [[came, design.soundFile ?? null]] : []);
+  });
+  const soundId = doc.sound?.file;
+  const soundMet = !soundId || soundSrcs.has(soundId);
+  const soundSrc = soundId ? (soundSrcs.get(soundId) ?? null) : null;
+  // A sound this window hasn't met (an earlier version brought back): where it's kept is asked once it's saved.
+  useEffect(() => {
+    if (!soundId || soundMet) return;
+    let on = true;
+    void (async () => {
+      let src: SoundSrc | null = null;
+      try {
+        if (await flush()) {
+          const now = unwrap(
+            await apiBrowser().POST('/v1/queries/design.design.get', {
+              body: { workspaceId, designId },
+            }),
+          );
+          if ((now.doc as unknown as DesignDoc).sound?.file === soundId)
+            src = now.soundFile ?? null;
+        }
+      } catch {
+        // It stays unfound: the panel says so, and adding it again works.
+      }
+      if (on) setSoundSrcs((was) => new Map(was).set(soundId, src));
+    })();
+    return () => {
+      on = false;
+    };
+  }, [designId, flush, soundId, soundMet, workspaceId]);
+  const [addingSound, setAddingSound] = useState(false);
+  const mayAddFiles = useCan('records.write');
+  const sound: SoundPanel = {
+    now: doc.sound,
+    gone: !!soundId && soundMet && !soundSrc,
+    adding: addingSound,
+    may: mayAddFiles,
+    add: (file) => {
+      setAddingSound(true);
+      addSoundFile(workspaceId, designId, file)
+        .then((got) => {
+          setSoundSrcs((was) => new Map(was).set(got.sound.file, { blob: got.blob }));
+          change((d) => withSound(d, got.sound));
+          toast.success(W.sound.added(got.sound.name));
+        })
+        .catch((err: unknown) =>
+          toast.error(err instanceof SoundRefused ? err.message : W.sound.failed(file.name)),
+        )
+        .finally(() => setAddingSound(false));
+    },
+    // A slider dragged, or a start typed a digit at a time, is one change to undo.
+    change: (to) =>
+      change(
+        (d) => withSoundChanged(d, to),
+        to.volume !== undefined ? 'sound:volume' : to.from !== undefined ? 'sound:from' : undefined,
+      ),
+    remove: () => {
+      change((d) => withSound(d, null));
+      toast.success(W.sound.removed);
+    },
+  };
   const stopPlaying = useCallback(() => {
     // The keys go back to the page, when the player had them: a look at one change leaves them where they were.
     if (document.activeElement?.closest('[data-testid="design-player"]')) holder.current?.focus();
@@ -1962,6 +2036,7 @@ export default function DesignEditor({
                 total={filmSeconds(doc)}
                 picked={pickedAll}
                 actions={motion}
+                sound={design.sound === true ? sound : undefined}
               />
             ) : null
           }
@@ -2068,6 +2143,11 @@ export default function DesignEditor({
                 page={page}
                 place={onScreen}
                 playing={playing}
+                sound={
+                  doc.sound && soundSrc
+                    ? { sound: doc.sound, src: soundSrc, before: secondsBefore(doc, playing.from) }
+                    : null
+                }
                 onDone={stopPlaying}
               />
             ) : null}
@@ -2140,6 +2220,7 @@ export default function DesignEditor({
         showing={pageNo}
         canKeep={kit.canChangeKit}
         video={design.motion === true}
+        soundSrc={soundSrc}
       />
       <MakeEmailDialog
         open={emailing}

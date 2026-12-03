@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { consentToAssistant, WORKER } from './booking-helpers';
 import { addPerson } from './calendar';
@@ -91,6 +92,11 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   goes to the next. Play plays it from the page that's showing, with pause, a bar to drag through it and how far
  *   in it is; Esc is back to changing it. It's all kept after a reload. Download makes a video of it, as long as
  *   it plays: every page one after another, or the page that's showing alone.
+ * - Sound: under Motion with nothing picked. A WAV is refused, saying what a design takes. An MP3 from the computer
+ *   is kept with the design, and the panel says its name, how long it is and that it runs out before the design
+ *   does, until it's set to start again. A still page with a sound can be played: the bar has a button that turns
+ *   the sound off and on. It's kept after a reload, played from where it's kept. Download's video says it comes
+ *   with its sound. Remove takes it off, and there's nothing to play again.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -2086,4 +2092,107 @@ test('an owner makes a heading come in letter by letter, brings a whole page in,
   // An MP4 where the browser can make one, and a WebM where it can't.
   expect(video.suggestedFilename()).toMatch(/^Spring special\.(mp4|webm)$/);
   await expect(page.getByTestId('design-video-progress')).toHaveCount(0);
+});
+
+test('an owner puts a sound under a post, hears it in Play, and gets a video with its sound', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-sound');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Grand opening');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const play = editor.getByTestId('design-play');
+  const player = editor.getByTestId('design-player');
+  // One still page: there's nothing to play yet.
+  await expect(play).toBeDisabled();
+
+  // Sound is under Motion, with nothing picked on the page.
+  await editor.getByTestId('design-rail-motion').click();
+  const add = editor.getByTestId('design-sound-add');
+  await expect(add).toBeVisible();
+  const file = editor.getByTestId('design-sound-file');
+  // A kind of sound a design doesn't take is refused, saying which it does.
+  await file.setInputFiles({
+    name: 'song.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from('RIFF'),
+  });
+  await expect(
+    page.getByText('song.wav isn’t a kind of sound a design takes. Pick an MP3, M4A or AAC file.'),
+  ).toBeVisible();
+  await expect(add).toBeVisible();
+
+  // Two seconds of a chime: kept with the design, and the panel says what it is.
+  await file.setInputFiles(fileURLToPath(new URL('./fixtures/chime.mp3', import.meta.url)));
+  await expect(
+    page.getByText('chime.mp3 plays under your design now. Press Play to hear it.'),
+  ).toBeVisible({ timeout: 30_000 });
+  const name = editor.getByTestId('design-sound-name');
+  await expect(name).toHaveText(/^chime\.mp3 · 2(\.\d)? s$/);
+  // It's shorter than the page shows for, and the panel says so until it's set to start again.
+  const note = editor.getByTestId('design-sound-note');
+  await expect(note).toContainText('After that the design plays in silence.');
+  await editor.getByTestId('design-sound-again').check();
+  await expect(note).toHaveCount(0);
+  await editor.getByTestId('design-sound-volume').fill('60');
+  await expect(editor.getByTestId('design-panel-motion')).toContainText('60%');
+  await saved(page);
+
+  // A still page with a sound can be played. The bar's button turns the sound off and on.
+  await expect(play).toBeEnabled();
+  await play.click();
+  await expect(player).toHaveAttribute('data-state', 'playing', { timeout: 20_000 });
+  const speaker = editor.getByTestId('design-player-sound');
+  await expect(speaker).toHaveAttribute('data-state', 'on');
+  await speaker.click();
+  await expect(speaker).toHaveAttribute('data-state', 'off');
+  await expect(speaker).toHaveAttribute('aria-label', 'Turn the sound on');
+  await speaker.click();
+  await expect(speaker).toHaveAttribute('data-state', 'on');
+  await page.keyboard.press('Escape');
+  await expect(player).toHaveCount(0);
+
+  // It's kept: after a reload the design still has its sound, played from where it's kept.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-motion').click();
+  await expect(name).toHaveText(/^chime\.mp3 · 2(\.\d)? s$/);
+  await expect(editor.getByTestId('design-sound-gone')).toHaveCount(0);
+  await expect(editor.getByTestId('design-sound-again')).toBeChecked();
+  await expect(editor.getByTestId('design-sound-volume')).toHaveValue('60');
+  await play.click();
+  await expect(player).toHaveAttribute('data-state', 'playing', { timeout: 20_000 });
+  await expect(speaker).toHaveAttribute('data-state', 'on');
+  await page.keyboard.press('Escape');
+  await expect(player).toHaveCount(0);
+
+  // Download's video comes with the sound, and says so first.
+  await editor.getByTestId('design-download').click();
+  await page.getByTestId('design-download-video').check({ force: true });
+  await expect(page.getByTestId('design-download-size')).toHaveText(
+    '1,080 × 1,080 pixels, 5 s long, with its sound',
+  );
+  await expect(page.getByTestId('design-video-sound-gone')).toHaveCount(0);
+  await expect(page.getByTestId('design-video-no-sound')).toHaveCount(0);
+  const go = page.getByTestId('design-download-go');
+  await expect(go).toHaveText('Download video');
+  const [video] = await Promise.all([page.waitForEvent('download'), go.click()]);
+  expect(video.suggestedFilename()).toMatch(/^Grand opening\.(mp4|webm)$/);
+  await expect(page.getByTestId('design-video-progress')).toHaveCount(0);
+  await expect(go).toHaveCount(0);
+
+  // Remove takes it off the design, and one still page has nothing to play again.
+  await editor.getByTestId('design-sound-remove').click();
+  await expect(page.getByText('The sound is off your design.')).toBeVisible();
+  await expect(add).toBeVisible();
+  await expect(play).toBeDisabled();
+  await saved(page);
 });

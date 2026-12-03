@@ -10,7 +10,10 @@
  *   - a drawing with an icon, a QR code, a cropped picture cut to a circle, grouped things and words with an effect
  *     is kept as it was drawn;
  *   - a design that gains a free photo says so once (`design.photo.used`), from the editor's save and from a change
- *     in words, and never again for a photo it already holds.
+ *     in words, and never again for a photo it already holds;
+ *   - a design's sound (docs/designstudio.md, "Sound"): `design.design.get` says where its file is kept, for a copy of
+ *     the design too, and says nothing once the file is deleted, or for a file that isn't a ready sound on one of
+ *     this business's designs; the Assistant's steps change how it's played and take it off.
  */
 import { randomUUID } from 'node:crypto';
 import { rows, sql } from '@hfos/db/client';
@@ -36,6 +39,7 @@ import {
   addonSearchIssues,
   executeCommand,
   executeQuery,
+  fileDelete,
   organizationCreate,
   permissionSetMember,
   type CommandDef,
@@ -521,5 +525,142 @@ describe('a free photo on a design', () => {
       steps: [{ do: 'add_qr', link: 'bayouplumbing.example/book' }],
     });
     expect(await photosTold(designId)).toHaveLength(1);
+  });
+});
+
+describe('a design’s sound', () => {
+  /** A file as core keeps one on a record: the sound a person added, unless said otherwise. */
+  async function fileOn(
+    recordId: string,
+    more: { ws?: string; name?: string; type?: string; status?: 'ready' | 'pending' } = {},
+  ): Promise<{ id: string; path: string }> {
+    const ws = more.ws ?? t.wsId;
+    const name = more.name ?? 'Jingle.mp3';
+    const id = randomUUID();
+    const path = `${ws}/custom_record/${recordId}/${id}/${name}`;
+    await rows(
+      admin(),
+      sql`insert into app.files (id, workspace_id, record_type, record_id, name, mime_type, size_bytes, status,
+            object_path, created_by)
+          values (${id}, ${ws}, 'custom_record', ${recordId}, ${name}, ${more.type ?? 'audio/mpeg'}, 2048,
+            ${more.status ?? 'ready'}::app.file_status, ${path}, ${ws === t.wsId ? owner.id : stranger.id})`,
+    );
+    return { id, path };
+  }
+  /** A drawing with a sound under it. */
+  const sung = (file: string, more: Record<string, unknown> = {}): DesignDoc => ({
+    ...saying('Grand opening'),
+    sound: { file, name: 'Jingle.mp3', seconds: 12, ...more },
+  });
+  const got = (by: TestUser, designId: string): Promise<Any> =>
+    as(by, 'design.design.get', { designId });
+
+  it('says where its file is kept, for a copy too, and nothing once the file is deleted', async () => {
+    const { designId } = await as(owner, 'design.design.create', { sizeKey: 'flyer' });
+    expect(await got(owner, designId)).toMatchObject({ sound: true, soundFile: null });
+    const file = await fileOn(designId);
+    await as(owner, 'design.design.save', {
+      designId,
+      revision: 1,
+      doc: sung(file.id, { volume: 0.6, from: 2 }),
+    });
+    // Anyone in the business who can open the design can hear it.
+    const read = await got(member, designId);
+    expect(read.soundFile).toEqual({ bucket: 'attachments', objectPath: file.path });
+    expect(read.doc.sound).toEqual({
+      file: file.id,
+      name: 'Jingle.mp3',
+      seconds: 12,
+      volume: 0.6,
+      from: 2,
+    });
+    // A copy plays the sound of the design it was copied from.
+    const copy = await as(owner, 'design.design.duplicate', { designId });
+    expect((await got(owner, copy.designId)).soundFile).toEqual({
+      bucket: 'attachments',
+      objectPath: file.path,
+    });
+    // Deleted, where any record's file is: the drawing still names it, and there's nowhere to play it from.
+    await executeCommand(
+      api(),
+      fileDelete,
+      { workspaceId: t.wsId, fileId: file.id },
+      human(owner),
+      meta(),
+    );
+    const after = await got(owner, designId);
+    expect(after.soundFile).toBeNull();
+    expect(after.doc.sound).toMatchObject({ file: file.id });
+    expect((await got(owner, copy.designId)).soundFile).toBeNull();
+  });
+
+  it('never takes a file’s place from the drawing: only a ready sound on one of this business’s designs', async () => {
+    const { designId } = await as(owner, 'design.design.create', { sizeKey: 'flyer' });
+    const theirs = await executeCommand(
+      api(),
+      op('design.design.create') as CommandDef,
+      { workspaceId: otherWs, sizeKey: 'flyer', name: 'Their jingle flyer' },
+      human(stranger),
+      meta(),
+    );
+    const not = [
+      // A file on the design that isn't a sound.
+      await fileOn(designId, { name: 'Price list.pdf', type: 'application/pdf' }),
+      // A sound that never finished uploading.
+      await fileOn(designId, { status: 'pending' }),
+      // A sound on something that isn't a design.
+      await fileOn(randomUUID()),
+      // Another business's sound, on its own design.
+      await fileOn((theirs.output as Any).designId, { ws: otherWs }),
+      // No file at all.
+      { id: randomUUID(), path: '' },
+    ];
+    let revision = 1;
+    for (const file of not) {
+      const saved = await as(owner, 'design.design.save', {
+        designId,
+        revision,
+        doc: sung(file.id),
+      });
+      revision = saved.revision;
+      expect((await got(owner, designId)).soundFile).toBeNull();
+    }
+  });
+
+  it('is played another way in words, and taken off, by the Assistant’s steps', async () => {
+    const { designId } = await as(owner, 'design.design.create', { sizeKey: 'flyer' });
+    const file = await fileOn(designId);
+    await as(owner, 'design.design.save', { designId, revision: 1, doc: sung(file.id) });
+    const changed = await as(owner, 'design.design.change', {
+      designId,
+      steps: [{ do: 'change_sound', volume: 40, playAgain: true, fadeOut: false }],
+    });
+    expect(changed.said).toHaveLength(1);
+    expect(changed.said[0]).toContain('Jingle.mp3');
+    const now = await got(owner, designId);
+    expect(now.doc.sound).toEqual({
+      file: file.id,
+      name: 'Jingle.mp3',
+      seconds: 12,
+      volume: 0.4,
+      fade: false,
+      again: true,
+    });
+    expect(now.soundFile).toEqual({ bucket: 'attachments', objectPath: file.path });
+    // Past its end is refused, saying how long it is.
+    await expect(
+      as(owner, 'design.design.change', {
+        designId,
+        steps: [{ do: 'change_sound', soundFrom: 30 }],
+      }),
+    ).rejects.toMatchObject({ rule: 'design_step_refused' });
+    await as(owner, 'design.design.change', { designId, steps: [{ do: 'remove_sound' }] });
+    const off = await got(owner, designId);
+    expect(off.doc.sound).toBeUndefined();
+    expect(off.soundFile).toBeNull();
+    // With no sound there's nothing to change, and the refusal says a person adds one.
+    await expect(
+      as(owner, 'design.design.change', { designId, steps: [{ do: 'remove_sound' }] }),
+    ).rejects.toMatchObject({ rule: 'design_step_refused' });
   });
 });
