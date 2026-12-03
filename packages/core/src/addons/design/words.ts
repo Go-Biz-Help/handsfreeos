@@ -428,6 +428,70 @@ export const DESIGN_WORDS = {
       mute: 'Turn the sound off',
       unmute: 'Turn the sound on',
     },
+    /** The timeline: the design along time, under the page (docs/designstudio.md, "The timeline"). */
+    timeline: {
+      title: 'Timeline',
+      open: 'Timeline',
+      openTitle: 'Show the timeline: when everything moves, and the sound',
+      hide: 'Hide the timeline',
+      hint: 'Drag a block to change when it happens, or an end of it to change how long it takes.',
+      /** The clock: "0:02.40 of 0:12.00". */
+      clock: (at: string, of: string) => `${at} of ${of}`,
+      whole: (time: string) => `Plays for ${time}`,
+      zoomIn: 'Zoom in',
+      zoomOut: 'Zoom out',
+      fit: 'Fit the whole design',
+      snap: 'Line up with what’s near',
+      snapHint: 'Hold Alt while you drag to put it anywhere.',
+      ruler: 'Go to a moment',
+      rulerHint: 'Click or drag along here to see any moment of the design.',
+      pages: 'Pages',
+      sound: 'Sound',
+      /** A page's block, read out: "Page 2, shows for 3 s". */
+      page: (n: number, time: string) => `Page ${n}, shows for ${time}`,
+      pageShowing: (n: number, time: string) =>
+        `Page ${n}, the one you’re working on, shows for ${time}`,
+      pageEnd: (n: number) => `Drag to change how long page ${n} shows`,
+      /** The part of a page's time the page before takes to give way to it. */
+      turn: 'The page before gives way to this one',
+      nothing: 'Nothing on this page yet. Add something, then choose how it moves under Motion.',
+      /** A thing's row, read out. */
+      thing: (name: string) => `${name}: pick it`,
+      still: 'It doesn’t move. Click to pick it, then choose how it comes in under Motion.',
+      keys: 'Arrow keys move it a tenth of a second. With Alt they change how long it takes.',
+      comesIn: (name: string, way: string, at: string, takes: string) =>
+        `${name} comes in (${way}) ${at} into its page, taking ${takes}`,
+      goesOut: (name: string, way: string, at: string, takes: string) =>
+        `${name} goes out (${way}) ${at} into its page, taking ${takes}`,
+      goesOutAtEnd: (name: string, way: string, takes: string) =>
+        `${name} goes out (${way}) as its page ends, taking ${takes}`,
+      whileShown: (loop: string) => `${loop} while it shows`,
+      start: 'Drag to change when it starts',
+      end: 'Drag to change how long it takes',
+      /** What a drag is doing, said beside the clock as it's dragged. */
+      saysIn: (at: string, takes: string) => `Comes in ${at} in, takes ${takes}`,
+      saysOut: (at: string, takes: string) => `Goes out ${at} in, takes ${takes}`,
+      saysOutAtEnd: (takes: string) => `Goes out as the page ends, takes ${takes}`,
+      saysPage: (n: number, time: string) => `Page ${n} shows for ${time}`,
+      saysSoundAt: (at: string) => `The sound starts ${at} in`,
+      saysSoundPart: (from: string, to: string) => `Plays from ${from} to ${to} of the sound`,
+      saysFadeIn: (time: string) => `Fades in over ${time}`,
+      saysFadeOut: (time: string) => `Fades out over ${time}`,
+      saysNoFadeIn: 'No fade in',
+      saysNoFadeOut: 'No fade out',
+      noSound: 'No sound yet.',
+      addSound: 'Add a sound',
+      soundGone: 'Its file isn’t there anymore. Add it again under Motion.',
+      soundBlock: (name: string, at: string, to: string) =>
+        `${name}, heard from ${at} to ${to}. Arrow keys move it a tenth of a second.`,
+      soundNever: (name: string) =>
+        `${name} starts after the design ends, so it’s never heard. Drag it earlier.`,
+      soundStart: 'Drag to cut the start of the sound off, or let it back out',
+      soundEnd: 'Drag to change where the sound stops',
+      fadeIn: 'Drag to change how long it fades in',
+      fadeOut: 'Drag to change how long it fades out',
+      again: 'It starts again here',
+    },
     words: {
       hint: 'Click one to add it to the page.',
       heading: 'Add a heading',

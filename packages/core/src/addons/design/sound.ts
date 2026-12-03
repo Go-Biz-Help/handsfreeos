@@ -100,21 +100,21 @@ export function tidySound(sound: DesignSound): DesignSound {
   const volume = Math.min(1, Math.max(0, hundredth(sound.volume ?? 1)));
   // It starts somewhere inside itself, with a little left to hear.
   const from = Math.min(
-    Math.max(0, tenth(seconds - SOUND_START_ROOM)),
-    Math.max(0, tenth(sound.from ?? 0)),
+    Math.max(0, hundredth(seconds - SOUND_START_ROOM)),
+    Math.max(0, hundredth(sound.from ?? 0)),
   );
   // And stops after that, with as much: at its own end unless it's told sooner.
   const to =
     sound.to === undefined
       ? seconds
-      : Math.min(seconds, Math.max(tenth(from + SOUND_START_ROOM), tenth(sound.to)));
-  const at = Math.min(SOUND_AT_MOST, Math.max(0, tenth(sound.at ?? 0)));
-  const fadeIn = Math.min(SOUND_FADE_MOST, Math.max(0, tenth(sound.fadeIn ?? 0)));
+      : Math.min(seconds, Math.max(hundredth(from + SOUND_START_ROOM), hundredth(sound.to)));
+  const at = Math.min(SOUND_AT_MOST, Math.max(0, hundredth(sound.at ?? 0)));
+  const fadeIn = Math.min(SOUND_FADE_MOST, Math.max(0, hundredth(sound.fadeIn ?? 0)));
   // No fade out is said one way, whichever way it was asked for.
   const fades = sound.fade !== false && sound.fadeOut !== 0;
   const fadeOut = Math.min(
     SOUND_FADE_MOST,
-    Math.max(0.1, tenth(sound.fadeOut ?? SOUND_FADE_SECONDS)),
+    Math.max(0.1, hundredth(sound.fadeOut ?? SOUND_FADE_SECONDS)),
   );
   return {
     file: sound.file,

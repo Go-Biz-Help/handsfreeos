@@ -1317,7 +1317,7 @@ export function applySteps(
         const from = s.soundFrom ?? sound.from ?? 0;
         const stops = s.soundTo || (s.soundFrom !== undefined ? sound.to : undefined);
         if (stops !== undefined) {
-          const soonest = Math.round((from + SOUND_START_ROOM) * 10) / 10;
+          const soonest = Math.round((from + SOUND_START_ROOM) * 100) / 100;
           if (stops > sound.seconds + 1e-9 || stops < soonest - 1e-9)
             refuse(
               W.soundToOut(

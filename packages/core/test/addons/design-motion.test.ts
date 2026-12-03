@@ -195,8 +195,8 @@ describe('what a drawing keeps of a thing’s motion', () => {
     expect(tidyMotion({ loop: 'pulse', pace: 'fast' })).toEqual({ loop: 'pulse', pace: 'fast' });
   });
 
-  it('keeps a start only with a way in, to a tenth of a second', () => {
-    expect(tidyMotion({ in: 'rise', at: 0.34 })).toEqual({ in: 'rise', at: 0.3 });
+  it('keeps a start only with a way in, to a hundredth of a second', () => {
+    expect(tidyMotion({ in: 'rise', at: 0.344 })).toEqual({ in: 'rise', at: 0.34 });
     expect(tidyMotion({ in: 'rise', at: 0 })).toEqual({ in: 'rise' });
     expect(tidyMotion({ loop: 'float', at: 1 })).toEqual({ loop: 'float' });
     expect(tidyMotion({ in: 'rise', at: 99 })).toEqual({ in: 'rise', at: 30 });
@@ -703,8 +703,8 @@ describe('changing how things move', () => {
   });
 
   it('a page’s seconds and its way of giving way are kept only when they say something', () => {
-    let doc = withPageTimed(blankDoc(), null, { seconds: 2.54, turn: 'wipe' });
-    expect(doc.pages[0]).toMatchObject({ seconds: 2.5, turn: 'wipe' });
+    let doc = withPageTimed(blankDoc(), null, { seconds: 2.544, turn: 'wipe' });
+    expect(doc.pages[0]).toMatchObject({ seconds: 2.54, turn: 'wipe' });
     doc = withPageTimed(doc, null, { seconds: PAGE_SECONDS });
     expect(doc.pages[0]).not.toHaveProperty('seconds');
     expect(doc.pages[0]).toMatchObject({ turn: 'wipe' });

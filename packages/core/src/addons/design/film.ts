@@ -208,8 +208,8 @@ export const withMotion = (
   }, doc);
 
 /**
- * How long after one thing the next starts, when a whole page comes in: less on a page with a great deal on it. A
- * start is kept to a tenth of a second, so this is a whole number of them.
+ * How long after one thing the next starts, when a whole page comes in: less on a page with a great deal on it,
+ * where the starts are spread evenly over the time there is.
  */
 export const PAGE_STAGGER = 0.2;
 
@@ -292,7 +292,7 @@ export function withPageTimed(
             ? undefined
             : Math.min(
                 PAGE_SECONDS_MOST,
-                Math.max(PAGE_SECONDS_LEAST, Math.round(change.seconds * 10) / 10),
+                Math.max(PAGE_SECONDS_LEAST, Math.round(change.seconds * 100) / 100),
               );
       const turn = change.turn === undefined ? wasTurn : (change.turn ?? undefined);
       return {

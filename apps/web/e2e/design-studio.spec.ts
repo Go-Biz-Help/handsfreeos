@@ -2335,3 +2335,121 @@ test('an owner sets exactly when a heading comes in and leaves, its ramp, and wh
   await expect(toBack).toHaveCount(0);
   await saved(page);
 });
+
+test('an owner opens the timeline, drags when a heading comes in and how long it takes, moves the sound, and goes to a moment', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-timeline');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Open house');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const paper = editor.getByTestId('design-page');
+  const player = editor.getByTestId('design-player');
+  const line = editor.getByTestId('design-timeline');
+  const clock = editor.getByTestId('design-timeline-clock');
+  const startsAfter = editor.getByTestId('design-motion-at');
+  const takesIn = editor.getByTestId('design-motion-takes-in');
+  // A drag along the timeline, by so many seconds at the scale it's drawn at. It lands on a tenth of a second.
+  const pull = async (what: ReturnType<typeof editor.getByTestId>, seconds: number) => {
+    const scale = Number(
+      await editor.getByTestId('design-timeline-rows').getAttribute('data-scale'),
+    );
+    const box = (await what.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 6; i++) await page.mouse.move(x + (seconds * scale * i) / 6, y);
+    await page.mouse.up();
+  };
+
+  // A heading that rises in. The timeline opens under the page, with a row for it and a block for its coming in.
+  await editor.getByTestId('design-add-heading').click();
+  await editor.getByTestId('design-rail-motion').click();
+  await editor.getByTestId('design-motion-in-rise').click();
+  await expect(player).toBeVisible();
+  await expect(player).toHaveCount(0, { timeout: 20_000 });
+  await expect(line).toHaveCount(0);
+  await editor.getByTestId('design-timeline-toggle').click();
+  await expect(line).toBeVisible();
+  await expect(clock).toHaveText('Plays for 5 s');
+  await expect(editor.getByTestId('design-timeline-thing')).toHaveCount(1);
+  const block = editor.getByTestId('design-timeline-in-block');
+  await expect(block).toBeVisible();
+  await expect(startsAfter).toHaveValue('0');
+  const own = await takesIn.inputValue();
+
+  // Dragging the block is when it starts. Dragging its end is how long it takes. Each is the box under Motion.
+  await pull(block, 1);
+  await expect(startsAfter).toHaveValue('1');
+  await expect(takesIn).toHaveValue(own);
+  await pull(editor.getByTestId('design-timeline-in-to'), 0.5);
+  await expect(takesIn).toHaveValue(String(Math.round((Number(own) + 0.5) * 100) / 100));
+  await expect(startsAfter).toHaveValue('1');
+  // One drag is one step to undo.
+  await editor.getByTestId('design-undo').click();
+  await expect(takesIn).toHaveValue(own);
+  await expect(startsAfter).toHaveValue('1');
+  // An arrow key moves it a tenth of a second, and Delete here doesn't take the heading off the page.
+  await block.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(startsAfter).toHaveValue('1.1');
+  await page.keyboard.press('Delete');
+  await expect(editor.getByTestId('design-timeline-thing')).toHaveCount(1);
+
+  // The sound has a row of its own. With none yet, it offers to add one; then its block is dragged later, clear of
+  // anything it would line up with.
+  await editor.getByTestId('design-timeline-add-sound').click();
+  await editor
+    .getByTestId('design-sound-file')
+    .setInputFiles(fileURLToPath(new URL('./fixtures/chime.mp3', import.meta.url)));
+  const sound = editor.getByTestId('design-timeline-sound-block');
+  await expect(sound).toBeVisible({ timeout: 30_000 });
+  await expect(editor.getByTestId('design-sound-at')).toHaveValue('0');
+  await pull(sound, 2.5);
+  await expect(editor.getByTestId('design-sound-at')).toHaveValue('2.5');
+
+  // A click on the ruler shows the design held at that moment, with a line through the rows.
+  const ruler = (await editor.getByTestId('design-timeline-ruler').boundingBox())!;
+  const scale = Number(await editor.getByTestId('design-timeline-rows').getAttribute('data-scale'));
+  await page.mouse.click(ruler.x + 12 + 4 * scale, ruler.y + ruler.height / 2);
+  await expect(player).toBeVisible();
+  await expect(player).toHaveAttribute('data-state', 'paused');
+  await expect(clock).toHaveText(/^0:0(3\.99|4\.0[01]) of 0:05\.00$/);
+  await expect(editor.getByTestId('design-timeline-head')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(player).toHaveCount(0);
+  await expect(clock).toHaveText('Plays for 5 s');
+
+  // The page's right edge is how long it shows.
+  await pull(editor.getByTestId('design-timeline-page-1-end'), -1);
+  await expect(clock).toHaveText('Plays for 4 s');
+  await saved(page);
+
+  // It's kept, and the timeline is still open: a click on the heading's row picks it and shows its times.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await expect(line).toBeVisible();
+  await expect(clock).toHaveText('Plays for 4 s');
+  await editor.getByTestId('design-timeline-name').click();
+  await expect(startsAfter).toHaveValue('1.1');
+  await expect(takesIn).toHaveValue(own);
+  await paper.click({ position: { x: 12, y: 12 } });
+  await expect(editor.getByTestId('design-sound-at')).toHaveValue('2.5');
+
+  // Hidden, it stays hidden.
+  await editor.getByTestId('design-timeline-hide').click();
+  await expect(line).toHaveCount(0);
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await expect(editor.getByTestId('design-timeline-toggle')).toBeVisible();
+  await expect(line).toHaveCount(0);
+});

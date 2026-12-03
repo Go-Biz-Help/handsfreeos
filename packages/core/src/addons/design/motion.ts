@@ -260,8 +260,8 @@ export const Motion = z.object({
 });
 export type Motion = z.infer<typeof Motion>;
 
-/** A tenth of a second is as fine as a start is kept. */
-const tenth = (n: number): number => Math.round(n * 10) / 10;
+/** A hundredth of a second is as fine as a time is kept: fine enough to land on a beat of any song. */
+const hundredth = (n: number): number => Math.round(n * 100) / 100;
 
 /**
  * A thing's motion as a drawing keeps it: nothing that says nothing. Undefined when there's none left, so a thing
@@ -289,17 +289,17 @@ export function tidyMotion(
     kind && !words && isWordMotion(kind) ? WORD_MOTION_ELSE : kind;
   const comesIn = own(m.in);
   const goesOut = own(m.out);
-  const at = comesIn ? Math.min(MOTION_AT_MOST, Math.max(0, tenth(m.at ?? 0))) : 0;
-  // A time it takes is kept to a tenth of a second too; one that isn't a time (none, or 0) is the way's own.
+  const at = comesIn ? Math.min(MOTION_AT_MOST, Math.max(0, hundredth(m.at ?? 0))) : 0;
+  // A time it takes is kept as finely; one that isn't a time (none, or 0) is the way's own.
   const takes = (n: number | undefined): number | undefined =>
     n !== undefined && n > 0
-      ? Math.min(MOTION_FOR_MOST, Math.max(MOTION_FOR_LEAST, tenth(n)))
+      ? Math.min(MOTION_FOR_MOST, Math.max(MOTION_FOR_LEAST, hundredth(n)))
       : undefined;
   const inFor = comesIn ? takes(m.inFor) : undefined;
   const outFor = goesOut ? takes(m.outFor) : undefined;
   const outAt =
-    goesOut && m.outAt !== undefined && tenth(m.outAt) > 0
-      ? Math.min(MOTION_AT_MOST, tenth(m.outAt))
+    goesOut && m.outAt !== undefined && hundredth(m.outAt) > 0
+      ? Math.min(MOTION_AT_MOST, hundredth(m.outAt))
       : undefined;
   const kept: Motion = {
     ...(comesIn ? { in: comesIn } : {}),

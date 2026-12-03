@@ -11,6 +11,9 @@
  * A design's sound (docs/designstudio.md, "Sound") plays along. The pictures keep the time: the sound is put where
  * core says it is at each moment, as loud as core says, so it stops, starts again and fades as a video's does. A look
  * at one change plays without it.
+ *
+ * The timeline (docs/designstudio.md, "The timeline") follows it and leads it through a clock they share
+ * (./clock.ts): this says where it is at every picture, and goes to any moment it's asked to, held there.
  */
 import type { DesignDoc } from '@hfos/core/addons/design/doc';
 import { secondsShown } from '@hfos/core/addons/design/film';
@@ -21,6 +24,7 @@ import { Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import type { PlayClock } from './clock';
 import { soundAddress, type SoundSrc } from './sound';
 import { srcOf } from './src';
 import { drawFilm, type DrawnFilm } from './stage';
@@ -36,6 +40,10 @@ export interface Playing {
   readonly only?: boolean;
   /** A look at one change: only these seconds of it, and then it's over. */
   readonly span?: readonly [from: number, to: number];
+  /** The moment it opens at, in seconds from the start of what it plays, when that isn't the start. */
+  readonly at?: number;
+  /** It opens held at that moment, for a look at it, and plays once Play is pressed. */
+  readonly held?: boolean;
 }
 
 /** The design's sound, to play under it: how it's played, where its bytes are, and how far into the design this starts. */
@@ -60,6 +68,7 @@ export function FilmPlayer({
   place,
   playing,
   sound,
+  clock,
   onDone,
 }: {
   doc: DesignDoc;
@@ -70,14 +79,16 @@ export function FilmPlayer({
   playing: Playing;
   /** The design's sound, when it has one that can be got. */
   sound?: PlayingSound | null;
+  /** Where it is, said at every picture, and how it's taken to a moment. */
+  clock?: PlayClock | undefined;
   onDone: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const film = useRef<DrawnFilm | null>(null);
   /** How far in it is, in the film's seconds: kept here for every frame, and said to the bar ten times a second. */
-  const now = useRef(playing.span?.[0] ?? 0);
+  const now = useRef(playing.span?.[0] ?? playing.at ?? 0);
   const [ready, setReady] = useState(false);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(!!playing.held);
   const [ended, setEnded] = useState(false);
   const [at, setAt] = useState(now.current);
   const [length, setLength] = useState(0);
@@ -132,6 +143,25 @@ export function FilmPlayer({
       film.current = null;
     };
   }, []);
+
+  // The clock is told where this is, and takes it to any moment it's asked to: held there, as a dragged bar is.
+  useEffect(() => {
+    if (!clock) return;
+    const handBack = clock.drive((t) => {
+      const to = Math.max(0, lasts.current > 0 ? Math.min(lasts.current, t) : t);
+      now.current = to;
+      setAt(to);
+      setEnded(false);
+      setPaused(true);
+      const pen = canvas.current?.getContext('2d');
+      if (pen) film.current?.drawAt(to, pen);
+      clock.tell(to);
+    });
+    return () => {
+      handBack();
+      clock.tell(null);
+    };
+  }, [clock]);
 
   // The sound, got once: from the file itself when it was added here, else from where it's kept.
   useEffect(() => {
@@ -218,7 +248,10 @@ export function FilmPlayer({
     const made = film.current;
     const pen = canvas.current?.getContext('2d');
     if (!set || !made || !pen) return;
+    // A moment asked for before the film was made may be past its end.
+    now.current = Math.min(now.current, made.film.seconds);
     made.drawAt(now.current, pen);
+    clock?.tell(now.current);
     if (paused || ended) return;
     let frame = 0;
     let last = performance.now();
@@ -228,6 +261,7 @@ export function FilmPlayer({
       now.current = Math.min(end, now.current + Math.min(GAP_MOST, (time - last) / 1000));
       last = time;
       made.drawAt(now.current, pen);
+      clock?.tell(now.current);
       if (now.current >= end) {
         setAt(now.current);
         // A look at one change closes itself; the whole thing stops on its last moment.
@@ -247,7 +281,7 @@ export function FilmPlayer({
       cancelAnimationFrame(frame);
       hear(now.current, false);
     };
-  }, [set, paused, ended, end, span, hear]);
+  }, [set, paused, ended, end, span, hear, clock]);
 
   const toggle = useCallback(() => {
     // At its end, however it got there, Play starts it again from the beginning.
@@ -256,8 +290,9 @@ export function FilmPlayer({
       setAt(0);
       setEnded(false);
       setPaused(false);
+      clock?.tell(0);
     } else setPaused((was) => !was);
-  }, [ended, end]);
+  }, [ended, end, clock]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -338,6 +373,7 @@ export function FilmPlayer({
               setEnded(false);
               const pen = canvas.current?.getContext('2d');
               if (pen) film.current?.drawAt(to, pen);
+              clock?.tell(to);
             }}
             className="h-1 min-w-0 flex-1 cursor-pointer accent-white"
             data-testid="design-player-scrub"

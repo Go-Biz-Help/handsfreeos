@@ -101,9 +101,9 @@ describe('a sound as a drawing keeps it', () => {
     expect(tidySound(jingle({ volume: 0.5, from: 2, fade: false, again: true }))).toEqual(
       jingle({ volume: 0.5, from: 2, fade: false, again: true }),
     );
-    // Numbers are kept to what a person can tell apart.
-    expect(tidySound(jingle({ seconds: 12.3456, volume: 0.333, from: 1.26 }))).toEqual(
-      jingle({ seconds: 12.3, volume: 0.33, from: 1.3 }),
+    // Numbers are kept to what a person can tell apart: a time to a hundredth of a second.
+    expect(tidySound(jingle({ seconds: 12.3456, volume: 0.333, from: 1.264 }))).toEqual(
+      jingle({ seconds: 12.3, volume: 0.33, from: 1.26 }),
     );
   });
 
