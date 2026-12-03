@@ -161,6 +161,10 @@ from the first batch, the order is:
 
     17c. **The music's beats.** Found in a song, marked on the timeline, and something a drag lines up with.
 
+18. **Motion on the right (built).** From the owner's note of 3 Dec 2026: Motion isn't a column on the left. It's
+    the second of two tabs along the top of the panel on the right, where a thing's colors and size are. Built
+    before 17c, at the owner's ask.
+
 Then, each after the owner's picks, since they cost money or are big builds: stock videos and music (never Pexels
 or Pixabay), mockups, 3D, whether forms and sheets belong in a design at all, and AI designs (what's missing from
 what the Assistant makes and changes today).
@@ -615,6 +619,17 @@ what the Assistant makes and changes today).
 - **One drag is one step to undo.** Arrow keys nudge a block a tenth of a second.
 - **Where it differs from the note.** The beat marks are 17c. It shows one page's things at a time, with every
   page in the Pages row. The Assistant doesn't drag: it sets the same numbers by its steps. No migration.
+
+## Part 18 as built
+
+- **Two tabs along the top of the panel on the right: Look and Motion.** Look is what was there: a thing's size,
+  place, colors and the rest, or the page's with nothing picked. Motion is what was on the left: how what's
+  picked moves, and with nothing picked the page's own motion and the design's sound.
+- **The tab stays as it was left** while other things are picked. A click on a thing's row in the timeline, and
+  Add a sound there, open Motion.
+- **Motion is gone from the left,** which now only holds what can be added to a page, the brand kit and Layers.
+- **Where it differs from the note.** Nothing asked for is left out. The first tab needed a name, and it's
+  "Look" until the owner picks another. Nothing in a drawing changed. No migration.
 
 ## Staying clear of Canva
 

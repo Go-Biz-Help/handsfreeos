@@ -250,9 +250,14 @@ the drawing engine (Konva) needs the browser.
   to type over them. Double-click a picture to crop it. Shift and a click, or a box dragged on empty paper, picks
   several things (see "Picking several things, and groups"). A right-click opens a menu for what's picked (see
   "The right-click menu").
-- **On the right:** what can change about the thing picked, or the page's color when nothing is. One thing picked
-  starts with its size, place and angle (see "Size and place"); a box of words has AI words next (see "AI words").
-  Several things picked, or a group, have the same Size and place, for the box they fill together.
+- **On the right:** one panel with two tabs along its top (`side.tsx`). **Look** is what can change about the
+  thing picked, or the page's color when nothing is (`props.tsx`). One thing picked starts with its size, place
+  and angle (see "Size and place"); a box of words has AI words next (see "AI words"). Several things picked, or
+  a group, have the same Size and place, for the box they fill together. **Motion** is how what's picked moves
+  when the design plays, and with nothing picked the page's own motion and the design's sound (see "Motion").
+  The tab stays as the person left it while they pick other things, and a new editor starts on Look. On a tab,
+  the arrow keys go to the other tab and move nothing on the page. Where the API reached keeps no motion there
+  are no tabs, and the panel is Look.
 - **Keys:** arrows nudge (Shift for a bigger step), Delete removes, Ctrl or ⌘ with Z, Y, C, V and D undo, redo,
   copy, paste and copy in place, with A pick everything on the page, with G group and with Shift and G ungroup,
   Escape lets go. They act on everything picked.
@@ -755,9 +760,10 @@ page. A picture, a PDF and anything the worker draws show every thing at rest, e
 - **Play plays from the page that's showing to the last** (`player.tsx`): pause, a bar to drag through it, how
   far in it is, and Stop. Esc stops; the space bar pauses. It plays the design as it was when Play was pressed.
   Play is off while there's one page and nothing on it moves (`canPlay`).
-- **Motion, in the rail, sets it** (`motion-panel.tsx`). With something picked: Comes in, While it shows, Goes
-  out, when each starts and how long it takes, Ramp and Speed. Several things picked change together. With
-  nothing picked it's the page: how long it shows, Everything comes in, and how it goes to the next page.
+- **Motion, the second tab of the panel on the right, sets it** (`motion-panel.tsx`, drawn by `side.tsx`). With
+  something picked: Comes in, While it shows, Goes out, when each starts and how long it takes, Ramp and Speed.
+  Several things picked change together. With nothing picked it's the page: how long it shows, Everything comes
+  in, and how it goes to the next page. Until part 18 it was an item in the rail on the left.
 - **Everything comes in sets every thing on the page at once** (`withPageAnimated`): one after another from the
   top of the page down, left to right along a row, a fifth of a second apart, or closer on a page with a great
   deal on it. Grouped things come in together.
@@ -2163,7 +2169,8 @@ link to Templates opens the web.
 - **A page turn belongs to the page that leaves,** so a page copied or moved takes its own way of leaving
   with it.
 - **Motion is its own item in the rail,** not a row in the panel on the right. It has forty-odd tiles, and the
-  right side is already long for a box of words.
+  right side is already long for a box of words. (Part 18 moved it to the right all the same, as a tab of its
+  own: see "Where part 18 differs from the plan".)
 - **No new kind of thing, and the drawing's `v` stays 1.** Motion is optional parts on what's already there: no
   migration, and no `dataMigrations` step. An API from before part 16 would drop them on a save, which is why
   the editor asks before offering it.
@@ -2225,6 +2232,20 @@ link to Templates opens the web.
 - **The ruler holds the design at a moment in the player,** which opens paused. There's no second way of
   drawing a still moment on the page being worked on.
 - **One height, whatever the page holds,** so the page above doesn't jump when the page shown changes.
+
+## Where part 18 differs from the plan
+
+- **Not in the plan.** It's the owner's note of 3 Dec 2026: "motion shouldn't be a left collumn it should be on
+  the right column where all the colors and size settings are when you have an item/object selected and it
+  should be on a second tab you can select from the top".
+- **Built before part 17c,** which is still the music's beats. The owner asked for this while 17c was under way.
+- **Two tabs, Look and Motion.** The first needed a name once there were two, and "Look" says what it holds
+  beside "Motion": how a thing looks, and how it moves. The owner hasn't picked the name.
+- **The tab stays put.** It doesn't go back to Look when something else is picked, so several things can be
+  given their motion one after another. A click on a thing's row in the timeline, and Add a sound there, open
+  Motion.
+- **Nothing in a drawing changed, and nothing the Assistant does.** Only where a person finds Motion. The
+  Assistant's notes and its checklist say the new place.
 
 ## Not yet
 

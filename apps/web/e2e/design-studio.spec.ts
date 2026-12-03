@@ -1974,11 +1974,20 @@ test('an owner makes a heading come in letter by letter, brings a whole page in,
   // One page with nothing moving on it: there's nothing to play.
   await expect(play).toBeDisabled();
 
-  // A heading, then Motion: every way in on a tile with five more for words, eight things to do while it shows,
-  // and the same ways out. Each list starts with None.
+  // Motion is the second of two tabs along the top of the panel on the right, and not on the left. The first,
+  // Look, is what shows until it's pressed.
   await editor.getByTestId('design-add-heading').click();
-  await editor.getByTestId('design-rail-motion').click();
-  const panel = editor.getByTestId('design-panel-motion');
+  const lookTab = editor.getByTestId('design-side-look');
+  const motionTab = editor.getByTestId('design-side-motion');
+  await expect(editor.getByTestId('design-rail-motion')).toHaveCount(0);
+  await expect(lookTab).toHaveAttribute('aria-selected', 'true');
+  await expect(editor.getByTestId('design-props-title')).toHaveText('Words');
+  await motionTab.click();
+  await expect(motionTab).toHaveAttribute('aria-selected', 'true');
+  await expect(editor.getByTestId('design-props')).toHaveCount(0);
+  // Every way in on a tile with five more for words, eight things to do while it shows, and the same ways out.
+  // Each list starts with None.
+  const panel = editor.getByTestId('design-side-panel-motion');
   await expect(editor.getByTestId('design-motion-thing')).toBeVisible();
   await expect(panel.locator('[data-testid^="design-motion-in-"]')).toHaveCount(21);
   await expect(panel.locator('[data-testid^="design-motion-loop-"]')).toHaveCount(9);
@@ -2003,11 +2012,16 @@ test('an owner makes a heading come in letter by letter, brings a whole page in,
   await looked();
   await expect(pulse).toHaveAttribute('aria-pressed', 'true');
 
-  // A box has no ways for words.
+  // A box has no ways for words. The tab stays on Motion while something else is added and picked.
   await editor.getByTestId('design-rail-shapes').click();
   await editor.getByTestId('design-add-rect').click();
-  await editor.getByTestId('design-rail-motion').click();
+  await expect(motionTab).toHaveAttribute('aria-selected', 'true');
   await expect(panel.locator('[data-testid^="design-motion-in-"]')).toHaveCount(16);
+  // Look is one press away, with the box's own settings, and Motion one press back.
+  await lookTab.click();
+  await expect(editor.getByTestId('design-props-title')).toBeVisible();
+  await expect(editor.getByTestId('design-motion-thing')).toHaveCount(0);
+  await motionTab.click();
 
   // Nothing picked: it's the page. It shows for five seconds unless it says, and it's the last page, so there's no
   // next page to go to.
@@ -2060,7 +2074,7 @@ test('an owner makes a heading come in letter by letter, brings a whole page in,
   // It's kept: the page's time and its turn, and both things rising in, the heading still pulsing slowly.
   await page.reload();
   await expect(editor).toBeVisible();
-  await editor.getByTestId('design-rail-motion').click();
+  await motionTab.click();
   await expect(shows).toHaveValue('3');
   await expect(push).toHaveAttribute('aria-pressed', 'true');
   await expect(allRise).toHaveAttribute('aria-pressed', 'true');
@@ -2070,7 +2084,6 @@ test('an owner makes a heading come in letter by letter, brings a whole page in,
   await expect(editor.getByTestId('design-motion-in-rise')).toHaveAttribute('aria-pressed', 'true');
   await editor.getByTestId('design-rail-layers').click();
   await editor.getByTestId('design-layer').last().click();
-  await editor.getByTestId('design-rail-motion').click();
   await expect(pulse).toHaveAttribute('aria-pressed', 'true');
   await expect(slow).toHaveAttribute('aria-selected', 'true');
 
@@ -2114,8 +2127,8 @@ test('an owner puts a sound under a post, hears it in Play, and gets a video wit
   // One still page: there's nothing to play yet.
   await expect(play).toBeDisabled();
 
-  // Sound is under Motion, with nothing picked on the page.
-  await editor.getByTestId('design-rail-motion').click();
+  // Sound is under Motion, on the right, with nothing picked on the page.
+  await editor.getByTestId('design-side-motion').click();
   const add = editor.getByTestId('design-sound-add');
   await expect(add).toBeVisible();
   const file = editor.getByTestId('design-sound-file');
@@ -2143,7 +2156,7 @@ test('an owner puts a sound under a post, hears it in Play, and gets a video wit
   await editor.getByTestId('design-sound-again').check();
   await expect(note).toHaveCount(0);
   await editor.getByTestId('design-sound-volume').fill('60');
-  await expect(editor.getByTestId('design-panel-motion')).toContainText('60%');
+  await expect(editor.getByTestId('design-side-panel-motion')).toContainText('60%');
   await saved(page);
 
   // A still page with a sound can be played. The bar's button turns the sound off and on.
@@ -2163,7 +2176,7 @@ test('an owner puts a sound under a post, hears it in Play, and gets a video wit
   // It's kept: after a reload the design still has its sound, played from where it's kept.
   await page.reload();
   await expect(editor).toBeVisible();
-  await editor.getByTestId('design-rail-motion').click();
+  await editor.getByTestId('design-side-motion').click();
   await expect(name).toHaveText(/^chime\.mp3 · 2(\.\d)? s$/);
   await expect(editor.getByTestId('design-sound-gone')).toHaveCount(0);
   await expect(editor.getByTestId('design-sound-again')).toBeChecked();
@@ -2222,8 +2235,8 @@ test('an owner sets exactly when a heading comes in and leaves, its ramp, and wh
 
   // A heading that doesn't move has nothing to time: no boxes, and no ramps.
   await editor.getByTestId('design-add-heading').click();
-  await editor.getByTestId('design-rail-motion').click();
-  const panel = editor.getByTestId('design-panel-motion');
+  await editor.getByTestId('design-side-motion').click();
+  const panel = editor.getByTestId('design-side-panel-motion');
   const takesIn = editor.getByTestId('design-motion-takes-in');
   const takesInBack = editor.getByTestId('design-motion-takes-in-back');
   const leavesAt = editor.getByTestId('design-motion-leaves-at');
@@ -2272,7 +2285,7 @@ test('an owner sets exactly when a heading comes in and leaves, its ramp, and wh
   await expect(editor).toBeVisible();
   await editor.getByTestId('design-rail-layers').click();
   await editor.getByTestId('design-layer').first().click();
-  await editor.getByTestId('design-rail-motion').click();
+  await editor.getByTestId('design-side-motion').click();
   await expect(takesIn).toHaveValue('2');
   await expect(leavesAt).toHaveValue('3');
   await expect(takesOut).toHaveValue('1');
@@ -2325,7 +2338,7 @@ test('an owner sets exactly when a heading comes in and leaves, its ramp, and wh
   // It's kept, and the arrow puts the sound's own end back.
   await page.reload();
   await expect(editor).toBeVisible();
-  await editor.getByTestId('design-rail-motion').click();
+  await editor.getByTestId('design-side-motion').click();
   await expect(startsAt).toHaveValue('1');
   await expect(to).toHaveValue('1.5');
   await expect(fadeIn).toHaveValue('0.5');
@@ -2373,7 +2386,7 @@ test('an owner opens the timeline, drags when a heading comes in and how long it
 
   // A heading that rises in. The timeline opens under the page, with a row for it and a block for its coming in.
   await editor.getByTestId('design-add-heading').click();
-  await editor.getByTestId('design-rail-motion').click();
+  await editor.getByTestId('design-side-motion').click();
   await editor.getByTestId('design-motion-in-rise').click();
   await expect(player).toBeVisible();
   await expect(player).toHaveCount(0, { timeout: 20_000 });
