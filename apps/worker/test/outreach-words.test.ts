@@ -165,6 +165,10 @@ describe('the AI’s words for finding people by topic', () => {
       // Nobody had said: the AI's guess, from an area and a niche with no word of online.
       worksOnline: false,
       wordsWritten: ['facebook', 'linkedin', 'alignable'],
+      // The keywords (decision 198), in the same ask: the hashtag's # goes, and one twice, one too long and the
+      // business's own name are dropped.
+      keywords: ['roofers software', 'CRM', 'HubSpot'],
+      keywordsWritten: true,
     });
     expect(ai.asks()).toBe(1);
 

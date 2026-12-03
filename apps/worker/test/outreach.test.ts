@@ -68,6 +68,8 @@ describe('Social Outreach’s data versions 2 to 9', () => {
       businessKinds: [],
       threadsSearches: [],
       xSearches: [],
+      // Keywords for what it offers (decision 198), empty for the AI to write.
+      keywords: [],
       worksOnline: false,
       wordsWritten: ['facebook', 'instagram'],
       // What it says (decision 164): nothing of its own, so the starting words.
@@ -146,6 +148,8 @@ describe('Social Outreach’s data versions 2 to 9', () => {
       // Threads' and X's (decision 163), empty for the AI to write.
       threadsSearches: [],
       xSearches: [],
+      // And the keywords (decision 198), empty for the AI to write.
+      keywords: [],
       worksOnline: null,
       wordsWritten: [],
     });
