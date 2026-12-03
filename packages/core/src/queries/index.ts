@@ -32,6 +32,7 @@ import { billingQueries } from './billing';
 import { affiliateQueries } from './affiliates';
 import { supportQueries } from './support';
 import { practiceQueries } from './practice';
+import { adminMoneyQueries } from './admin-money';
 import { ideaQueries } from './ideas';
 import { onboardingClients, onboardingStatus, platformOnboardingCounts } from './onboarding';
 import {
@@ -330,6 +331,8 @@ export const queries: readonly QueryDef[] = [
   // Practice businesses for Admin → Try onboarding (20261027027400).
   ...practiceQueries,
   ...platformQueries,
+  // Admin → Money (20261027039800): HandsFreeOS's own books.
+  ...adminMoneyQueries,
   // What our own tools saw when something didn't go (20261027008100).
   ...problemReportQueries,
   // Every item on every screen and how the Assistant covers it (assistant/ledger).
@@ -606,6 +609,7 @@ export * from './number-import';
 export * from './social';
 export * from './support';
 export * from './platform';
+export * from './admin-money';
 export * from './problem-reports';
 export * from './assistant-ledger';
 export * from './teammate-view';

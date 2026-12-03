@@ -95,3 +95,4 @@ export * from './search';
 // The phone keyboard, once it goes online (docs/phone-keyboard.md).
 export * from './keyboard';
 export * from './hands';
+export * from './admin-money';

@@ -40,6 +40,7 @@ A plain "step 5" means step 5 of the list you are reading, or of the part named 
 - [Paying affiliates: Stripe Express](#paying-affiliates-stripe-express)
 - [A business's own web address](#a-businesss-own-web-address)
 - [Moving a business here from another CRM](#moving-a-business-here-from-another-crm)
+- [Our own books: Admin → Money](#our-own-books-admin--money)
 - [Support and the admin side](#support-and-the-admin-side)
 - [Ideas, the roadmap and What's new](#ideas-the-roadmap-and-whats-new)
 - [Add-on votes](#add-on-votes)
@@ -11950,6 +11951,56 @@ Locally and in tests, migrations read a stand-in agency instead of GoHighLevel: 
 - **A batch keeps failing.** `app.migration_errors` holds a sanitized reason per record, and **Try N again** requeues them. Records that already came across are not brought twice — the source identity sees to that.
 - **A customer is waiting on a decision.** The engine never guesses between two people. Those sit in the review queue and the rest of the import carries on around them.
 - **The counts do not add up.** A source that is still being used while it is read is normal, and the check says so rather than failing. A _duplicate_ is not normal: the identity check would fail, and that is worth stopping for.
+
+## Our own books: Admin → Money
+
+**Admin** → **Money** (`/admin/money`, migration 20261027039800) is HandsFreeOS's own money, for staff admins
+(`platform.money.manage`). Anyone else in support gets the 404 page. The owner asked for it on 2 Dec 2026: what the
+APIs cost us, the top-ups and balance charges, paid add-ons, plans, the money from all of it and what's left after
+costs, a log of every money event, and what's left with each provider and when it runs out.
+
+### What it counts
+
+- **Money in** is what reached our Stripe: plan payments (`platform.plan_payments`), add-on months
+  (`app.addon_charges`), balance top-ups (`app.wallet_recharges`, succeeded) and texting fees (`app.texting_fees`,
+  paid). Stripe's own statement can be checked against it. Refunds are taken off profit and shown apart.
+- **Costs** are the providers (every use's `cost_cents` in `app.usage_ledger`, as the rate card measured it, plus
+  the texting fees Twilio passes on, paid or waived), Stripe's card fees (estimated at 2.9% + 30¢ a charge) and
+  affiliates' shares. Monthly bills that aren't per use (Fly, Supabase, Vercel, Postmark) **aren't counted**.
+- **Our own businesses** (an `agency` balance, or a practice business) cost money and bring none in. Their use is in
+  the costs and named apart ("Our own"), so it's clear how much of the AI bill is our own outreach.
+- **Right now** counts plans and add-ons paying, in a trial, behind or stopping, what comes in each month (a yearly
+  plan as a twelfth), and what sits unused on businesses' balances. Our own businesses are left out.
+- The days are the viewer's own: the page sends the browser's time zone, and a stretch past 92 days is charted by
+  the month.
+
+The database adds the rows up (`private.admin_money_lines`, `private.admin_money_log`, `private.admin_money_now`,
+each `security definer` and checking `platform.money.manage` itself). Core sorts them into words
+(`packages/core/src/money/admin-money.ts`), once for the web page and the Assistant (`platform.money`,
+`platform.money_log`, `platform.provider_balances`).
+
+### What's left with each provider
+
+| Provider  | How it's known                                                                                     |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| Twilio    | Read every hour: `Accounts/{sid}/Balance.json` with the worker's `TWILIO_ACCOUNT_SID` and token    |
+| Deepgram  | Read every hour: every project's `/balances` the worker's `DEEPGRAM_API_KEY` sees, in dollars      |
+| fal.ai    | Read every hour: `account/billing?expand=credits` with the Remove background key (`design.fal`)    |
+| Anthropic | Typed in: no API for it. Press **Set the balance** after a top-up; the page counts down from there |
+| OpenAI    | Typed in, the same way                                                                             |
+
+- The worker's job is `provider_balances.read` (`apps/worker/src/money/provider-balances.ts`), hourly. A provider
+  that can't be read is warned about in the log (`a provider’s balance could not be read`) and asked again next
+  hour; it never stops the others. Readings older than 120 days are cleared.
+- **fal.ai's key needs the billing permission.** A key made without it is refused (403): the card then says it hasn't
+  been read. Make a key with `billing:usage:read` too, or type the balance in.
+- **A day's spend** comes from the provider's own readings over the last 7 days (a top-up, a rise, left out), or,
+  without them, from what we measured over 7 days. **Runs out** is what's left over that; **Top up by** is 3 days
+  before.
+- A typed balance counts down by what we measured since it was typed, so it drifts a little from their bill over
+  time. Type a new one now and then.
+- Everything is kept in `platform.provider_balances`, one row per reading or typing, never changed. Staff may only
+  type (`source = 'typed'`, through `platform.provider_balance.set`); only the worker may read (`source = 'read'`).
 
 ## Support and the admin side
 

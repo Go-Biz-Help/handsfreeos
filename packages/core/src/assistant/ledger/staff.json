@@ -1,7 +1,7 @@
 {
   "area": "staff",
   "title": "HandsFreeOS staff only: the Admin area and the affiliate page (tools here must be offered to staff only)",
-  "checkedOn": "2026-12-01",
+  "checkedOn": "2026-12-02",
   "files": {
     "apps/mobile/src/app/app/admin/_layout.tsx": "970799f7fc45",
     "apps/mobile/src/app/app/admin/add-ons.tsx": "a6c29ff249f8",
@@ -48,6 +48,7 @@
     "apps/web/src/app/admin/ideas/page.tsx": "e6d991f605d6",
     "apps/web/src/app/admin/ideas/whats-new/page.tsx": "1072f1ba76d0",
     "apps/web/src/app/admin/layout.tsx": "58fe5c481a06",
+    "apps/web/src/app/admin/money/page.tsx": "edb42b37e068",
     "apps/web/src/app/admin/page.tsx": "bfa9ef5a1616",
     "apps/web/src/app/admin/problems/[reportId]/page.tsx": "07c6a46bbe3e",
     "apps/web/src/app/admin/problems/page.tsx": "62ab4f0be771",
@@ -68,7 +69,7 @@
     "apps/web/src/components/admin/accept-support-invite.tsx": "715e026544a0",
     "apps/web/src/components/admin/addon-gifts-block.tsx": "87f16c314b98",
     "apps/web/src/components/admin/addon-picks-admin.tsx": "cfbc4b7b5b98",
-    "apps/web/src/components/admin/admin-shell.tsx": "5c7fd8b7a3df",
+    "apps/web/src/components/admin/admin-shell.tsx": "6d937011c4a5",
     "apps/web/src/components/admin/affiliate-business-block.tsx": "a2483cdb0c8b",
     "apps/web/src/components/admin/affiliate-detail.tsx": "bb7d47aaa4e5",
     "apps/web/src/components/admin/affiliates-page.tsx": "1d832eef262f",
@@ -85,6 +86,10 @@
     "apps/web/src/components/admin/idea-team-view.tsx": "6e545741c2a3",
     "apps/web/src/components/admin/ideas-triage.tsx": "3d1ee57514a7",
     "apps/web/src/components/admin/learned-ways.tsx": "3d6e568f9656",
+    "apps/web/src/components/admin/money/money-chart.tsx": "68bec6f57685",
+    "apps/web/src/components/admin/money/money-log.tsx": "da80b8c12157",
+    "apps/web/src/components/admin/money/money-page.tsx": "11a3090a2dd1",
+    "apps/web/src/components/admin/money/provider-balances.tsx": "819d3218e764",
     "apps/web/src/components/admin/own-business-block.tsx": "163229a079ed",
     "apps/web/src/components/admin/partner-payouts-block.tsx": "8998c2ca87eb",
     "apps/web/src/components/admin/phone-model-block.tsx": "d921a7f10bde",
@@ -3535,6 +3540,146 @@
       "file": "apps/web/src/components/admin/addon-gifts-block.tsx:185",
       "covered": "yes",
       "by": "do_addon_grant_give freeUntil and note"
+    },
+    {
+      "path": "Admin area → menu → Money (staff admins)",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/admin-shell.tsx:148",
+      "covered": "yes",
+      "by": "read_platform_money, read_platform_money_log and read_platform_provider_balances are offered to staff with platform.money.manage alone, as the menu asks"
+    },
+    {
+      "path": "Money → access: anyone without platform.money.manage gets a 404",
+      "kind": "see",
+      "file": "apps/web/src/app/admin/money/page.tsx:17",
+      "covered": "yes",
+      "by": "no tool offers it to anyone else; all three reads need platform.money.manage"
+    },
+    {
+      "path": "Money → intro",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:465",
+      "covered": "yes",
+      "by": "words only; read_platform_money says what money in and costs are"
+    },
+    {
+      "path": "Money → dates: Today, Last 7 days, Last 30 days, This month, Last month, This year, All time",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:469",
+      "covered": "yes",
+      "by": "read_platform_money from, to and zone (any stretch up to three years)"
+    },
+    {
+      "path": "Money → dates → Pick dates: From, To, Show",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:488",
+      "covered": "yes",
+      "by": "read_platform_money from, to and zone"
+    },
+    {
+      "path": "Money → tiles: Money in (refunds), Costs, Profit or Loss and its share of money in",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:536",
+      "covered": "yes",
+      "by": "read_platform_money inCents, refundsCents, costCents, profitCents"
+    },
+    {
+      "path": "Money → chart: money in above the line, costs below, by day or month; hover a column for its numbers; legend; Chart or Table",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:567",
+      "covered": "yes",
+      "by": "read_platform_money bucket, buckets"
+    },
+    {
+      "path": "Money → Money in: plans, paid add-ons (each add-on), top-ups, texting fees, refunded",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:589",
+      "covered": "yes",
+      "by": "read_platform_money incoming, addons, refundsCents"
+    },
+    {
+      "path": "Money → Costs: providers, card fees (about), affiliate shares; monthly bills not counted",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:180",
+      "covered": "yes",
+      "by": "read_platform_money costs"
+    },
+    {
+      "path": "Money → What businesses used: charged to balances, what it cost us, kept; our own use; free credit",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:591",
+      "covered": "yes",
+      "by": "read_platform_money usage, credit"
+    },
+    {
+      "path": "Money → What each provider cost: cost, charged, our own, uses; open one for each use",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:592",
+      "covered": "yes",
+      "by": "read_platform_money providers[].uses"
+    },
+    {
+      "path": "Money → Right now: paying, trial, behind and free plans, set to stop, paid and trial add-ons, unused balances, balances under zero, coming in each month",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:594",
+      "covered": "yes",
+      "by": "read_platform_money now"
+    },
+    {
+      "path": "Money → What’s left with each provider: left, runs out about, top up by, days left, a day’s spend and where it’s from",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/money/provider-balances.tsx:81",
+      "covered": "yes",
+      "by": "read_platform_provider_balances leftCents, runOut, perDayCents, perDayFromReadings"
+    },
+    {
+      "path": "Money → a provider → read or typed in, when and by whom, used since, note; not read or typed yet",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/money/provider-balances.tsx:113",
+      "covered": "yes",
+      "by": "read_platform_provider_balances latest, usedSinceCents, readsHourly"
+    },
+    {
+      "path": "Money → a provider → Open their billing page",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/money/provider-balances.tsx:143",
+      "covered": "yes",
+      "by": "read_platform_provider_balances billingUrl"
+    },
+    {
+      "path": "Money → a provider → Set the balance: amount (Twilio’s can be under zero), note, Save",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/money/provider-balances.tsx:196",
+      "covered": "yes",
+      "by": "do_platform_provider_balance_set provider, balanceCents, note"
+    },
+    {
+      "path": "Money → Money log: Payments, API use, Free credit, Everything",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/money/money-log.tsx:146",
+      "covered": "yes",
+      "by": "read_platform_money_log view"
+    },
+    {
+      "path": "Money → Money log → row: when, business (link, Our own), kind, what, in, charged, cost",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/money/money-log.tsx:206",
+      "covered": "yes",
+      "by": "read_platform_money_log rows"
+    },
+    {
+      "path": "Money → Money log → Show more",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/money/money-log.tsx:253",
+      "covered": "yes",
+      "by": "read_platform_money_log cursor"
+    },
+    {
+      "path": "Money → Money log → Download CSV",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/money/money-log.tsx:160",
+      "covered": "never",
+      "by": "a download the browser saves; the Assistant reads the same rows with read_platform_money_log"
     }
   ],
   "gaps": [

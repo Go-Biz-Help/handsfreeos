@@ -163,6 +163,7 @@ import { binCommands } from './bin';
 import { safetyCommands } from './safety';
 import { supportAccessCommands } from './support-access';
 import { practiceCommands } from './practice';
+import { adminMoneyCommands } from './admin-money';
 import { addonAlertCommands } from './addon-alert';
 export { addonAlertAcknowledge } from './addon-alert';
 export {
@@ -1355,6 +1356,8 @@ export const commands: readonly CommandDef[] = [
   ...supportAccessCommands,
   // Practice businesses for Admin → Try onboarding (20261027027400).
   ...practiceCommands,
+  // Admin → Money (20261027039800): what's left with a provider, typed in.
+  ...adminMoneyCommands,
   // Saying you've seen an add-on's alert, from its Home card (Real Estate step 5).
   ...addonAlertCommands,
   ...relationshipCommands,
@@ -1435,6 +1438,7 @@ export { attendeeFromPerson } from './appointment';
 export { validateIntake } from './appointment-online';
 export { DEPOSIT_HOLD_JOB, depositHoldKey, holdState } from './appointment-online';
 export * from './calendar-connection';
+export * from './admin-money';
 export * from './meeting-connection';
 export * from './live-meeting';
 export * from './video-call';

@@ -663,6 +663,11 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'founding.restore': { warning: 'The seat goes back on their business at once.' },
   'founding.set_cap': { warning: 'This changes how many seats the offer has, for everyone.' },
   'founding.set_status': { warning: 'This changes who can see the offer, for everyone.' },
+  // Admin → Money (20261027039800): what's left with a provider, as their billing page says. Changes nothing there.
+  'platform.provider_balance.set': {
+    about:
+      'balanceCents is what their billing page says is left now, in cents (Twilio’s can be under zero). Admin → Money counts down from it by what we measure, until a newer one is typed or read.',
+  },
   'partner.set_payouts_open': {
     warning: 'Open, HandsFreeOS charges their card each month and pays their partners.',
   },

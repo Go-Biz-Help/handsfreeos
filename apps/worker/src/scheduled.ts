@@ -184,6 +184,11 @@ import {
   AFFILIATE_PAYOUT_PLAN_KEY,
   affiliatePayoutJobs,
 } from './affiliates/payouts';
+import {
+  PROVIDER_BALANCE_JOBS,
+  PROVIDER_BALANCE_KEY,
+  providerBalanceJobs,
+} from './money/provider-balances';
 import { opinlyJobs } from './opinly';
 import { planJobs } from './money/subscriptions';
 import { oldBillJobs } from './migrations/stop-old-bill';
@@ -742,6 +747,8 @@ export const jobs: JobMap = {
   ...partnerPayoutJobs,
   // Paying affiliates (20261027014400): the hourly look that makes each month's payouts and sends them.
   ...affiliatePayoutJobs,
+  // What's left with Twilio, Deepgram and fal.ai (Admin → Money, 20261027039800), read every hour.
+  ...providerBalanceJobs,
   // The AI's hearing and voice, billed from its running totals every quarter of an hour.
   [SPEECH_JOBS.charge]: runSpeechCharge,
   // Retired: the campaign's month went on the balance before the card paid it (telephony/texting-fees.ts). A row
@@ -1024,6 +1031,15 @@ export async function ensureRecurringJobs(services: WorkerServices): Promise<voi
     await scheduleJob(tx, {
       kind: AFFILIATE_PAYOUT_JOBS.plan,
       dedupeKey: AFFILIATE_PAYOUT_PLAN_KEY,
+      runAt,
+      payload: {},
+      workspaceId: null,
+      organizationId: null,
+    });
+    // Provider balances (Admin → Money, 20261027039800), hourly: what's left with Twilio, Deepgram and fal.ai.
+    await scheduleJob(tx, {
+      kind: PROVIDER_BALANCE_JOBS.read,
+      dedupeKey: PROVIDER_BALANCE_KEY,
       runAt,
       payload: {},
       workspaceId: null,
