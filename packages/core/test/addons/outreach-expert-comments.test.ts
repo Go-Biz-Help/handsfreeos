@@ -1,9 +1,9 @@
 /**
  * Social Outreach's comments that sound like an expert, on posts that fit the playbook (docs/outreach.md, decisions
- * 141, 143 and 144): the post check calls a post good only when it's about the owner's own field, never the trade of
- * who a playbook is for, the comment takes a clear stand from that field and the offer's angle, offering to show them
- * only when they want the help, a draft's stock praise goes, and Facebook's post search goes with the playbooks' own
- * phrases.
+ * 141, 143, 144 and 201): the post check calls a post good only when it's about the owner's own field, never the trade
+ * of who a playbook is for, the comment answers what the post asks from that field and never bends it back to the
+ * offer, offering to show them only when they want the help, a draft's stock praise goes, and Facebook's post search
+ * goes with the playbooks' own phrases.
  */
 import { describe, expect, it } from 'vitest';
 import { blankPlaybook, type PlaybookDetails } from '../../src/addons/outreach/playbooks';
@@ -15,6 +15,8 @@ import {
   SEARCH_PARTS,
 } from '../../src/addons/outreach/posts';
 import {
+  COMMENT_ANSWERS,
+  draftListsLines,
   draftOfferOf,
   todayDraftPrompt,
   withoutStockPraise,
@@ -142,14 +144,26 @@ describe('comments that sound like someone who knows the owner’s own field', (
     expect(facebook).toContain('Never open with praise or thanks');
     expect(facebook).toContain('Never invent experience, numbers or results');
     expect(facebook).not.toContain('friendly local');
-    // The owner's own comment (2 Nov 2026): a bold take that challenges the usual way, never the person. How a comment
-    // goes is the playbook's own words now (decision 164), so the business can change it; the starting words are these.
+    // How a comment goes is the playbook's own words (decision 164), so the business can change it. The starting words
+    // answer what the post asks, and never bend it back to what the business sells (decision 201, the owner, 3 Dec
+    // 2026: "this comment feels forced and because of that it’s almost like a sales pitch"), where decision 144's were
+    // a bold take on what most people get wrong.
     const says = startingScript('demo').comment;
     expect(facebook).toContain(playbookSays(says));
-    expect(says).toContain('Often a bold take on what most people get wrong or do the hard way');
-    expect(says).toContain('Sometimes one useful tip');
-    expect(says).toContain('Challenge the usual way, never the person.');
+    expect(says).toContain('Answer what the post asks, honestly and plainly');
+    expect(says).toContain('your comment is your answer to it, all of it');
+    expect(says).toContain('the idea, never the person');
+    expect(says).toContain('it never has to come back to what you sell');
+    expect(says).not.toContain('bold take');
     expect(says).toContain('end with “I can show you a demo if you’re interested.”');
+    // What no playbook changes: it answers the post itself, never swapping its question for another (decision 201).
+    expect(facebook).toContain(COMMENT_ANSWERS);
+    expect(COMMENT_ANSWERS).toContain('never swap it for one you’d rather answer');
+    expect(COMMENT_ANSWERS).toContain(
+      'never bend it back to what the business sells or its offer’s angle unless the post itself is about that',
+    );
+    expect(facebook).toContain('said as the owner’s own view');
+    expect(facebook).toContain('never as a story or a client that didn’t happen');
     // What no playbook changes: an offer to show them only when the post asks for someone who offers it, with no link
     // (decisions 144 and 163).
     expect(facebook).toContain(
@@ -209,6 +223,18 @@ describe('comments that sound like someone who knows the owner’s own field', (
     });
     expect(opener).toContain('The price, only when they ask: $297 a month');
     expect(opener).toContain('Link: https://cal.com/bright');
+  });
+
+  it('tells a comment the content lists are what the owner knows, not what every comment is about (decision 201)', () => {
+    const lists = { myths: ['You need a big team to answer every lead'] };
+    const comment = draftListsLines(lists, true).join('\n');
+    expect(comment).toContain('not what every comment is about');
+    expect(comment).toContain('use one only where the post itself is about what it covers');
+    expect(comment).not.toContain('Take the comment’s stand');
+    // A message in the chat still answers from them first.
+    expect(draftListsLines(lists, false).join('\n')).toContain(
+      'answer from these and the offer first',
+    );
   });
 
   it('drops the stock praise a draft opens with, and keeps its point', () => {
