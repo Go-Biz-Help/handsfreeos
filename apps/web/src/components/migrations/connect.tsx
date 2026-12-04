@@ -170,9 +170,9 @@ function ConnectDialog({
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      {/* Scrolls once the list of systems outgrows the window, so Connect is always in reach. */}
+      {/* It scrolls when it is taller than the screen: the list of systems grows with each one we can move from. */}
       <DialogContent
-        className="max-h-[calc(100vh-32px)] overflow-y-auto"
+        className="max-h-[calc(100dvh-32px)] overflow-y-auto"
         title="Connect the CRM you're leaving"
         description="We look at what's there and count it. Nothing is brought across until you've seen the list and said yes, and your old account is never changed or cancelled."
       >
