@@ -23,6 +23,7 @@ import {
   broadcastNotReady,
   broadcastParagraphs,
   HANDSFREEOS_POSTAL_ADDRESS,
+  HANDSFREEOS_POSTAL_LINE,
 } from '../src/broadcasts/index';
 import { HfosError } from '../src/errors';
 import { executeCommand, executeQuery } from '../src/kernel/execute';
@@ -128,7 +129,17 @@ describe('the email', () => {
     expect(e.subject).toBe('New: <b>Reports</b>');
     expect(e.html).toContain('Hi Dana,');
     expect(e.html).toContain('href="https://app.handsfreeos.com/u/tok"');
-    expect(e.html).toContain(HANDSFREEOS_POSTAL_ADDRESS[1]);
+    // Anyone who found it in spam is asked to mark it Not spam, first in the footer.
+    expect(e.html).toContain('please mark it “Not spam” and move it to your inbox');
+    expect(e.html.indexOf('Not spam')).toBeLessThan(e.html.indexOf(BROADCAST_FOOTER.news));
+    expect(e.text).toContain(`--\n${BROADCAST_FOOTER.spam}\n\n${BROADCAST_FOOTER.news}`);
+    // The postal address, as one small line at the very bottom, after Unsubscribe.
+    expect(HANDSFREEOS_POSTAL_LINE).toBe(HANDSFREEOS_POSTAL_ADDRESS.join(', '));
+    expect(e.html).toContain(
+      `font-size: 11px; color: #8a9099; line-height: 1.5; margin: 10px 0 0;">${HANDSFREEOS_POSTAL_LINE}</p></div></div>`,
+    );
+    expect(e.html.indexOf(HANDSFREEOS_POSTAL_LINE)).toBeGreaterThan(e.html.indexOf('Unsubscribe'));
+    expect(e.text.trimEnd().endsWith(HANDSFREEOS_POSTAL_LINE)).toBe(true);
     expect(e.text).toContain('https://app.handsfreeos.com/u/tok');
     expect(e.html).toContain('href="https://handsfreeos.com/reports"');
     expect(e.html).toContain('href="https://handsfreeos.com/app"');
@@ -137,11 +148,15 @@ describe('the email', () => {
     expect(e.html).toContain('&lt;script&gt;');
   });
 
-  it('has no unsubscribe link on an important notice, and says why it came', () => {
+  it('has no unsubscribe link or postal address on an important notice, and says why it came', () => {
     const e = broadcastEmail({ ...words, kind: 'notice', unsubscribeUrl: null });
     expect(e.html).not.toMatch(/unsubscribe/i);
-    expect(e.html).toContain(HANDSFREEOS_POSTAL_ADDRESS[0]);
-    expect(BROADCAST_FOOTER).toBeTruthy();
+    expect(e.html).toContain(BROADCAST_FOOTER.notice);
+    expect(e.html).toContain(BROADCAST_FOOTER.spam);
+    for (const line of HANDSFREEOS_POSTAL_ADDRESS) {
+      expect(e.html).not.toContain(line);
+      expect(e.text).not.toContain(line);
+    }
   });
 
   it('marks a test', () => {
