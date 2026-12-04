@@ -313,6 +313,13 @@ export const contractorAddon = defineAddon({
     'contractor.budget_check',
     'contractor.report_write',
   ],
+  // What it shares with other add-ons (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md): its brief, read first.
+  shares: [
+    {
+      name: 'contractor.brief',
+      what: 'What’s going on in Contractor Operations now: open jobs, jobs due or late, and jobs over budget.',
+    },
+  ],
   events: {
     emits: [
       'contractor.job.opened',

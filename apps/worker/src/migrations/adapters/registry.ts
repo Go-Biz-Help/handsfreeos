@@ -6,6 +6,7 @@ import type { CrmSourceAdapter } from '@hfos/core/server';
 import { createActiveCampaignAdapter } from './activecampaign';
 import { createCopperAdapter } from './copper';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
+import { createFreshsalesAdapter } from './freshsales';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
 import { createHousecallProAdapter } from './housecall-pro';
 import { createPipedriveAdapter } from './pipedrive';
@@ -41,6 +42,8 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
     ['pipedrive', createPipedriveAdapter()],
     // A pasted API URL and key, one account each: nothing to configure on the server.
     ['activecampaign', createActiveCampaignAdapter()],
+    // A pasted address and API key: nothing to configure here.
+    ['freshsales', createFreshsalesAdapter()],
   ]);
   return { get: (s) => byName.get(s), systems: [...byName.keys()], fake: null };
 }

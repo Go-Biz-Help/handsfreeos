@@ -528,6 +528,12 @@ async function recordEvent(
     ...who.payload,
     // Which add-on did it, with its name and version then, so the line still reads once the add-on is gone (0108).
     ...(addon ? { _addon: { id: addon.id, name: addon.name, version: addon.version } } : {}),
+    // The add-on that asked this one for the change (add-on teamwork), when it isn't the add-on itself.
+    ...(meta.askedBy && meta.askedBy.id !== addon?.id
+      ? {
+          _askedBy: { id: meta.askedBy.id, name: meta.askedBy.name, version: meta.askedBy.version },
+        }
+      : {}),
     ...(e.broadcast === false ? { _broadcast: false } : {}),
   });
   await tx.insert(events).values({
