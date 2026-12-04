@@ -15,9 +15,14 @@
  * - **What it does.** Its `reads` and `doesAlone` (risk 0–1), as the system acting for it, and at most three ideas
  *   (`addon_idea.keep`), within 25 tool calls. Everything it runs carries the look's id as its correlation, so its own
  *   work never wakes another look.
+ * - **Hand-offs** (round 4). It may ask another add-on's AI for one piece of work (`hand_off`): that AI works with
+ *   its own reads and inside work, may pass a piece on (never back to one already asked), and hands back what it made
+ *   with what it read (`hand_back`). The idea it goes into shows each step and names every source. At most three in a
+ *   look, inside the look's 25 tool calls, each turn charged as ideas in the name of the AI that took it.
  * - **Mistakes.** A look that fails is kept as failed and never retried: the next event or morning looks again.
  */
-import type { AiToolCall, AiToolDefinition } from '@hfos/ai';
+import { randomUUID } from 'node:crypto';
+import type { AiProvider, AiToolCall, AiToolDefinition, AiUsage } from '@hfos/ai';
 import {
   ADDON_AI,
   ADDON_AI_JOBS,
@@ -33,10 +38,15 @@ import {
   executeCommand,
   executeQuery,
   findAddon,
+  handOffAskedWords,
+  handOffCandidates,
+  handOffDidWords,
   HfosError,
+  IDEA_SOURCES_MAX,
   localDateOf,
   localInstant,
   loadAiOn,
+  mergeIdeaSources,
   modelInput,
   registry as coreRegistry,
   toolInputSchema,
@@ -47,6 +57,7 @@ import {
   type Catalog,
   type ChangedEvent,
   type CommandDef,
+  type IdeaSources,
   type QueryDef,
   type Registry,
   type RequestMeta,
@@ -61,7 +72,14 @@ import type { JobContext, JobHandler } from '../jobs';
 import { tenantOf, type TenantScope } from '../services';
 import { addonActor } from './context';
 import { scheduleAddonJob } from './queue';
-import { brainContext, brainSystem, cut, type RecentIdea } from './brain-prompt';
+import {
+  brainContext,
+  brainSystem,
+  cut,
+  handOffBrainContext,
+  handOffSystem,
+  type RecentIdea,
+} from './brain-prompt';
 
 const DAY_MS = 86_400_000;
 /** A morning the worker missed by more than this (it was down) is skipped: the next event or morning looks. */
@@ -72,6 +90,8 @@ const LOOKS_KEPT_DAYS = 90;
 const MORNING_SPREAD_MS = 60_000;
 const PLAN_CHUNK = 2000;
 const LEAVE_IDEA = 'leave_idea';
+const HAND_OFF = 'hand_off';
+const HAND_BACK = 'hand_back';
 
 /** The next 6:30 AM where the business is, after `now`. */
 export function nextAddonAiMorning(now: number, timeZone: string): number {
@@ -315,9 +335,15 @@ function brainTools(registry: Registry, catalog: Catalog, m: AddonManifest): Bra
   return out;
 }
 
+const sourceIds = () => z.array(z.string()).max(IDEA_SOURCES_MAX).default([]);
+const sourcesInput = (what: string) =>
+  z
+    .object({ records: sourceIds(), people: sourceIds(), conversations: sourceIds() })
+    .default({ records: [], people: [], conversations: [] })
+    .describe(what);
+
 /** leave_idea's input, as the model writes it. */
-function leaveIdeaInput(m: AddonManifest) {
-  const ids = z.array(z.string()).max(50).default([]);
+function leaveIdeaInput(m: AddonManifest, canHandOff: boolean) {
   const suggests = m.brain!.suggests;
   return z.object({
     title: z.string().min(1).max(200).describe('One short line.'),
@@ -326,9 +352,9 @@ function leaveIdeaInput(m: AddonManifest) {
       .min(1)
       .max(1000)
       .describe('One or two plain sentences: what you noticed and why it matters.'),
-    sources: z
-      .object({ records: ids, people: ids, conversations: ids })
-      .describe('Every record, customer (person) and conversation you read to have it, by id.'),
+    sources: sourcesInput(
+      'Every record, customer (person) and conversation you read to have it, by id.',
+    ),
     ...(suggests.length
       ? {
           action: z
@@ -344,6 +370,17 @@ function leaveIdeaInput(m: AddonManifest) {
             .describe('What Yes runs, as the person who presses it. Null: only something to know.'),
         }
       : {}),
+    ...(canHandOff
+      ? {
+          hand_offs: z
+            .array(z.string())
+            .max(ADDON_AI.handOffsPerIdea)
+            .default([])
+            .describe(
+              'The hand_off ids behind this idea, in the order you made them: the idea shows who did what.',
+            ),
+        }
+      : {}),
     urgent: z
       .boolean()
       .default(false)
@@ -354,6 +391,292 @@ function leaveIdeaInput(m: AddonManifest) {
       .max(200)
       .describe('A short name for what it’s about, the same each time you notice the same thing.'),
   });
+}
+
+/** hand_off's input: another add-on's AI, and the one piece of work asked of it. */
+const handOffInput = z.object({
+  addon: z.string().min(1).max(40).describe('The add-on’s id, as Who can help shows it.'),
+  ask: z.string().min(1).max(ADDON_AI.askChars).describe('What you need from it, in one sentence.'),
+  about: z
+    .string()
+    .max(ADDON_AI.aboutChars)
+    .default('')
+    .describe('What it needs to know to do it: names, dates, and the ids shown in brackets.'),
+});
+
+/** hand_back's input: what the AI that was asked made, and what it made it from. */
+const handBackInput = z.object({
+  made: z
+    .string()
+    .min(1)
+    .max(ADDON_AI.madeChars)
+    .describe(
+      'What you made or found, in a few plain lines, with the ids in brackets of anything you made. If you couldn’t do it, why.',
+    ),
+  did: z
+    .string()
+    .min(1)
+    .max(300)
+    .describe(
+      'One short line a person reads among the idea’s steps ("Wrote a draft Just Listed post").',
+    ),
+  sources: sourcesInput(
+    'Every record, customer (person) and conversation you read or made it from, by id.',
+  ),
+});
+
+const HAND_OFF_DEFINITION: AiToolDefinition = {
+  name: HAND_OFF,
+  description: `Ask another add-on’s AI (one listed under Who can help) for one piece of work it does better: it works with its own tools and hands back what it made. At most ${ADDON_AI.handOffsPerIdea} in a look.`,
+  inputSchema: toolInputSchema({ input: handOffInput }),
+};
+const HAND_BACK_DEFINITION: AiToolDefinition = {
+  name: HAND_BACK,
+  description:
+    'Hand back what you made to the AI that asked, once, when you’re done (or can’t do it). This ends your part.',
+  inputSchema: toolInputSchema({ input: handBackInput }),
+};
+
+/** One step of how an idea came about. */
+interface IdeaStep {
+  readonly addonId: string;
+  readonly did: string;
+}
+
+/** A hand-off done: its steps (any it passed on included), what it was made from, and what came back. */
+interface HandOffRecord {
+  readonly id: string;
+  readonly steps: readonly IdeaStep[];
+  readonly sources: IdeaSources;
+  readonly made: string;
+}
+
+/** What one look shares with the hand-offs it makes: one set of limits, what it did and what it cost. */
+interface LookRun {
+  readonly ctx: JobContext;
+  readonly scope: TenantScope;
+  readonly catalog: Catalog;
+  readonly registry: Registry;
+  readonly provider: AiProvider;
+  /** Its correlation is the look's id, so nothing it or its helpers do wakes a look. */
+  readonly meta: RequestMeta;
+  calls: number;
+  did: number;
+  handOffsLeft: number;
+  readonly usageIds: string[];
+}
+
+/** The answer when a look has made all the tool calls it may: the loop stops. */
+function overCalls(run: LookRun): ToolLoopAnswer | null {
+  run.calls += 1;
+  return run.calls > ADDON_AI.toolCallsPerLook
+    ? {
+        content: {
+          error: `That’s the ${ADDON_AI.toolCallsPerLook} tool calls a look may make. Stop here.`,
+        },
+        isError: true,
+        stop: true,
+      }
+    : null;
+}
+
+const invalid = (error: z.ZodError): ToolLoopAnswer => ({
+  content: { error: error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') },
+  isError: true,
+});
+
+/**
+ * One of `m`'s reads or inside work, as the system acting for it. `askedFor` is the AI that handed it this work, so
+ * what it changes says who asked; a read of what another add-on shares names `m` as the one asking.
+ */
+async function runBrainTool(
+  run: LookRun,
+  m: AddonManifest,
+  tool: BrainTool,
+  args: Record<string, unknown>,
+  askedFor: AddonManifest | null,
+): Promise<ToolLoopAnswer> {
+  const input = {
+    ...withoutScope(args),
+    workspaceId: run.scope.workspaceId,
+    ...(tool.scopeKeys.includes('organizationId')
+      ? { organizationId: run.scope.organizationId }
+      : {}),
+  };
+  const asked = tool.shared
+    ? { ...run.meta, askedBy: addonRef(m) }
+    : askedFor
+      ? { ...run.meta, askedBy: addonRef(askedFor) }
+      : run.meta;
+  const actor = addonActor(run.scope, m);
+  if (tool.kind === 'read')
+    return answer(await executeQuery(run.ctx.db, tool.op as QueryDef, input, actor, asked));
+  const { output } = await executeCommand(run.ctx.db, tool.op as CommandDef, input, actor, asked);
+  run.did += 1;
+  return answer(output);
+}
+
+/** Charges one model turn to the business as ideas, named by the add-on whose AI took it. */
+const chargeTurn = (run: LookRun, m: AddonManifest) => async (usage: AiUsage) => {
+  const id = await recordAndChargeAi(run.ctx, run.scope, {
+    source: 'ideas',
+    addonId: m.id,
+    model: run.provider.model,
+    usage,
+  });
+  if (id) run.usageIds.push(id);
+};
+
+/** The add-ons running in the business, and those whose AI staff turned on. */
+async function helpersHere(
+  run: LookRun,
+): Promise<{ running: string[]; aiOn: ReadonlySet<string> }> {
+  return asWorker(run.ctx.db, run.scope, async (tx) => {
+    const running = await rows<{ addon_id: string }>(
+      tx,
+      sql`select unnest(private.active_addons(${run.scope.workspaceId}::uuid)) as addon_id`,
+    );
+    return { running: running.map((r) => r.addon_id), aiOn: await loadAiOn(tx) };
+  });
+}
+
+/**
+ * `hand_off`: the last AI in `chain` asks another add-on's AI for one piece of work. That AI works with its own reads
+ * and inside work, may pass a piece on itself (never back to one already asked), and hands back what it made; its
+ * turns are charged as ideas in its name. A record only when it handed something back.
+ */
+async function handOff(
+  run: LookRun,
+  chain: readonly AddonManifest[],
+  args: Record<string, unknown>,
+): Promise<{ answer: ToolLoopAnswer; record?: HandOffRecord }> {
+  const fail = (error: string) => ({ answer: { content: { error }, isError: true } });
+  if (run.handOffsLeft <= 0)
+    return fail(
+      `That’s the ${ADDON_AI.handOffsPerIdea} hand-offs a look may make. Do the rest yourself.`,
+    );
+  const parsed = handOffInput.safeParse(args);
+  if (!parsed.success) return { answer: invalid(parsed.error) };
+  const { addon, ask, about } = parsed.data;
+  const asker = chain[chain.length - 1]!;
+  const chainIds = chain.map((c) => c.id);
+  const here = await helpersHere(run);
+  const helper = handOffCandidates(run.catalog, chainIds, here.running, here.aiOn).find(
+    (o) => o.id === addon,
+  );
+  if (!helper) {
+    const named = findAddon(run.catalog, addon);
+    if (named && chainIds.includes(named.id))
+      return fail(
+        `${named.name}’s AI is already part of this. Hand work to one not asked yet, or do it yourself.`,
+      );
+    if (!named?.brain)
+      return fail(`There’s no add-on AI called ${addon}. Pick one under Who can help.`);
+    return fail(
+      `${named.name} isn’t on in this business, or its AI is held. Pick one under Who can help.`,
+    );
+  }
+  if (!(await roomFor(run.ctx, run.scope)))
+    return fail('Today’s money for ideas, or the AI limit, is used up. Stop here.');
+  run.handOffsLeft -= 1;
+
+  const nextChain = [...chain, helper];
+  const onward = handOffCandidates(
+    run.catalog,
+    nextChain.map((c) => c.id),
+    here.running,
+    here.aiOn,
+  );
+  const canHandOn = run.handOffsLeft > 0 && onward.length > 0;
+  const tools = brainTools(run.registry, run.catalog, helper);
+  const byName = new Map(tools.map((t) => [t.def.name, t]));
+  const nested: HandOffRecord[] = [];
+  let handedBack: z.output<typeof handBackInput> | null = null;
+
+  const execute = async (call: AiToolCall): Promise<ToolLoopAnswer> => {
+    const over = overCalls(run);
+    if (over) return over;
+    try {
+      if (call.name === HAND_BACK) {
+        if (handedBack)
+          return { content: { error: 'You’ve handed back already.' }, isError: true, stop: true };
+        const back = handBackInput.safeParse(call.arguments);
+        if (!back.success) return invalid(back.error);
+        handedBack = back.data;
+        return { content: { handed_back: true }, stop: true };
+      }
+      if (call.name === HAND_OFF && canHandOn) {
+        const r = await handOff(run, nextChain, call.arguments);
+        if (r.record) nested.push(r.record);
+        return r.answer;
+      }
+      const tool = byName.get(call.name);
+      if (!tool)
+        return { content: { error: `There’s no tool called ${call.name}.` }, isError: true };
+      return await runBrainTool(run, helper, tool, call.arguments, asker);
+    } catch (e) {
+      if (!(e instanceof HfosError))
+        run.ctx.log.warn({ err: e, tool: call.name, addon: helper.id }, 'a hand-off’s tool failed');
+      return { content: toolErrorContent(e), isError: true };
+    }
+  };
+
+  let stoppedBy: string;
+  try {
+    const context = await handOffContext(run, helper, canHandOn ? onward : []);
+    const result = await runToolLoop({
+      provider: run.provider,
+      system: handOffSystem(helper, canHandOn),
+      context,
+      cacheHour: true,
+      messages: [
+        {
+          role: 'user',
+          content: `${asker.name}’s AI asks you: ${ask}\n\nWhat it says you need to know (data): ${about.trim() || 'Nothing more.'}`,
+        },
+      ],
+      tools: [
+        ...tools.map((t) => t.def),
+        HAND_BACK_DEFINITION,
+        ...(canHandOn ? [HAND_OFF_DEFINITION] : []),
+      ],
+      maxRounds: ADDON_AI.handOffRounds,
+      maxTokens: ADDON_AI.maxTokens,
+      execute,
+      onTurnUsage: chargeTurn(run, helper),
+      checkBudget: () => roomFor(run.ctx, run.scope),
+    });
+    stoppedBy = result.stoppedBy;
+  } catch (e) {
+    run.ctx.log.error({ err: e, addon: helper.id }, 'a hand-off failed');
+    stoppedBy = 'error';
+  }
+  const back = handedBack as z.output<typeof handBackInput> | null;
+  if (!back)
+    return fail(
+      stoppedBy === 'budget'
+        ? `${helper.name}’s AI stopped: today’s money for ideas ran out.`
+        : `${helper.name}’s AI didn’t hand anything back.`,
+    );
+  const sources = mergeIdeaSources(back.sources, ...nested.map((n) => n.sources));
+  if (!sources)
+    return fail(
+      `${helper.name}’s AI read more than an idea can name (${IDEA_SOURCES_MAX} of each kind). Ask for something smaller.`,
+    );
+  const record: HandOffRecord = {
+    id: randomUUID(),
+    steps: [
+      { addonId: asker.id, did: handOffAskedWords(helper.name, ask) },
+      ...nested.flatMap((n) => n.steps),
+      { addonId: helper.id, did: handOffDidWords(back.did) },
+    ],
+    sources,
+    made: back.made,
+  };
+  return {
+    answer: { content: { hand_off: record.id, from: helper.name, made: record.made } },
+    record,
+  };
 }
 
 /** `addon_ai.look`: one add-on's AI taking one look in one business. */
@@ -387,10 +710,21 @@ export function lookJob(catalog: Catalog, registry: Registry): JobHandler {
     const lookId = start.look.id;
     const startedAt = new Date(start.look.started_at);
 
-    const usageIds: string[] = [];
+    const run: LookRun = {
+      ctx,
+      scope,
+      catalog,
+      registry,
+      provider,
+      meta: { correlationId: lookId, causationId: ctx.job.id, channel: 'worker' },
+      calls: 0,
+      did: 0,
+      handOffsLeft: ADDON_AI.handOffsPerIdea,
+      usageIds: [],
+    };
     const kept: string[] = [];
-    let calls = 0;
-    let did = 0;
+    /** Hand-offs it made, until an idea takes them. */
+    const handOffs = new Map<string, HandOffRecord>();
     let error: string | null = null;
     let failed = false;
     try {
@@ -399,21 +733,10 @@ export function lookJob(catalog: Catalog, registry: Registry): JobHandler {
         return;
       }
       const actor = addonActor(scope, m);
-      const meta: RequestMeta = {
-        correlationId: lookId,
-        causationId: ctx.job.id,
-        channel: 'worker',
-      };
-      const ids = { workspaceId: scope.workspaceId, organizationId: scope.organizationId };
-      const context = await lookContext(ctx, scope, catalog, registry, m, {
-        why,
-        wokenBy,
-        startedAt,
-        actor,
-        meta,
-      });
+      const { context, helpers } = await lookContext(run, m, { why, wokenBy, startedAt });
+      const canHandOff = helpers.length > 0;
       const tools = brainTools(registry, catalog, m);
-      const ideaInput = leaveIdeaInput(m);
+      const ideaInput = leaveIdeaInput(m, canHandOff);
       const definitions: AiToolDefinition[] = [
         ...tools.map((t) => t.def),
         {
@@ -421,96 +744,87 @@ export function lookJob(catalog: Catalog, registry: Registry): JobHandler {
           description: `Leave an idea for the team, on Home and in ${m.name}’s Ideas list. At most ${ADDON_AI.ideasPerLook} a look; most looks leave none.`,
           inputSchema: toolInputSchema({ input: ideaInput }),
         },
+        ...(canHandOff ? [HAND_OFF_DEFINITION] : []),
       ];
       const byName = new Map(tools.map((t) => [t.def.name, t]));
 
-      const execute = async (call: AiToolCall): Promise<ToolLoopAnswer> => {
-        calls += 1;
-        if (calls > ADDON_AI.toolCallsPerLook)
+      const leaveIdea = async (args: Record<string, unknown>): Promise<ToolLoopAnswer> => {
+        if (kept.length >= ADDON_AI.ideasPerLook)
+          return {
+            content: { error: `You’ve left ${ADDON_AI.ideasPerLook} ideas, the most a look may.` },
+            isError: true,
+          };
+        const parsed = ideaInput.safeParse(args);
+        if (!parsed.success) return invalid(parsed.error);
+        const a = parsed.data as z.output<typeof ideaInput> & {
+          action?: { name: string; input: Record<string, unknown>; what: string } | null;
+          hand_offs?: string[];
+        };
+        const behind: HandOffRecord[] = [];
+        for (const id of new Set(a.hand_offs ?? [])) {
+          const h = handOffs.get(id);
+          if (!h)
+            return {
+              content: {
+                error: `There’s no hand-off ${id} waiting: use the ids hand_off gave you, each in one idea.`,
+              },
+              isError: true,
+            };
+          behind.push(h);
+        }
+        const sources = mergeIdeaSources(a.sources, ...behind.map((h) => h.sources));
+        if (!sources)
           return {
             content: {
-              error: `That’s the ${ADDON_AI.toolCallsPerLook} tool calls a look may make. Stop here.`,
+              error: `An idea names at most ${IDEA_SOURCES_MAX} of each kind of source. Leave a narrower idea.`,
             },
             isError: true,
-            stop: true,
           };
+        const { output } = await executeCommand(
+          ctx.db,
+          requireCommand(registry, 'addon_idea.keep'),
+          {
+            workspaceId: scope.workspaceId,
+            title: a.title,
+            words: a.words,
+            sources,
+            steps: behind.flatMap((h) => h.steps),
+            action: a.action
+              ? { name: a.action.name, input: withoutScope(a.action.input), what: a.action.what }
+              : null,
+            urgent: a.urgent,
+            likeKey: a.like_key,
+          },
+          actor,
+          run.meta,
+        );
+        const out = output as { ideaId: string | null; why: 'kept' | 'repeat' };
+        if (!out.ideaId)
+          return {
+            content: {
+              kept: false,
+              why: 'One like it is still waiting, or was answered in the last month.',
+            },
+          };
+        kept.push(out.ideaId);
+        for (const h of behind) handOffs.delete(h.id);
+        return { content: { kept: true } };
+      };
+
+      const execute = async (call: AiToolCall): Promise<ToolLoopAnswer> => {
+        const over = overCalls(run);
+        if (over) return over;
         try {
-          if (call.name === LEAVE_IDEA) {
-            if (kept.length >= ADDON_AI.ideasPerLook)
-              return {
-                content: {
-                  error: `You’ve left ${ADDON_AI.ideasPerLook} ideas, the most a look may.`,
-                },
-                isError: true,
-              };
-            const parsed = ideaInput.safeParse(call.arguments);
-            if (!parsed.success)
-              return {
-                content: {
-                  error: parsed.error.issues
-                    .map((i) => `${i.path.join('.')}: ${i.message}`)
-                    .join('; '),
-                },
-                isError: true,
-              };
-            const a = parsed.data as z.output<typeof ideaInput> & {
-              action?: { name: string; input: Record<string, unknown>; what: string } | null;
-            };
-            const { output } = await executeCommand(
-              ctx.db,
-              requireCommand(registry, 'addon_idea.keep'),
-              {
-                workspaceId: scope.workspaceId,
-                title: a.title,
-                words: a.words,
-                sources: a.sources,
-                action: a.action
-                  ? {
-                      name: a.action.name,
-                      input: withoutScope(a.action.input),
-                      what: a.action.what,
-                    }
-                  : null,
-                urgent: a.urgent,
-                likeKey: a.like_key,
-              },
-              actor,
-              meta,
-            );
-            const out = output as { ideaId: string | null; why: 'kept' | 'repeat' };
-            if (out.ideaId) kept.push(out.ideaId);
-            return {
-              content:
-                out.why === 'kept'
-                  ? { kept: true }
-                  : {
-                      kept: false,
-                      why: 'One like it is still waiting, or was answered in the last month.',
-                    },
-            };
+          if (call.name === LEAVE_IDEA) return await leaveIdea(call.arguments);
+          if (call.name === HAND_OFF && canHandOff) {
+            const r = await handOff(run, [m], call.arguments);
+            if (r.record) handOffs.set(r.record.id, r.record);
+            return r.answer;
           }
           const tool = byName.get(call.name);
           if (!tool)
             return { content: { error: `There’s no tool called ${call.name}.` }, isError: true };
-          const input = {
-            ...withoutScope(call.arguments),
-            workspaceId: ids.workspaceId,
-            ...(tool.scopeKeys.includes('organizationId')
-              ? { organizationId: ids.organizationId }
-              : {}),
-          };
-          const asked = tool.shared ? { ...meta, askedBy: addonRef(m) } : meta;
-          if (tool.kind === 'read')
-            return answer(await executeQuery(ctx.db, tool.op as QueryDef, input, actor, asked));
-          const { output } = await executeCommand(
-            ctx.db,
-            tool.op as CommandDef,
-            input,
-            actor,
-            asked,
-          );
-          did += 1;
-          return answer(output);
+          return await runBrainTool(run, m, tool, call.arguments, null);
         } catch (e) {
           if (!(e instanceof HfosError))
             ctx.log.warn({ err: e, tool: call.name }, 'an add-on AI’s tool failed');
@@ -520,7 +834,7 @@ export function lookJob(catalog: Catalog, registry: Registry): JobHandler {
 
       const result = await runToolLoop({
         provider,
-        system: brainSystem(m, m.brain.suggests.length > 0),
+        system: brainSystem(m, m.brain.suggests.length > 0, canHandOff),
         context,
         cacheHour: true,
         messages: [{ role: 'user', content: 'Take your look.' }],
@@ -528,15 +842,7 @@ export function lookJob(catalog: Catalog, registry: Registry): JobHandler {
         maxRounds: ADDON_AI.maxRounds,
         maxTokens: ADDON_AI.maxTokens,
         execute,
-        onTurnUsage: async (usage) => {
-          const id = await recordAndChargeAi(ctx, scope, {
-            source: 'ideas',
-            addonId: m.id,
-            model: provider.model,
-            usage,
-          });
-          if (id) usageIds.push(id);
-        },
+        onTurnUsage: chargeTurn(run, m),
         checkBudget: () => roomFor(ctx, scope),
       });
       if (result.stoppedBy === 'error' || result.stoppedBy === 'aborted') {
@@ -555,10 +861,10 @@ export function lookJob(catalog: Catalog, registry: Registry): JobHandler {
     await finish(ctx, scope, lookId, {
       failed,
       error,
-      calls,
-      did,
+      calls: run.calls,
+      did: run.did,
       kept,
-      usageIds,
+      usageIds: run.usageIds,
       changedThrough: startedAt,
     });
   };
@@ -622,21 +928,86 @@ function requireCommand(registry: Registry, name: string): CommandDef {
   return cmd;
 }
 
-/** What changes each look: the time, why, what changed since its last look, the briefs and its recent ideas. */
+const localTimeWords = (at: Date, timeZone: string) =>
+  new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(at);
+
+/** `owner`'s brief as `reader`'s AI reads it, in one line, or null when it can't be read. */
+async function readBrief(
+  run: LookRun,
+  reader: AddonManifest,
+  owner: AddonManifest,
+): Promise<string | null> {
+  try {
+    const found = brainOperation(
+      run.registry,
+      run.catalog,
+      reader,
+      'query',
+      briefQueryName(owner.id),
+    );
+    if (!found) return null;
+    const meta = found.owner === 'shared' ? { ...run.meta, askedBy: addonRef(reader) } : run.meta;
+    const out = (await executeQuery(
+      run.ctx.db,
+      found.op,
+      { workspaceId: run.scope.workspaceId },
+      addonActor(run.scope, reader),
+      meta,
+    )) as { lines?: unknown };
+    const lines = Array.isArray(out?.lines) ? out.lines.filter((l) => typeof l === 'string') : [];
+    return cut(lines.join(' · ') || 'Nothing to say yet.', ADDON_AI.briefChars);
+  } catch (e) {
+    run.ctx.log.warn(
+      { err: e, addon: reader.id, brief: owner.id },
+      'an add-on AI couldn’t read a brief',
+    );
+    return null;
+  }
+}
+
+/** What an AI that's asked for help reads: the business, the time, its own brief and who it may pass work on to. */
+async function handOffContext(
+  run: LookRun,
+  helper: AddonManifest,
+  onward: readonly AddonManifest[],
+): Promise<string> {
+  const [ws] = await asWorker(run.ctx.db, run.scope, (tx) =>
+    rows<{ name: string; timezone: string | null }>(
+      tx,
+      sql`select name, timezone from app.workspaces where id = ${run.scope.workspaceId}::uuid`,
+    ),
+  );
+  return handOffBrainContext({
+    business: ws?.name ?? 'This business',
+    localTime: localTimeWords(new Date(), ws?.timezone || 'UTC'),
+    ownBrief: await readBrief(run, helper, helper),
+    helpers: onward.map(helperLine),
+  });
+}
+
+const helperLine = (o: AddonManifest) => ({ id: o.id, name: o.name, job: o.brain!.job });
+
+/**
+ * What changes each look: the time, why, what changed since its last look, the briefs, who it may hand work to and
+ * its recent ideas.
+ */
 async function lookContext(
-  ctx: JobContext,
-  scope: TenantScope,
-  catalog: Catalog,
-  registry: Registry,
+  run: LookRun,
   m: AddonManifest,
   input: {
     readonly why: AddonAiLookWhy;
     readonly wokenBy: string | null;
     readonly startedAt: Date;
-    readonly actor: ReturnType<typeof addonActor>;
-    readonly meta: RequestMeta;
   },
-): Promise<string> {
+): Promise<{ context: string; helpers: AddonManifest[] }> {
+  const { ctx, scope, catalog } = run;
   const types = changedTypes(m);
   const facts = await asWorker(ctx.db, scope, async (tx) => {
     const [ws] = await rows<{ name: string; timezone: string | null; since: Date | null }>(
@@ -663,8 +1034,9 @@ async function lookContext(
             and e.created_at > ${since.toISOString()}::timestamptz
             and e.created_at <= ${input.startedAt.toISOString()}::timestamptz
             and e.event_type = any (${`{${types.join(',')}}`}::text[])
-            -- What its own looks did, it knows.
-            and not exists (select 1 from app.addon_ai_looks l where l.id = e.correlation_id and l.addon_id = ${m.id})
+            -- What it did itself, in its own looks or when another AI handed it work, it knows.
+            and not exists (select 1 from app.addon_ai_looks l
+                            where l.id = e.correlation_id and (l.addon_id = ${m.id} or e.addon_id = ${m.id}))
           order by e.created_at desc
           limit 200`,
     );
@@ -685,7 +1057,14 @@ async function lookContext(
       tx,
       sql`select unnest(private.active_addons(${scope.workspaceId}::uuid)) as addon_id`,
     );
-    return { ws, since, events, recent, running: running.map((r) => r.addon_id) };
+    return {
+      ws,
+      since,
+      events,
+      recent,
+      running: running.map((r) => r.addon_id),
+      aiOn: await loadAiOn(tx),
+    };
   });
 
   const now = input.startedAt.getTime();
@@ -699,28 +1078,12 @@ async function lookContext(
   }));
   const tz = facts.ws?.timezone || 'UTC';
 
-  const briefOf = async (owner: AddonManifest): Promise<string | null> => {
-    try {
-      const name = briefQueryName(owner.id);
-      const found = brainOperation(registry, catalog, m, 'query', name);
-      if (!found) return null;
-      const meta = found.owner === 'shared' ? { ...input.meta, askedBy: addonRef(m) } : input.meta;
-      const out = (await executeQuery(
-        ctx.db,
-        found.op,
-        { workspaceId: scope.workspaceId },
-        input.actor,
-        meta,
-      )) as { lines?: unknown };
-      const lines = Array.isArray(out?.lines) ? out.lines.filter((l) => typeof l === 'string') : [];
-      return cut(lines.join(' · ') || 'Nothing to say yet.', ADDON_AI.briefChars);
-    } catch (e) {
-      ctx.log.warn({ err: e, addon: m.id, brief: owner.id }, 'an add-on AI couldn’t read a brief');
-      return null;
-    }
-  };
   const others = catalog.filter((o) => o.id !== m.id && facts.running.includes(o.id));
-  const [ownBrief, ...otherBriefs] = await Promise.all([briefOf(m), ...others.map(briefOf)]);
+  const [ownBrief, ...otherBriefs] = await Promise.all([
+    readBrief(run, m, m),
+    ...others.map((o) => readBrief(run, m, o)),
+  ]);
+  const helpers = handOffCandidates(catalog, [m.id], facts.running, facts.aiOn);
 
   const recent: RecentIdea[] = facts.recent.map((r) => ({
     title: r.title,
@@ -728,16 +1091,9 @@ async function lookContext(
     state: r.state,
     createdAt: new Date(r.created_at),
   }));
-  return brainContext({
+  const context = brainContext({
     business: facts.ws?.name ?? 'This business',
-    localTime: new Intl.DateTimeFormat('en-US', {
-      timeZone: tz,
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    }).format(input.startedAt),
+    localTime: localTimeWords(input.startedAt, tz),
     why: input.why,
     wokenBy: input.wokenBy,
     changed: changedLines(changed, catalog, now).map((l) => l.line),
@@ -754,6 +1110,8 @@ async function lookContext(
       const brief = otherBriefs[i];
       return brief ? [{ name: o.name, brief }] : [];
     }),
+    helpers: helpers.map(helperLine),
     recent,
   });
+  return { context, helpers };
 }

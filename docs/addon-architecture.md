@@ -334,6 +334,16 @@ Each is registered by one line in an explicit list (`ADDON_CATALOG`, `ADDON_SERV
     Everything it runs carries the look's id as its correlation, so its own work never wakes a look. Its AI use is
     charged as `ideas`, with the add-on, and each idea carries its share of the look's cost
     (`private.ai_usage_cents`). A look that fails is kept as failed and never retried.
+  - **Hand-offs** (round 4): a look may ask another add-on's AI for one piece of work with `hand_off` (which add-on,
+    what it needs in a sentence, what that AI needs to know). The look lists who can help: another add-on with a
+    `brain`, on in the business, its AI on (`handOffCandidates`); its ideas switch doesn't matter, since it stops that
+    add-on's own looks, not its help. The AI asked works with its own `reads` and `doesAlone`, as the system acting for
+    it (what it changes says who asked, `_askedBy`), may pass a piece on itself, never back to one already asked, and
+    ends with `hand_back`: what it made, one line for the steps, and every source it read. The looking AI names the
+    hand-off in `leave_idea`'s `hand_offs`, and the idea keeps each step (`steps`, which the Ideas list shows) and every
+    source behind it, so the privacy rule holds. An AI that hands nothing back gives nothing to put in an idea. At most
+    3 hand-offs in a look, inside its 25 tool calls; each turn is charged as `ideas` in the name of the AI that took
+    it, and counts in the look's cost.
 - **Connections to other services** (Real Estate round five, step 1): an add-on's manifest names what it connects
   (`connectors`: a key such as `listing_data`, the permission it takes to manage it, `many` when a business may
   connect more than one at a time) and the services for each (`providers`: an id, a label, how each connects —
@@ -756,9 +766,9 @@ the manifest too), panels in the web registry, its own tables with `private.addo
 
 What's decided but not built, with the owner's decisions (2026-09-28) that shape each:
 
-- **Each add-on's own AI.** Rounds 1 to 3 of HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md are built (briefs,
+- **Each add-on's own AI.** Rounds 1 to 4 of HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md are built (briefs,
   reading, asking, hearing; where ideas live, how people answer them, the switch and the cap; the AI runner and
-  `brain`). Hand-offs between AIs, `ask_addon_ai` behind the Assistant, each real add-on's `brain`, the push for
+  `brain`; hand-offs between AIs). `ask_addon_ai` behind the Assistant, each real add-on's `brain`, the push for
   urgent ideas and the phone's ideas are its later rounds, in that plan's order. No AI idea reaches a business yet:
   no add-on has a `brain`, and staff hold every AI.
 - **Downloading a turned-off add-on's records.** Its records are hidden until it's back on, and owners may still

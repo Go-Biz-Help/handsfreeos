@@ -1,7 +1,7 @@
 /**
- * Each add-on's own AI (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md, round 3): what a `brain` may name, held to
- * the plan's rules, and the plain lines of what changed since its last look. The worker's looks are tested in
- * apps/worker/test/addon-brain.test.ts.
+ * Each add-on's own AI (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md, rounds 3 and 4): what a `brain` may name,
+ * held to the plan's rules, the plain lines of what changed since its last look, and who it may hand work to. The
+ * worker's looks and hand-offs are tested in apps/worker/test/addon-brain.test.ts.
  */
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -16,6 +16,11 @@ import {
   changedLines,
   changedTypes,
   CORE_NOTABLE_EVENTS,
+  handOffAskedWords,
+  handOffCandidates,
+  handOffDidWords,
+  IDEA_SOURCES_MAX,
+  mergeIdeaSources,
 } from '../../src/addons/brain';
 import {
   defineAddon,
@@ -394,5 +399,67 @@ describe('what changed since its last look', () => {
     expect(types).toContain('fxa.write_done');
     for (const t of Object.keys(CORE_NOTABLE_EVENTS)) expect(types).toContain(t);
     expect(new Set(types).size).toBe(types.length);
+  });
+});
+
+describe('hand-offs', () => {
+  const withBrain = (id: string, status = 'development'): AddonManifest =>
+    ({
+      id,
+      name: id,
+      brain: BRAIN,
+      catalog: { status },
+    }) as unknown as AddonManifest;
+  const cat = [
+    withBrain('one'),
+    withBrain('two'),
+    withBrain('three'),
+    withBrain('soon', 'planned'),
+    { id: 'plain', name: 'plain', catalog: { status: 'development' } } as unknown as AddonManifest,
+  ];
+  const ids = (ms: readonly AddonManifest[]) => ms.map((m) => m.id);
+
+  it('reach only another add-on with an AI, on here with its AI on, not asked yet', () => {
+    const all = ['one', 'two', 'three', 'soon', 'plain'];
+    const on = new Set(all);
+    expect(ids(handOffCandidates(cat, ['one'], all, on))).toEqual(['two', 'three']);
+    // Already asked along the way.
+    expect(ids(handOffCandidates(cat, ['one', 'two'], all, on))).toEqual(['three']);
+    // Not on in the business.
+    expect(ids(handOffCandidates(cat, ['one'], ['one', 'three'], on))).toEqual(['three']);
+    // Its AI held by staff.
+    expect(ids(handOffCandidates(cat, ['one'], all, new Set(['one', 'three'])))).toEqual(['three']);
+  });
+
+  it('write each step in a line of at most 300 characters', () => {
+    expect(handOffAskedWords('Design Studio', '  Design a  picture ')).toBe(
+      'Asked Design Studio’s AI: Design a picture',
+    );
+    const long = handOffAskedWords('Design Studio', 'x'.repeat(400));
+    expect(long).toHaveLength(300);
+    expect(long.endsWith('…')).toBe(true);
+    expect(handOffDidWords('Wrote\na draft')).toBe('Wrote a draft');
+  });
+
+  it('put sources together, and refuse more than an idea can name rather than drop one', () => {
+    const a = { records: ['r1'], people: ['p1', 'p2'], conversations: [] };
+    const b = { records: ['r1', 'r2'], people: ['p2'], conversations: ['c1'] };
+    expect(mergeIdeaSources(a, b)).toEqual({
+      records: ['r1', 'r2'],
+      people: ['p1', 'p2'],
+      conversations: ['c1'],
+    });
+    const many = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `p${from + i}`);
+    expect(
+      mergeIdeaSources(
+        { records: [], people: many(IDEA_SOURCES_MAX), conversations: [] },
+        { records: [], people: many(1, IDEA_SOURCES_MAX), conversations: [] },
+      ),
+    ).toBeNull();
+  });
+
+  it('are limited in one place', () => {
+    expect(ADDON_AI.handOffsPerIdea).toBe(3);
+    expect(ADDON_AI.handOffRounds).toBeLessThan(ADDON_AI.maxRounds);
   });
 });
