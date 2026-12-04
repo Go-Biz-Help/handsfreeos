@@ -9,10 +9,14 @@
  *   - its own work never wakes another look;
  *   - a look is skipped while staff hold its AI, the business has its ideas off, its looks for the day are used or
  *     today's money for ideas is;
- *   - each morning queues a look for every add-on whose AI is on there.
+ *   - each morning queues a look for every add-on whose AI is on there;
+ *   - an AI hands one piece of work to another add-on's AI (round 4, Design Studio given a made-up `brain` too): the
+ *     other AI works with its own tools, in its own name and charged as ideas, and the idea that comes back shows each
+ *     step and names what the other AI read; never back to an AI already asked, never to one held or off, and at
+ *     most three in a look.
  */
 import { randomUUID } from 'node:crypto';
-import type { AiProvider, AiRequest, AiTurn } from '@hfos/ai';
+import type { AiProvider, AiRequest, AiToolCall, AiTurn } from '@hfos/ai';
 import {
   ADDON_AI,
   ADDON_AI_JOBS,
@@ -51,22 +55,61 @@ const BRAIN: AddonBrain = {
   doesAlone: ['task.create'],
   suggests: [],
 };
+const DESIGN_BRAIN: AddonBrain = {
+  job: 'You help a small business look good: you design its pictures, flyers and posts, and keep every design on brand.',
+  wakesOn: [],
+  reads: [],
+  doesAlone: ['task.create'],
+  suggests: [],
+};
 const catalog: Catalog = ADDON_CATALOG.map((m) =>
-  m.id === 'socialcontent' ? { ...m, brain: BRAIN } : m,
+  m.id === 'socialcontent'
+    ? { ...m, brain: BRAIN }
+    : m.id === 'design'
+      ? { ...m, brain: DESIGN_BRAIN }
+      : m,
 );
 const brains = addonBrainWorker(catalog);
 const handlers: HandlerMap = Object.fromEntries(
   [...brains.wokenBy].map(([t, ids]) => [t, brains.wake(t, ids)]),
 );
 
-/** A model that, on its first turn, makes a task for the newest contact and leaves an idea about them. */
+const usage = { inputTokens: 2000, outputTokens: 200, cacheReadTokens: 0, cacheWriteTokens: 0 };
+const calling = (...toolCalls: AiToolCall[]): AiTurn => ({
+  text: '',
+  toolCalls,
+  stopReason: 'tool_use',
+  usage,
+});
+const done = (text: string): AiTurn => ({ text, toolCalls: [], stopReason: 'end_turn', usage });
+
+/** What the tools answered last round, by call id, as the model reads them. */
+function resultsOf(request: AiRequest): Map<string, { content: unknown; isError: boolean }> {
+  const last = request.messages[request.messages.length - 1];
+  const out = new Map<string, { content: unknown; isError: boolean }>();
+  if (last && Array.isArray(last.content))
+    for (const c of last.content)
+      if (c.type === 'tool_result')
+        out.set(c.callId, { content: JSON.parse(c.content) as unknown, isError: !!c.isError });
+  return out;
+}
+
+/** Whether the AI being asked is one another AI handed work to. */
+const helping = (request: AiRequest) =>
+  (request.system ?? '').includes('Another add-on’s AI is asking you');
+
+/**
+ * A model that, on its first turn, makes a task for the newest contact and leaves an idea about them; or, with a
+ * script, does what the script says.
+ */
 class LookingAi implements AiProvider {
   readonly id = 'looking';
   readonly model = 'claude-sonnet-test';
   readonly requests: AiRequest[] = [];
+  script: ((request: AiRequest) => AiTurn) | null = null;
   async stream(request: AiRequest): Promise<AiTurn> {
     this.requests.push(request);
-    const usage = { inputTokens: 2000, outputTokens: 200, cacheReadTokens: 0, cacheWriteTokens: 0 };
+    if (this.script) return this.script(request);
     const last = request.messages[request.messages.length - 1];
     const answering =
       !!last && Array.isArray(last.content) && last.content.some((c) => c.type === 'tool_result');
@@ -170,12 +213,27 @@ const addPerson = (firstName: string, lastName: string) =>
     meta(),
   ).then((r) => (r.output as { personId: string }).personId);
 
-const setAi = (on: boolean) =>
+const setAi = (on: boolean, addonId = 'socialcontent') =>
   rows(
     admin(),
-    sql`insert into platform.addon_ai_switches (addon_id, ai_on) values ('socialcontent', ${on})
+    sql`insert into platform.addon_ai_switches (addon_id, ai_on) values (${addonId}, ${on})
         on conflict (addon_id) do update set ai_on = excluded.ai_on`,
   );
+
+/** Queues Content Creator's look straight away and runs it; answers how its row ended. */
+async function lookNow() {
+  await rows(
+    admin(),
+    sql`insert into app.scheduled_jobs (organization_id, workspace_id, kind, dedupe_key, run_at, payload,
+          addon_id, addon_generation)
+        select ${org}, ${ws}, ${ADDON_AI_JOBS.look}, ${`${ws}:ai-look:socialcontent`}, now() + interval '1 hour',
+          '{"why": "event"}'::jsonb, i.addon_id, i.generation
+        from app.addon_installations i where i.workspace_id = ${ws} and i.addon_id = 'socialcontent'`,
+  );
+  await runAiJobs();
+  const all = await looks();
+  return all[all.length - 1]!;
+}
 
 beforeAll(async () => {
   ai = new LookingAi();
@@ -199,7 +257,10 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  await rows(admin(), sql`delete from platform.addon_ai_switches where addon_id = 'socialcontent'`);
+  await rows(
+    admin(),
+    sql`delete from platform.addon_ai_switches where addon_id in ('socialcontent', 'design')`,
+  );
   await closeTestDbs();
 });
 
@@ -291,21 +352,6 @@ describe('an add-on’s AI', () => {
 });
 
 describe('a look is skipped', () => {
-  /** Queues a look straight away and runs it; answers how its row ended. */
-  async function lookNow() {
-    await rows(
-      admin(),
-      sql`insert into app.scheduled_jobs (organization_id, workspace_id, kind, dedupe_key, run_at, payload,
-            addon_id, addon_generation)
-          select ${org}, ${ws}, ${ADDON_AI_JOBS.look}, ${`${ws}:ai-look:socialcontent`}, now() + interval '1 hour',
-            '{"why": "event"}'::jsonb, i.addon_id, i.generation
-          from app.addon_installations i where i.workspace_id = ${ws} and i.addon_id = 'socialcontent'`,
-    );
-    await runAiJobs();
-    const all = await looks();
-    return all[all.length - 1]!;
-  }
-
   it('while staff hold it, or the business has its ideas off', async () => {
     await setAi(false);
     expect(await lookNow()).toMatchObject({ state: 'skipped', skipped: 'held' });
@@ -409,5 +455,196 @@ describe('the morning', () => {
       sql`select run_at from app.scheduled_jobs where workspace_id = ${ws} and kind = ${ADDON_AI_JOBS.morning} and status = 'pending'`,
     );
     expect(new Date(next!.run_at).getTime()).toBeGreaterThan(Date.now());
+  });
+});
+
+describe('hand-offs', () => {
+  let samId: string;
+
+  beforeAll(async () => {
+    await rows(
+      admin(),
+      sql`delete from app.scheduled_jobs where workspace_id = ${ws} and kind like 'addon_ai.%' and status = 'pending'`,
+    );
+    await rows(admin(), sql`delete from app.addon_ai_looks where workspace_id = ${ws}`);
+    await setAi(true);
+    await setAi(true, 'design');
+    samId = await addPerson('Sam', 'Ortiz');
+  });
+  afterAll(() => {
+    ai.script = null;
+  });
+
+  /** Design Studio's AI, when asked: a task for Sam, then hands it back. */
+  const designer = (request: AiRequest): AiTurn =>
+    resultsOf(request).size
+      ? done('Handed back.')
+      : calling(
+          {
+            id: 'h1',
+            name: 'do_task_create',
+            arguments: { title: 'Design a welcome picture for Sam', personId: samId },
+          },
+          {
+            id: 'h2',
+            name: 'hand_back',
+            arguments: {
+              made: 'A task to design Sam’s welcome picture.',
+              did: 'Made a task to design Sam’s welcome picture',
+              sources: { people: [samId] },
+            },
+          },
+        );
+
+  it('passes one piece of work to another add-on’s AI, and the idea shows who did what', async () => {
+    ai.requests.length = 0;
+    ai.script = (request) => {
+      if (helping(request)) return designer(request);
+      const results = resultsOf(request);
+      if (results.size === 0) {
+        expect(request.context).toContain('Who can help');
+        expect(request.context).toContain('Design Studio (design)');
+        return calling({
+          id: 'a1',
+          name: 'hand_off',
+          arguments: {
+            addon: 'design',
+            ask: 'Design a welcome picture for Sam Ortiz',
+            about: `Sam Ortiz [person ${samId}] is a new customer.`,
+          },
+        });
+      }
+      const handedOff = results.get('a1')?.content as { hand_off?: string } | undefined;
+      if (handedOff?.hand_off)
+        return calling({
+          id: 'a2',
+          name: 'leave_idea',
+          arguments: {
+            title: 'Welcome Sam with a picture',
+            words:
+              'Design Studio has a task to make Sam a welcome picture. Post it when it’s ready.',
+            // What Design Studio read comes with its hand-off.
+            sources: {},
+            hand_offs: [handedOff.hand_off],
+            like_key: 'welcome-sam-picture',
+          },
+        });
+      return done('Asked Design Studio for a picture and left one idea.');
+    };
+    const look = await lookNow();
+    expect(look).toMatchObject({ state: 'done', ideas: 1, did: 1 });
+
+    // Design Studio's AI was asked as itself, and couldn't pass the work back.
+    const asked = ai.requests.find(helping)!;
+    expect(asked.system).toContain(DESIGN_BRAIN.job);
+    expect(asked.messages[0]!.content).toContain(
+      'AI Social Media Content Creator’s AI asks you: Design a welcome picture for Sam Ortiz',
+    );
+    expect(asked.tools?.map((t) => t.name).sort()).toEqual(['do_task_create', 'hand_back']);
+
+    const [idea] = await rows<{ steps: unknown; people: string[]; cost_cents: string }>(
+      admin(),
+      sql`select steps, source_person_ids::text[] as people, cost_cents::text from app.addon_ideas
+          where workspace_id = ${ws} and like_key = 'welcome-sam-picture'`,
+    );
+    expect(idea!.steps).toEqual([
+      {
+        addonId: 'socialcontent',
+        did: 'Asked Design Studio’s AI: Design a welcome picture for Sam Ortiz',
+      },
+      { addonId: 'design', did: 'Made a task to design Sam’s welcome picture' },
+    ]);
+    expect(idea!.people).toEqual([samId]);
+    expect(Number(idea!.cost_cents)).toBeGreaterThan(0);
+
+    // The task is Design Studio's, asked by Content Creator.
+    const [made] = await rows<{ addon: string; asked_by: string }>(
+      admin(),
+      sql`select e.payload -> '_addon' ->> 'id' as addon, e.payload -> '_askedBy' ->> 'id' as asked_by
+          from app.events e join app.tasks t on t.id = e.entity_id
+          where t.workspace_id = ${ws} and t.title = 'Design a welcome picture for Sam'
+            and e.event_type = 'task.created'`,
+    );
+    expect(made).toEqual({ addon: 'design', asked_by: 'socialcontent' });
+
+    // Design Studio's turns are charged as ideas in its name.
+    const [designUse] = await rows<{ n: number }>(
+      admin(),
+      sql`select count(*)::int as n from app.ai_usage
+          where workspace_id = ${ws} and source = 'ideas' and addon_id = 'design'`,
+    );
+    expect(designUse!.n).toBeGreaterThan(0);
+  });
+
+  it('never goes back to an AI already asked, nor to one that isn’t on or doesn’t exist', async () => {
+    const seen: Map<string, { content: unknown; isError: boolean }>[] = [];
+    ai.script = (request) => {
+      // Design Studio's AI, asked, says it can't, without handing anything back.
+      if (helping(request)) return done('I can’t help with that.');
+      const results = resultsOf(request);
+      if (results.size === 0)
+        return calling(
+          { id: 'b1', name: 'hand_off', arguments: { addon: 'socialcontent', ask: 'Help me' } },
+          { id: 'b2', name: 'hand_off', arguments: { addon: 'realestate', ask: 'Help me' } },
+          { id: 'b3', name: 'hand_off', arguments: { addon: 'design', ask: 'Help me' } },
+        );
+      seen.push(results);
+      return done('Nobody could help.');
+    };
+    await setAi(false, 'design');
+    // Held: Design Studio isn't among who can help, so the look offers no hand_off at all.
+    ai.requests.length = 0;
+    await lookNow();
+    expect(ai.requests[0]!.tools?.map((t) => t.name)).not.toContain('hand_off');
+    expect(seen[0]?.get('b1')?.content).toEqual({
+      error: 'There’s no tool called hand_off.',
+    });
+
+    await setAi(true, 'design');
+    await rows(
+      admin(),
+      sql`update app.addon_installations set state = 'disabled' where workspace_id = ${ws} and addon_id = 'design'`,
+    );
+    seen.length = 0;
+    await lookNow();
+    await rows(
+      admin(),
+      sql`update app.addon_installations set state = 'enabled' where workspace_id = ${ws} and addon_id = 'design'`,
+    );
+    // Off here: again nobody to hand to.
+    expect(seen[0]?.get('b3')?.content).toEqual({ error: 'There’s no tool called hand_off.' });
+
+    seen.length = 0;
+    await lookNow();
+    const errors = [...seen[0]!.values()].map((r) => (r.content as { error?: string }).error);
+    expect(errors[0]).toMatch(/already part of this/);
+    expect(errors[1]).toMatch(/no add-on AI called realestate/);
+    // Design Studio, asked properly, answers without handing anything back.
+    expect(errors[2]).toMatch(/Design Studio’s AI didn’t hand anything back/);
+  });
+
+  it('makes at most three in a look', async () => {
+    ai.script = (request) => {
+      if (helping(request)) return designer(request);
+      const results = resultsOf(request);
+      if (results.size === 0)
+        return calling(
+          ...[1, 2, 3, 4].map((n) => ({
+            id: `c${n}`,
+            name: 'hand_off',
+            arguments: { addon: 'design', ask: `Design picture ${n} for Sam` },
+          })),
+        );
+      const fourth = results.get('c4')!;
+      expect(fourth.isError).toBe(true);
+      expect((fourth.content as { error: string }).error).toMatch(
+        `That’s the ${ADDON_AI.handOffsPerIdea} hand-offs a look may make`,
+      );
+      expect(
+        [1, 2, 3].every((n) => !!(results.get(`c${n}`)?.content as { hand_off?: string }).hand_off),
+      ).toBe(true);
+      return done('Three hand-offs.');
+    };
+    expect(await lookNow()).toMatchObject({ state: 'done', did: 3 });
   });
 });

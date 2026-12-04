@@ -10,9 +10,9 @@ This takes the wall down. Add-ons read each other's info and the rest of the bus
 AI that looks around, leaves ideas for the team, does small inside work on its own, and hands work to other add-ons'
 AIs.
 
-Status: **agreed by the owner (2026-12-04); rounds 1 and 2 built** (shares, briefs, reading, asking and hearing;
-where ideas live and how people answer them; see "Working together" and "Ideas" in docs/addon-architecture.md).
-Rounds 3 to 8 are next.
+Status: **agreed by the owner (2026-12-04); rounds 1 to 4 built** (shares, briefs, reading, asking and hearing;
+where ideas live and how people answer them; the AI runner and staff's switch; hand-offs between AIs; see "Working
+together", "Ideas" and "An add-on's AI" in docs/addon-architecture.md). Rounds 5 to 8 are next.
 
 ## Decisions (the owner, 2026-12-04)
 
@@ -215,7 +215,8 @@ Each round is its own PR; any migration goes on the hosted database before its P
    and the `ideas` usage source, and Ask HandsFreeOS's `list_ideas` (`read_addon_idea_list`, with Yes and Not now).
 3. **The add-on AI runner** (built): `brain`, event and morning looks, what changed since each AI's last look, inside
    work alone, the privacy rule, the limits, and staff's switch on Admin → Add-on prices (every AI held).
-4. **Hand-offs** between AIs.
+4. **Hand-offs** between AIs (built): `hand_off` and `hand_back`, who can help, the steps and sources an idea keeps,
+   no loops, and the limit of 3 a look.
 5. **Ask HandsFreeOS's `ask_addon_ai`**.
 6. **Every built add-on's `brain` and `brief`**: Real Estate, Contractor Operations, Design Studio, Social Outreach,
    AI Sales Coach and Content Creator, all in the same release (the owner's pick: no add-on goes first). Each still
@@ -255,3 +256,14 @@ Small calls made while writing this up, each easy to change:
 - Round 3: core's look-ups the system may run are few today (availability, a call's knock), so most AIs will read
   their own and each other's shared queries; round 6 adds what each needs.
 - Round 3: the push for urgent ideas waits for round 6, before round 7 lets any idea out.
+- Round 4: a look makes at most 3 hand-offs in all (the plan said 3 an idea), so no idea has more and a look's cost
+  stays small. The AIs asked work inside the look's own 25 tool calls, and a hand-off takes at most 6 rounds.
+- Round 4: an add-on whose AI staff hold can't be asked for help either (the plan only said its ideas switch doesn't
+  stop it), so nothing half-built works in a business before round 7.
+- Round 4: the AI asked must hand back what it made with every source it read; one that hands nothing back gives
+  nothing to put in an idea, so an idea never misses a source and shows to someone who can't see it.
+- Round 4: the AI asked may pass a piece on itself, never back to one already asked, within the same 3.
+- Round 4: a hand-off isn't one of the asked add-on's 12 looks a day, and it reads only the business, the time and
+  its own brief beside the ask.
+- Round 4: what an AI did when another handed it work isn't in its own next "what changed", as its own looks' work
+  isn't.

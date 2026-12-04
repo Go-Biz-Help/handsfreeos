@@ -11,6 +11,10 @@
  *   can name it among its sources. No AI writes it and no AI sends another one anything.
  * - **Staff hold every add-on's AI** until they turn it on on Admin → Add-on prices (`platform.addon_ai_switches`),
  *   so nothing half-built reaches a business (the plan's round 7).
+ * - **Hand-offs** (round 4): during a look an AI may ask another add-on's AI for one piece of work. That AI works with
+ *   its own `reads` and `doesAlone`, hands back what it made, and the idea it goes into shows each step. At most
+ *   three in a look, never back to an AI already asked along the way, and only to an add-on that's on in the business
+ *   with its AI on (`handOffCandidates`).
  */
 import type { Registry } from '../kernel/registry';
 import type { CommandDef, QueryDef } from '../kernel/types';
@@ -37,6 +41,14 @@ export const ADDON_AI = {
   maxTokens: 4000,
   /** The most of a tool's answer the AI reads back, in characters. */
   answerChars: 6000,
+  /** Rounds of tool calls in one hand-off: one piece of work, so fewer than a look. */
+  handOffRounds: 6,
+  /** What a hand-off asks for, in characters: one sentence. */
+  askChars: 300,
+  /** What the AI asked needs to know, in characters. */
+  aboutChars: 1500,
+  /** What a hand-off hands back, in characters. */
+  madeChars: 2000,
   ...IDEA_LIMITS,
 } as const;
 
@@ -350,3 +362,61 @@ export function changedLines(
 export const changedTypes = (m: Pick<AddonManifest, 'brain'>): string[] => [
   ...new Set([...(m.brain?.wakesOn ?? []), ...Object.keys(CORE_NOTABLE_EVENTS)]),
 ];
+
+// ---------- hand-offs ----------
+
+/**
+ * The add-ons whose AI another may hand work to in a business (round 4): built, with an AI, on there (`running`), its
+ * AI turned on by staff (`aiOn`), and not already asked along the way (`chain`, the asker first). An add-on's ideas
+ * switch doesn't stop it: the switch stops its own looks, not its help. In the catalogue's order.
+ */
+export function handOffCandidates(
+  catalog: Catalog,
+  chain: readonly string[],
+  running: Iterable<string>,
+  aiOn: ReadonlySet<string>,
+): AddonManifest[] {
+  const here = new Set(running);
+  return catalog.filter(
+    (o) =>
+      !!o.brain &&
+      o.catalog.status !== 'planned' &&
+      here.has(o.id) &&
+      aiOn.has(o.id) &&
+      !chain.includes(o.id),
+  );
+}
+
+const cutTo = (text: string, max: number): string => {
+  const t = text.replace(/\s+/g, ' ').trim();
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+};
+
+/** The asking step of a hand-off, as an idea shows it: "Asked Design Studio’s AI: …" (300 characters at most). */
+export const handOffAskedWords = (helperName: string, ask: string): string =>
+  cutTo(`Asked ${helperName}’s AI: ${ask}`, 300);
+
+/** The step an AI that was asked writes when it hands back (300 characters at most). */
+export const handOffDidWords = (did: string): string => cutTo(did, 300);
+
+/** An idea's sources: every record, customer and conversation behind it. */
+export interface IdeaSources {
+  readonly records: readonly string[];
+  readonly people: readonly string[];
+  readonly conversations: readonly string[];
+}
+
+/** The most of each kind an idea keeps (addon_idea.keep's own limit). */
+export const IDEA_SOURCES_MAX = 50;
+
+/**
+ * Sources put together, each id once. Null when a kind runs past what an idea keeps: dropping one would show the idea
+ * to someone who can't see it, so the idea isn't kept that way.
+ */
+export function mergeIdeaSources(...all: readonly IdeaSources[]): IdeaSources | null {
+  const kinds = ['records', 'people', 'conversations'] as const;
+  const out = Object.fromEntries(
+    kinds.map((k) => [k, [...new Set(all.flatMap((s) => s[k]))]]),
+  ) as unknown as IdeaSources;
+  return kinds.some((k) => out[k].length > IDEA_SOURCES_MAX) ? null : out;
+}
