@@ -1,6 +1,6 @@
 /**
  * An add-on's own AI taking a look (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md, round 3), end to end over the
- * real catalogue with Content Creator given a made-up `brain` (no real add-on has one until round 6):
+ * real catalogue with Content Creator given a made-up `brain` in place of its own, so the test knows what it wakes on:
  *
  *   - what it watches for wakes a look only once staff turn its AI on, 10 minutes later, and whatever else happens
  *     meanwhile joins the same look;
@@ -618,7 +618,8 @@ describe('hand-offs', () => {
     await lookNow();
     const errors = [...seen[0]!.values()].map((r) => (r.content as { error?: string }).error);
     expect(errors[0]).toMatch(/already part of this/);
-    expect(errors[1]).toMatch(/no add-on AI called realestate/);
+    // Real Estate has an AI of its own, but staff hold it.
+    expect(errors[1]).toMatch(/Real Estate Agent isn’t on in this business, or its AI is held/);
     // Design Studio, asked properly, answers without handing anything back.
     expect(errors[2]).toMatch(/Design Studio’s AI didn’t hand anything back/);
   });

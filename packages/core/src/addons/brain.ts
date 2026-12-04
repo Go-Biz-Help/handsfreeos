@@ -5,7 +5,8 @@
  *
  * - **What it may use** is named in its `brain`, and `addonBrainIssues` holds each name to the plan's rules: look-ups
  *   the system may run; work alone only at risk 0–1 (a task, a note, a draft); Yes buttons only at risk 2–3, and only
- *   its own commands or another add-on's `takesAsks`. Another add-on's operations only through what it shares.
+ *   its own commands or another add-on's `takesAsks`. Another add-on's operations only through what it shares. Its own
+ *   look-ups need no narrower permission than its brief's, since everyone who may read that sees its ideas (round 6).
  * - **What changed since its last look** (the owner, 2026-12-04) is written by code from the business's events, one
  *   plain line each (`changedLine`), with the customer, record or conversation each is about, so an idea made from one
  *   can name it among its sources. No AI writes it and no AI sends another one anything.
@@ -68,11 +69,15 @@ export const ADDON_AI_JOBS = {
   look: 'addon_ai.look',
   /** One business's morning: a look for each add-on whose AI runs there. */
   morning: 'addon_ai.morning',
+  /** One urgent idea, pushed to the phones of those who may see it, while the business is open (round 6). */
+  push: 'addon_ai.push',
 } as const;
 
 /** One look waiting per add-on per business: events while it waits join it. */
 export const addonAiLookKey = (addonId: string): string => `ai-look:${addonId}`;
 export const addonAiMorningKey = (workspaceId: string): string => `ai-morning:${workspaceId}`;
+/** One push per urgent idea. */
+export const addonIdeaPushKey = (ideaId: string): string => `idea-push:${ideaId}`;
 
 /** Why a look ran, or why it didn't. */
 export const ADDON_AI_LOOK_WHY = ['event', 'morning'] as const;
@@ -166,8 +171,8 @@ export function addonBrainIssues(
   for (const m of catalog) {
     const b = m.brain;
     if (!b) continue;
-    if (!registry.query(briefQueryName(m.id)))
-      issues.push(`${m.id} has an AI but shares no brief: write ${briefQueryName(m.id)}`);
+    const brief = registry.query(briefQueryName(m.id));
+    if (!brief) issues.push(`${m.id} has an AI but shares no brief: write ${briefQueryName(m.id)}`);
     for (const e of b.wakesOn)
       if (!emitted.has(e)) issues.push(`${m.id}'s AI wakes on ${e}, which nothing emits`);
     for (const name of b.reads) {
@@ -181,6 +186,16 @@ export function addonBrainIssues(
       const actors = actorsOf(found.op);
       if (!actors.includes('system'))
         issues.push(`${m.id}'s AI reads ${name}, which the system can't run`);
+      // Its ideas show to everyone who may read its brief: what it reads of its own needs nothing narrower.
+      if (
+        found.owner === 'own' &&
+        brief &&
+        found.op.permission &&
+        found.op.permission !== brief.permission
+      )
+        issues.push(
+          `${m.id}'s AI reads ${name}, which needs ${found.op.permission}: its ideas show to everyone with ${brief.permission ?? 'access'}, so it reads only what they may`,
+        );
       if (!modelInput(found.op.input))
         issues.push(`${m.id}'s AI reads ${name}, which doesn't take one business's workspaceId`);
     }

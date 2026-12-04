@@ -89,6 +89,15 @@ export const designAddon = defineAddon({
       what: 'What’s going on in Design Studio now: designs made and edited lately, and pictures the AI is making.',
     },
   ],
+  // Its AI (docs/addon-architecture.md, "An add-on's AI"; the add-on teamwork plan, round 6): mostly the one other
+  // add-ons' AIs hand a design to. It makes new designs only; one someone made is theirs to change.
+  brain: {
+    job: 'You make the business look sharp and the same everywhere: flyers, social posts, stories, cards, postcards, signs and email headers in its own logo, colors and font. When another add-on’s AI asks for a design (a Just Listed flyer, a finished-job post, a promotion), make it from the words you’re given, keep the words short, never invent prices, dates or claims, and say what you made and its name. On your own, look for designs started lately and left unfinished, and for a ready-made template that fits something coming up. Always make a new design: never change one someone on the team made. An AI picture costs money, so it waits for a person’s yes.',
+    wakesOn: ['look.changed'],
+    reads: ['design.design.list', 'design.starter.list'],
+    doesAlone: ['design.design.make'],
+    suggests: ['design.picture.make', 'design.picture.cut_out'],
+  },
   events: {
     emits: [
       'design.design.created',

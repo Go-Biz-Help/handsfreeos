@@ -67,19 +67,19 @@ const ideaRow = async (id: string) =>
     )
   )[0];
 
-/** A content idea of Content Creator's own, for Yes to mark saved. */
-const contentIdea = async (title: string) =>
-  (
-    await rows<{ id: string }>(
-      admin(),
-      sql`insert into addon_socialcontent.ideas (workspace_id, title) values (${ws}, ${title}) returning id`,
-    )
-  )[0]!.id;
-
-const saveIt = (ideaId: string) => ({
-  name: 'socialcontent.idea.decide',
-  input: { ideaId, state: 'saved' },
-  what: 'Save the post idea for later',
+/**
+ * What Content Creator's AI may put on a Yes button (its `brain.suggests`): OK the week's posts, or one post. Run as
+ * the person who pressed Yes, they refuse anyone else.
+ */
+const okWeek = {
+  name: 'socialcontent.content.approve_week',
+  input: {},
+  what: 'OK this week’s posts',
+};
+const okPost = (postId: string) => ({
+  name: 'socialcontent.content.approve',
+  input: { postId },
+  what: 'OK this post',
 });
 
 beforeAll(async () => {
@@ -108,11 +108,10 @@ describe('keeping an idea', () => {
   });
 
   it('keeps one, for the add-on’s people, with what Yes would do', async () => {
-    const target = await contentIdea('Before and after: the Oak St roof');
     const kept = await keep({
-      title: 'Save the Oak St post idea',
-      words: 'It fits this week’s plan.',
-      action: saveIt(target),
+      title: 'OK this week’s posts',
+      words: 'They fit this week’s plan.',
+      action: okWeek,
       urgent: true,
     });
     expect(kept).toEqual({ ideaId: expect.any(String), why: 'kept' });
@@ -131,10 +130,10 @@ describe('keeping an idea', () => {
         id: kept.ideaId,
         addonId: 'socialcontent',
         addonName: socialcontentAddon.name,
-        title: 'Save the Oak St post idea',
+        title: 'OK this week’s posts',
         urgent: true,
         state: 'new',
-        yesWhat: 'Save the post idea for later',
+        yesWhat: 'OK this week’s posts',
       }),
     );
     expect(seen).toMatchObject({ capCents: 100, spentTodayCents: 0, paused: false, on: true });
@@ -152,12 +151,24 @@ describe('keeping an idea', () => {
         }),
       ADDON_IDEA_RULES.actionGone,
     );
+    // Its own, but not one its AI suggests (it saves a post idea alone, risk 1).
     await expectHfos(
       () =>
         keep({
           action: {
             name: 'socialcontent.idea.decide',
-            input: { state: 'maybe' },
+            input: { ideaId: randomUUID(), state: 'saved' },
+            what: 'Save the post idea for later',
+          },
+        }),
+      ADDON_IDEA_RULES.actionGone,
+    );
+    await expectHfos(
+      () =>
+        keep({
+          action: {
+            name: 'socialcontent.content.approve',
+            input: { postId: 'not-a-post', ok: 'maybe' },
             what: 'Do it',
           },
         }),
@@ -230,23 +241,18 @@ describe('who sees an idea', () => {
 
 describe('answering an idea', () => {
   it('Yes runs what it suggests as the person, then it’s done', async () => {
-    const target = await contentIdea('Three signs your roof needs work');
-    const kept = await keep({ title: 'Save the three signs idea', action: saveIt(target) });
+    const kept = await keep({ title: 'OK the week', action: okWeek });
+    // OK'ing the week runs for a person only, so it being done shows it ran as them.
     const out = await run(addonIdeaYes, { workspaceId: ws, ideaId: kept.ideaId }, owner);
     expect(out).toEqual({
       ideaId: kept.ideaId,
       state: 'done',
-      outcome: 'Done: Save the post idea for later',
+      outcome: 'Done: OK this week’s posts',
     });
-    const [content] = await rows<{ state: string; decided_by: string }>(
-      admin(),
-      sql`select state, decided_by from addon_socialcontent.ideas where id = ${target}`,
-    );
-    expect(content).toEqual({ state: 'saved', decided_by: owner.id });
     expect(await ideaRow(kept.ideaId!)).toEqual({
       state: 'done',
       answered_by: owner.id,
-      outcome: 'Done: Save the post idea for later',
+      outcome: 'Done: OK this week’s posts',
     });
     // Its list says who answered it.
     expect((await list(member, { addonId: 'socialcontent' })).ideas).toContainEqual(
@@ -260,7 +266,7 @@ describe('answering an idea', () => {
   });
 
   it('a refusal from what it runs changes nothing', async () => {
-    const kept = await keep({ title: 'Save a gone idea', action: saveIt(randomUUID()) });
+    const kept = await keep({ title: 'OK a gone post', action: okPost(randomUUID()) });
     await expectHfos(
       () => run(addonIdeaYes, { workspaceId: ws, ideaId: kept.ideaId }, owner),
       'not_found',

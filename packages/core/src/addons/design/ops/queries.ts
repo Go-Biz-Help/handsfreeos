@@ -64,6 +64,8 @@ export const designList = defineAddonQuery(designAddon, {
   input: DesignListInput,
   output: DesignListOutput,
   permission: 'design.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: {
     tool: 'design_list_designs',
@@ -273,6 +275,8 @@ export const starterList = defineAddonQuery(designAddon, {
   input: StarterListInput,
   output: StarterListOutput,
   permission: 'design.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: {
     tool: 'design_list_ready_made',

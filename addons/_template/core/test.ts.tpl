@@ -15,6 +15,7 @@ import { __CONST__ } from '../../src/addons/__ID__/manifest';
 import { __CONST__Server } from '../../src/addons/__ID__/server';
 
 describe('__NAME__', () => {
+  // Fails until its AI's job (brain.job) is written: see docs/addon-architecture.md, "An add-on's AI".
   it('has a valid manifest', () => {
     expect(manifestIssues(__CONST__)).toEqual([]);
   });
@@ -35,6 +36,7 @@ describe('__NAME__', () => {
     expect(addonSearchIssues([__CONST__Server])).toEqual([]);
   });
 
+  // Fails until its brief says what's going on in it, in place of the generator's `unwrittenBrief`.
   it('shares a brief, and works with other add-ons only through the kernel', () => {
     expect(addonTeamworkIssues([__CONST__Server])).toEqual([]);
   });

@@ -263,4 +263,5 @@ Next:
   node scripts/supabase.mjs migration up --local     its permissions and schema, locally
   pnpm --filter @hfos/core exec vitest run test/addons/${id}.test.ts
   Then read docs/addon-architecture.md: its kinds of records, its own tables, its screens, its AI tools, and
-  how it answers searches (the commented \`search\` in its manifest), and its brief for other add-ons.`);
+  how it answers searches (the commented \`search\` in its manifest), and its brief for other add-ons.
+  Its test fails until its brief and its AI's job (\`brain\` in its manifest) say something real.`);

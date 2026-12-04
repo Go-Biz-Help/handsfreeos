@@ -1,7 +1,7 @@
 /**
- * Each add-on's own AI (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md, rounds 3 to 5): what a `brain` may name,
- * held to the plan's rules, the plain lines of what changed since its last look, who it may hand work to, and which
- * AIs a person may ask through Ask HandsFreeOS. The worker's looks and hand-offs are tested in
+ * Each add-on's own AI (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md, rounds 3 to 6): what a `brain` may name,
+ * held to the plan's rules, the plain lines of what changed since its last look, who it may hand work to, which AIs a
+ * person may ask through Ask HandsFreeOS, and every built add-on's own (round 6), written, never the generator's. The worker's looks and hand-offs are tested in
  * apps/worker/test/addon-brain.test.ts, and its answers to a person in apps/worker/test/addon-brain-ask.test.ts.
  */
 import { describe, expect, it } from 'vitest';
@@ -27,11 +27,18 @@ import {
 import {
   defineAddon,
   manifestIssues,
+  UNWRITTEN_BRAIN_JOB,
   type AddonBrain,
   type AddonManifest,
 } from '../../src/addons/manifest';
 import { defineAddonCommand, defineAddonQuery } from '../../src/addons/server';
-import { AddonBriefInput, AddonBriefOutput, briefQueryName } from '../../src/addons/together';
+import {
+  addonTeamworkIssues,
+  AddonBriefInput,
+  AddonBriefOutput,
+  briefQueryName,
+  unwrittenBrief,
+} from '../../src/addons/together';
 import { ideaActionCommand } from '../../src/commands/addon-idea';
 import type { HfosError } from '../../src/errors';
 import { createRegistry } from '../../src/kernel/registry';
@@ -125,6 +132,57 @@ describe('the real add-ons', () => {
   it('name only operations that exist in their manifests’ brains', () => {
     for (const m of ADDON_CATALOG)
       expect(manifestIssues(m).filter((i) => /brain/.test(i.message))).toEqual([]);
+  });
+
+  it('every built one has an AI of its own, written (round 6: all six at once)', () => {
+    const built = ADDON_CATALOG.filter((m) => m.catalog.status !== 'planned');
+    expect(built.map((m) => m.id).sort()).toEqual(
+      ADDON_SERVER_MODULES.map((x) => x.manifest.id).sort(),
+    );
+    for (const m of built) {
+      expect(m.brain, m.id).toBeDefined();
+      expect(m.brain!.job, m.id).not.toBe(UNWRITTEN_BRAIN_JOB);
+      // Something to do on a look besides leaving an idea: a task, at least.
+      expect(m.brain!.doesAlone.length, m.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('read only what everyone who sees their ideas may see', () => {
+    for (const m of ADDON_CATALOG.filter((x) => x.brain)) {
+      const seenBy = registry.query(briefQueryName(m.id))!.permission;
+      for (const name of m.brain!.reads) {
+        const q = registry.query(name)!;
+        if (q.addon?.id === m.id) expect([seenBy, null], name).toContain(q.permission);
+      }
+    }
+  });
+});
+
+describe('the generator’s stubs', () => {
+  it('fail a new add-on’s tests until its AI’s job is written', () => {
+    const said = manifestIssues(
+      fixture('fxnew', { brain: { ...BRAIN, job: UNWRITTEN_BRAIN_JOB } }),
+    ).map((i) => i.message);
+    expect(said.some((x) => x.startsWith('brain.job isn’t written yet'))).toBe(true);
+  });
+
+  it('fail them until its brief is written', () => {
+    const m = fixture('fxnewer');
+    const stub = defineAddonQuery(m, {
+      name: briefQueryName(m.id),
+      description: 'Its brief.',
+      input: AddonBriefInput,
+      output: AddonBriefOutput,
+      permission: `${m.id}.use` as const,
+      scope: inWorkspace,
+      actors: ['human', 'system'],
+      route: false,
+      handler: unwrittenBrief,
+    });
+    expect(addonTeamworkIssues([{ manifest: m, queries: [stub] }])).toContain(
+      'fxnewer.brief isn’t written yet: say in a few lines what’s going on in fxnewer Fixture now',
+    );
+    expect(addonTeamworkIssues([{ manifest: m, queries: [brief(m)] }])).toEqual([]);
   });
 });
 
@@ -228,6 +286,29 @@ describe('addonBrainIssues', () => {
     );
   });
 
+  it('reads nothing of its own that needs more than its brief: everyone who may read that sees its ideas', () => {
+    const said = check({}, { queries: [] });
+    expect(said).toEqual([]);
+    const narrow = (m: AddonManifest) => query(m, 'costs', { permission: `${m.id}.costs` });
+    const m = fixture('fxb', {
+      brain: { ...BRAIN, reads: ['fxb.costs'] },
+      permissions: [
+        { key: 'fxb.use', label: 'Use it', description: 'Use it.', defaultRoles: ['admin'] },
+        { key: 'fxb.costs', label: 'Costs', description: 'Costs.', defaultRoles: ['admin'] },
+      ],
+    });
+    const reg = createRegistry(registry.commands, [...registry.queries, brief(m), narrow(m)]);
+    expect(
+      addonBrainIssues(
+        reg,
+        [...ADDON_CATALOG, m],
+        [{ manifest: m, queries: [brief(m), narrow(m)] }],
+      ),
+    ).toEqual([
+      "fxb's AI reads fxb.costs, which needs fxb.costs: its ideas show to everyone with fxb.use, so it reads only what they may",
+    ]);
+  });
+
   it('reads only what it may: its own, what another shares, core’s; the system runs them in one business', () => {
     const said = check({ reads: ['fxa.secret', 'fxb.mine', 'fxb.unknown'] });
     expect(said).toContain(
@@ -303,7 +384,11 @@ describe('an idea’s Yes button, once the add-on has an AI', () => {
         c.risk <= 3 &&
         (c.actors ?? ['human']).includes('human'),
     )!;
-    expect(ideaActionCommand(registry, ADDON_CATALOG, real, cmd.name, 'Do it').name).toBe(cmd.name);
+    // Before its AI was written, any of its own risk 2–3 commands a person runs.
+    const before = { ...real, brain: undefined };
+    expect(ideaActionCommand(registry, ADDON_CATALOG, before, cmd.name, 'Do it').name).toBe(
+      cmd.name,
+    );
     const thinking = { ...real, brain: { ...BRAIN, suggests: [] } };
     try {
       ideaActionCommand(registry, ADDON_CATALOG, thinking, cmd.name, 'Do it');

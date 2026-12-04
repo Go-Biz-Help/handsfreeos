@@ -1,7 +1,7 @@
 /**
  * Ask HandsFreeOS asking an add-on's own AI a question for a person (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md,
- * section 7, round 5), end to end over the real catalogue with Content Creator given a made-up `brain` (no real add-on
- * has one until round 6):
+ * section 7, round 5), end to end over the real catalogue with Content Creator given a made-up `brain` in place of its
+ * own:
  *
  *   - `ask_addon_ai` is offered, and the AI listed, only once staff turn its AI on, and only to people who may read
  *     the add-on's brief;
@@ -280,7 +280,9 @@ describe('asking an add-on’s AI through Ask HandsFreeOS', () => {
     }
     expect((await offeredTo(member)).tool).toBe(true);
 
-    expect(await refusedWith(owner, 'design')).toBe('addon_ai_unknown');
+    expect(await refusedWith(owner, 'nosuch')).toBe('addon_ai_unknown');
+    // Design Studio has an AI of its own, but staff hold it.
+    expect(await refusedWith(owner, 'design')).toBe('addon_ai_held');
     await setState('socialcontent', 'disabled');
     try {
       expect((await offeredTo(owner)).tool).toBe(false);

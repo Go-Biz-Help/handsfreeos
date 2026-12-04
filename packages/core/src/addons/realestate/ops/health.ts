@@ -85,6 +85,8 @@ export const dealRisks = defineAddonQuery(realestateAddon, {
   input: DealRisksInput,
   output: DealRisksOutput,
   permission: 'realestate.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: {
     tool: 'realestate_what_could_stop_closing',

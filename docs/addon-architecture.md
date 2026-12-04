@@ -309,13 +309,21 @@ Each is registered by one line in an explicit list (`ADDON_CATALOG`, `ADDON_SERV
     inside the daily AI limit, under its own cap (`ai_ideas_daily_cap_cents`, $1 a day, on Settings → Billing &
     Usage). Deleting an add-on's data deletes its ideas.
 - **An add-on's AI** (round 3 of the same plan): an add-on writes words in its manifest (`brain`), and core's worker
-  runs every one the same way (`apps/worker/src/addons/brain.ts`). No real add-on has a `brain` yet (round 6 writes all
-  six at once), and staff hold every one until they turn it on.
+  runs every one the same way (`apps/worker/src/addons/brain.ts`). Every built add-on has one (round 6, all six at
+  once; `packages/core/test/addons/brain.test.ts` checks), and staff hold every one until they turn it on.
   - **`brain`**: `job` (a paragraph on what it looks out for), `wakesOn` (events that start a look), `reads` (look-ups
     it may run: its own, what another add-on `shares`, or core's that the system runs; its own brief is always read
     first), `doesAlone` (risk 0–1 work it may do by itself: a task, a note, a draft), `suggests` (risk 2–3 commands it
     may put on an idea's Yes button: its own, or another's `takesAsks`). `addonBrainIssues` holds every name to
     those rules, and `ideaActionCommand` refuses a Yes button its `suggests` doesn't name.
+  - **What it may read** (round 6): its ideas show to everyone holding its brief's permission, so a look of its own
+    it reads needs no narrower one (`addonBrainIssues` says which): Contractor Operations' AI doesn't read costs or
+    profit, Sales Coach's doesn't read a rep's calls, and Social Outreach's reads only what's the team's. A look-up it
+    reads runs as the system acting for it, so each one opens to the system (`actors: ['human', 'system']`) and
+    answers without a person (the system's `task.list` is everyone's tasks). Design Studio's AI makes new designs
+    only: one someone made is theirs to change (`design_ai_new_only`).
+  - **A new add-on**: the generator writes a stub `brain` (`UNWRITTEN_BRAIN_JOB`) and brief (`unwrittenBrief`), and
+    its tests fail until both say something real (`manifestIssues`, `addonTeamworkIssues`).
   - **When it looks**: 10 minutes after one of its `wakesOn` (what else happens meanwhile joins the same look: one
     waiting look per add-on per business), and each morning at 6:30 where the business is (`addon_ai.morning`, planned
     only while some add-on's AI is on). Looks are add-on jobs (`addon_ai.look`, queued with `scheduleAddonJob`), so
@@ -331,6 +339,8 @@ Each is registered by one line in an explicit list (`ADDON_CATALOG`, `ADDON_SERV
     instructions.
   - **What it does**: its `reads` (`read_…`) and `doesAlone` (`do_…`) as the system acting for it (another add-on's
     hear who asked), and `leave_idea` (at most 3, through `addon_idea.keep`, sources and all), within 25 tool calls.
+    `leave_idea` shows the model each Yes button its `suggests` allows, with what that command takes
+    (`leaveIdeaDefinition`); `addon_idea.keep` still checks it against the command's own input.
     Everything it runs carries the look's id as its correlation, so its own work never wakes a look. Its AI use is
     charged as `ideas`, with the add-on, and each idea carries its share of the look's cost
     (`private.ai_usage_cents`). A look that fails is kept as failed and never retried.
@@ -352,6 +362,13 @@ Each is registered by one line in an explicit list (`ADDON_CATALOG`, `ADDON_SERV
     and its answer needs no sources. It has no `do_…`, no hand-offs and no ideas: it answers in words, and what should
     change comes as the Assistant's own cards. It isn't a look (no row, not one of the 12), takes at most 6 rounds and
     12 tool calls, and is charged to the daily AI limit as `addon` with the add-on and the person, never as `ideas`.
+  - **Urgent ideas** (round 6): an AI marks an idea urgent only for something due within 24 hours, or a customer
+    waiting. Kept, it's pushed (`addon_ai.push`, an add-on job, so turning the add-on off cancels it;
+    apps/worker/src/addons/brain-push.ts) while the business is open: one kept at night waits for the morning. It goes
+    to the people who hold its permission and see it as themselves, with their add-ons switch and a phone (or
+    computer pop-ups) on, at most two a day from one add-on to one person (`ADDON_AI.urgentPushesPerDay`), and only
+    while it's still new. Who it went to is kept on the idea (`pushed_to`, `pushed_at`), so it's pushed once, and the
+    push opens the add-on's AI ideas page.
 - **Connections to other services** (Real Estate round five, step 1): an add-on's manifest names what it connects
   (`connectors`: a key such as `listing_data`, the permission it takes to manage it, `many` when a business may
   connect more than one at a time) and the services for each (`providers`: an id, a label, how each connects —
@@ -777,11 +794,11 @@ the manifest too), panels in the web registry, its own tables with `private.addo
 
 What's decided but not built, with the owner's decisions (2026-09-28) that shape each:
 
-- **Each add-on's own AI.** Rounds 1 to 5 of HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md are built (briefs,
+- **Each add-on's own AI.** Rounds 1 to 6 of HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md are built (briefs,
   reading, asking, hearing; where ideas live, how people answer them, the switch and the cap; the AI runner and
-  `brain`; hand-offs between AIs; `ask_addon_ai` behind the Assistant). Each real add-on's `brain`, the push for
-  urgent ideas and the phone's ideas are its later rounds, in that plan's order. No AI idea or answer reaches a
-  business yet: no add-on has a `brain`, and staff hold every AI.
+  `brain`; hand-offs between AIs; `ask_addon_ai` behind the Assistant; every built add-on's `brain` and the push for
+  urgent ideas). Turning them on (round 7) and the phone's ideas (round 8) are next. No AI idea or answer reaches a
+  business yet: staff hold every AI.
 - **Downloading a turned-off add-on's records.** Its records are hidden until it's back on, and owners may still
   take a copy; the download isn't built.
 - **Add-on workflow steps and triggers.** Workflows can't use an add-on's steps yet. When they can, a workflow

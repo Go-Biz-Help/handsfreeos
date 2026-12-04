@@ -332,6 +332,7 @@ export function addonWorker(catalog: Catalog, modules: readonly AddonWorkerModul
         out[t] = [...handlersFor(out, t), onMoved];
       for (const [t, ids] of subscribedBy) out[t] = [...handlersFor(out, t), fanOut(t, ids)];
       for (const [t, ids] of brains.wokenBy) out[t] = [...handlersFor(out, t), brains.wake(t, ids)];
+      out['addon_idea.kept'] = [...handlersFor(out, 'addon_idea.kept'), brains.onIdeaKept];
       return out;
     },
     /** Each business's morning look for the add-on AIs that are on (one of BUSINESS_PLANNERS). */

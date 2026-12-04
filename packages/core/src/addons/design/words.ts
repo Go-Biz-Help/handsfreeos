@@ -1677,6 +1677,8 @@ export const DESIGN_REFUSALS = {
     'A copy in another size is of the whole design. To change one page’s size, change the design itself (not a copy) and say which page.',
   makePictureGone: (page: number, of: number) =>
     `The picture${of > 1 ? ` for page ${page}` : ''} isn’t in Your pictures, or isn’t ready yet. Pick one that’s there (Settings → Workspace → Your pictures), or leave the picture out.`,
+  aiNewOnly:
+    'Design Studio’s AI makes new designs only: one someone on the team made is theirs to change. Make a new one (newDesign true, with a size).',
 } as const;
 
 /** A few words of a box, for a line that names it: “Spring special…”. */

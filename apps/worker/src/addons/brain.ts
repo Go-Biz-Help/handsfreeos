@@ -20,6 +20,8 @@
  *   with what it read (`hand_back`). The idea it goes into shows each step and names every source. At most three in a
  *   look, inside the look's 25 tool calls, each turn charged as ideas in the name of the AI that took it.
  * - **Mistakes.** A look that fails is kept as failed and never retried: the next event or morning looks again.
+ * - **Urgent ideas** (round 6) go to the phones of those who may see them, while the business is open, at most two a
+ *   day from one add-on to one person (brain-push.ts).
  */
 import { randomUUID } from 'node:crypto';
 import type { AiProvider, AiToolCall, AiToolDefinition, AiUsage } from '@hfos/ai';
@@ -70,6 +72,7 @@ import type { BusinessPlanner } from '../attention/jobs';
 import type { EventHandler } from '../handlers/types';
 import type { JobContext, JobHandler } from '../jobs';
 import { tenantOf, type TenantScope } from '../services';
+import { ideaPushJob, onIdeaKept } from './brain-push';
 import { addonActor } from './context';
 import { scheduleAddonJob } from './queue';
 import {
@@ -233,10 +236,13 @@ export function addonBrainWorker(catalog: Catalog, registry: Registry = coreRegi
     /** Event type → the add-ons whose AI wakes on it, for the handler map. */
     wokenBy: wokenBy as ReadonlyMap<string, readonly string[]>,
     wake,
+    /** An urgent idea kept: its push (brain-push.ts). */
+    onIdeaKept,
     planMornings,
     jobs: {
       [ADDON_AI_JOBS.look]: lookJob(catalog, registry),
       [ADDON_AI_JOBS.morning]: morning,
+      [ADDON_AI_JOBS.push]: ideaPushJob(catalog),
     },
   };
 }
@@ -342,7 +348,52 @@ const sourcesInput = (what: string) =>
     .default({ records: [], people: [], conversations: [] })
     .describe(what);
 
-/** leave_idea's input, as the model writes it. */
+const yesWords = () => z.string().min(1).max(200).describe('The Yes button’s few words.');
+
+/**
+ * The Yes buttons an AI may put on an idea, each with what its command takes (without the business), for leave_idea's
+ * schema: the model sees each action's own input, so the first idea it leaves is one the command takes. Parsing stays
+ * loose (`leaveIdeaInput`); `addon_idea.keep` holds the input to the command's own schema before it's kept.
+ */
+function yesButtons(registry: Registry, catalog: Catalog, m: AddonManifest): z.ZodObject[] {
+  return m.brain!.suggests.flatMap((name) => {
+    const found = brainOperation(registry, catalog, m, 'command', name);
+    const input = found ? modelInput(found.op.input) : null;
+    if (!found || !input) return [];
+    return [
+      z
+        .object({ name: z.literal(name), input: input.input, what: yesWords() })
+        .describe(cut(found.op.ai?.description ?? found.op.description, 400)),
+    ];
+  });
+}
+
+/** leave_idea as the model sees it: its input, with each Yes button's own. */
+export function leaveIdeaDefinition(
+  registry: Registry,
+  catalog: Catalog,
+  m: AddonManifest,
+  canHandOff: boolean,
+): AiToolDefinition {
+  const input = leaveIdeaInput(m, canHandOff);
+  const buttons = yesButtons(registry, catalog, m);
+  const [first, ...more] = buttons;
+  const shown = first
+    ? input.extend({
+        action: (more.length ? z.union([first, ...more]) : first)
+          .nullable()
+          .default(null)
+          .describe('What Yes runs, as the person who presses it. Null: only something to know.'),
+      })
+    : input;
+  return {
+    name: LEAVE_IDEA,
+    description: `Leave an idea for the team, on Home and in ${m.name}’s Ideas list. At most ${ADDON_AI.ideasPerLook} a look; most looks leave none.`,
+    inputSchema: toolInputSchema({ input: shown }),
+  };
+}
+
+/** leave_idea's input, as it's parsed: each Yes button's input is checked by its command when the idea is kept. */
 function leaveIdeaInput(m: AddonManifest, canHandOff: boolean) {
   const suggests = m.brain!.suggests;
   return z.object({
@@ -363,7 +414,7 @@ function leaveIdeaInput(m: AddonManifest, canHandOff: boolean) {
               input: z
                 .record(z.string(), z.unknown())
                 .describe('What that action takes, without the business.'),
-              what: z.string().min(1).max(200).describe('The Yes button’s few words.'),
+              what: yesWords(),
             })
             .nullable()
             .default(null)
@@ -739,11 +790,7 @@ export function lookJob(catalog: Catalog, registry: Registry): JobHandler {
       const ideaInput = leaveIdeaInput(m, canHandOff);
       const definitions: AiToolDefinition[] = [
         ...tools.map((t) => t.def),
-        {
-          name: LEAVE_IDEA,
-          description: `Leave an idea for the team, on Home and in ${m.name}’s Ideas list. At most ${ADDON_AI.ideasPerLook} a look; most looks leave none.`,
-          inputSchema: toolInputSchema({ input: ideaInput }),
-        },
+        leaveIdeaDefinition(registry, catalog, m, canHandOff),
         ...(canHandOff ? [HAND_OFF_DEFINITION] : []),
       ];
       const byName = new Map(tools.map((t) => [t.def.name, t]));

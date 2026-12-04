@@ -6685,6 +6685,12 @@ export const addonIdeas = app.table('addon_ideas', {
   expiresAt: ts('expires_at')
     .notNull()
     .default(sql`now() + interval '14 days'`),
+  /** An urgent one pushed to phones (20261027041200, round 6): when, and to whom. */
+  pushedAt: ts('pushed_at'),
+  pushedTo: uuid('pushed_to')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
   ...timestamps(),
 });
 
