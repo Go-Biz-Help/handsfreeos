@@ -153349,7 +153349,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Risk level 1. Requires design.use. Emits design.template.used.",
+        "description": "Risk level 1. Requires design.use. Emits design.template.used, design.design.changed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -153371,6 +153371,16 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
+                  },
+                  "designId": {
+                    "description": "The design open in the editor, to put the template on that one instead of starting a new design: it’s laid out again for that design’s size, the design keeps its name, and what was on it is kept in Earlier versions. Asked beside the open editor, it’s that design unless newDesign is true.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "newDesign": {
+                    "description": "True only when they ask for a new or separate design, or for another size than the open design’s, while a design is open in the editor: it’s made as a new design, and the open one stays as it is. Left out: made on the design open in the editor, when one is.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -153399,12 +153409,24 @@
                     },
                     "template": {
                       "type": "boolean"
+                    },
+                    "size": {
+                      "type": "string"
+                    },
+                    "onOpen": {
+                      "type": "boolean"
+                    },
+                    "replaced": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "designId",
                     "name",
-                    "template"
+                    "template",
+                    "size",
+                    "onOpen",
+                    "replaced"
                   ],
                   "additionalProperties": false
                 }
@@ -153421,7 +153443,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Risk level 1. Requires design.use. Emits design.starter.used.",
+        "description": "Risk level 1. Requires design.use. Emits design.starter.used, design.design.changed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -153443,6 +153465,16 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
+                  },
+                  "designId": {
+                    "description": "The design open in the editor, to put the template on that one instead of starting a new design: it’s laid out again for that design’s size, the design keeps its name, and what was on it is kept in Earlier versions. Asked beside the open editor, it’s that design unless newDesign is true.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "newDesign": {
+                    "description": "True only when they ask for a new or separate design, or for another size than the open design’s, while a design is open in the editor: it’s made as a new design, and the open one stays as it is. Left out: made on the design open in the editor, when one is.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -153471,12 +153503,24 @@
                     },
                     "template": {
                       "type": "boolean"
+                    },
+                    "size": {
+                      "type": "string"
+                    },
+                    "onOpen": {
+                      "type": "boolean"
+                    },
+                    "replaced": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "designId",
                     "name",
-                    "template"
+                    "template",
+                    "size",
+                    "onOpen",
+                    "replaced"
                   ],
                   "additionalProperties": false
                 }
@@ -153545,10 +153589,14 @@
                     "exclusiveMinimum": 0
                   },
                   "designId": {
-                    "description": "The design open in the editor, to make it on that one instead of a new design: its pages are laid out again with these words, in its own size (any size given is left aside), and what was on it is kept in Earlier versions. Left out: a new design.",
+                    "description": "The design open in the editor, to make it on that one instead of a new design: its pages are laid out again with these words, in its own size (any size given is left aside), and what was on it is kept in Earlier versions. Asked beside the open editor, it’s that design unless newDesign is true.",
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "newDesign": {
+                    "description": "True only when they ask for a new or separate design, or for another size than the open design’s, while a design is open in the editor: it’s made as a new design, and the open one stays as it is. Left out: made on the design open in the editor, when one is.",
+                    "type": "boolean"
                   },
                   "look": {
                     "description": "band: a band of the brand color with the headline on it. clean: a white page with the brand color as an accent. bold: the whole page in the brand color. Left out: bold for a post, band for paper.",

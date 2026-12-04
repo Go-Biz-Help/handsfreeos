@@ -4948,7 +4948,7 @@ export interface paths {
         put?: never;
         /**
          * Start a new design from a ready-made template: it arrives in the business’s logo, color and font, with its phone number, website and address, and words for its line of work, ready to change. Named after the template unless a name is given.
-         * @description Risk level 1. Requires design.use. Emits design.starter.used.
+         * @description Risk level 1. Requires design.use. Emits design.starter.used, design.design.changed.
          */
         post: operations["command_design_starter_use"];
         delete?: never;
@@ -4988,7 +4988,7 @@ export interface paths {
         put?: never;
         /**
          * Start a new design from one of the business’s templates: a copy of the template goes on Designs, ready to change, named after it unless a name is given. The template stays as it is.
-         * @description Risk level 1. Requires design.use. Emits design.template.used.
+         * @description Risk level 1. Requires design.use. Emits design.template.used, design.design.changed.
          */
         post: operations["command_design_template_use"];
         delete?: never;
@@ -41470,7 +41470,7 @@ export interface operations {
                 "application/json": {
                     /**
                      * Format: uuid
-                     * @description The design open in the editor, to make it on that one instead of a new design: its pages are laid out again with these words, in its own size (any size given is left aside), and what was on it is kept in Earlier versions. Left out: a new design.
+                     * @description The design open in the editor, to make it on that one instead of a new design: its pages are laid out again with these words, in its own size (any size given is left aside), and what was on it is kept in Earlier versions. Asked beside the open editor, it’s that design unless newDesign is true.
                      */
                     designId?: string;
                     /**
@@ -41490,6 +41490,8 @@ export interface operations {
                      */
                     look?: "band" | "clean" | "bold";
                     name?: string;
+                    /** @description True only when they ask for a new or separate design, or for another size than the open design’s, while a design is open in the editor: it’s made as a new design, and the open one stays as it is. Left out: made on the design open in the editor, when one is. */
+                    newDesign?: boolean;
                     /** @description What each page says, in order. One page unless more were asked for. */
                     pages: {
                         /** @description What to do next, on a button shape: "Call today", "Book online". */
@@ -42329,7 +42331,14 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The design open in the editor, to put the template on that one instead of starting a new design: it’s laid out again for that design’s size, the design keeps its name, and what was on it is kept in Earlier versions. Asked beside the open editor, it’s that design unless newDesign is true.
+                     */
+                    designId?: string;
                     name?: string;
+                    /** @description True only when they ask for a new or separate design, or for another size than the open design’s, while a design is open in the editor: it’s made as a new design, and the open one stays as it is. Left out: made on the design open in the editor, when one is. */
+                    newDesign?: boolean;
                     starterKey: string;
                     /** Format: uuid */
                     workspaceId: string;
@@ -42347,6 +42356,9 @@ export interface operations {
                         /** Format: uuid */
                         designId: string;
                         name: string;
+                        onOpen: boolean;
+                        replaced: boolean;
+                        size: string;
                         template: boolean;
                     };
                 };
@@ -42397,7 +42409,14 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The design open in the editor, to put the template on that one instead of starting a new design: it’s laid out again for that design’s size, the design keeps its name, and what was on it is kept in Earlier versions. Asked beside the open editor, it’s that design unless newDesign is true.
+                     */
+                    designId?: string;
                     name?: string;
+                    /** @description True only when they ask for a new or separate design, or for another size than the open design’s, while a design is open in the editor: it’s made as a new design, and the open one stays as it is. Left out: made on the design open in the editor, when one is. */
+                    newDesign?: boolean;
                     /** Format: uuid */
                     templateId: string;
                     /** Format: uuid */
@@ -42416,6 +42435,9 @@ export interface operations {
                         /** Format: uuid */
                         designId: string;
                         name: string;
+                        onOpen: boolean;
+                        replaced: boolean;
+                        size: string;
                         template: boolean;
                     };
                 };

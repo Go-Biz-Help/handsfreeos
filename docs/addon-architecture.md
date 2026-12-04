@@ -713,7 +713,10 @@ written for the model; else the description's first sentence, without the argume
 holds every card to naming no tool or argument. `ai.card` draws an operation's Confirm card from what the change would do, read from its
 rehearsal (rolled back whole): whose thing it changes, by name, each line as it was and will be, the exact words that
 go out as its body, whole (a line is cut short), and a warning for what reaches people; without it the card shows what
-the model gave, a line for each part. Its server half's `ai.places` says
+the model gave, a line for each part. `ai.fromScreen` puts an id the screen holds on a call that left it out: asked
+beside Design Studio's open editor, `design_make_design` gets the open design's `designId` (`withScreenId`), unless the
+model set the input it names in `unless` (`newDesign`), so what's on screen is what's worked on whichever way the model
+wrote the call; the kernel still checks the id is the business's own. Its server half's `ai.places` says
 where its pages are, the way core's places are said, and `ai.lookAlikes` the words it shares with core's pages: both
 are told only where it runs, to people who may open it, and name the page a question is asked from (`addonPlaces`,
 with `queryIds` for what an id in a page's query holds there, and `view` for a tab one page keeps at `?view=`, as AI
