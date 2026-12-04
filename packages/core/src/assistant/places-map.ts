@@ -879,7 +879,7 @@ export const APP_PLACES: readonly AppPlace[] = [
     what: 'Reviews from the business’s own review page, Google and Facebook, what customers told it privately, answering them, and asking customers for reviews on their own',
     where: ['Reviews'],
     onScreen: [
-      'Your review page: its link with Copy and Open, and a QR code to download (the link is set by the booking site’s name in Settings → Calendars → Booking site; Google shows on it once Review link is set in Settings → Workspace)',
+      'Your review page: its link with Copy and Open, and a QR code to download (the link is set by the booking site’s name in Settings → Calendars → Booking site; Google shows on it once Google is connected here, or Review link is set in Settings → Workspace, which wins)',
       'Ask for reviews: a switch that turns it on; Ask after (a job or appointment marked done, an invoice paid, an order done, a deal won); When (1 hour to 3 days later); Remind them once, 3 days later; how many were sent, opened and turned into a review in the last 30 days; and the newest asks, each with who, what it came after and how it went',
       'Google and Facebook: Connect; once connected, Read again (the refresh button) and Disconnect (the unplug button), and a red line when reviews stopped coming in',
       'Sign in again is a red badge, not a button: press Disconnect, then Connect',

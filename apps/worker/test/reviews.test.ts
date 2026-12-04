@@ -236,6 +236,45 @@ describe('connecting the place the reviews live', () => {
   }, 60_000);
 });
 
+describe('Google’s own review link (part 3)', () => {
+  it('is kept with the place when it connects, and only an https one', async () => {
+    s.reviews.fake.setPlaces('google', [
+      {
+        externalId: 'locations/austin',
+        displayName: 'Lone Star HVAC',
+        publicUrl: null,
+        reviewUrl: 'https://search.google.com/local/writereview?placeid=austin',
+      },
+    ]);
+    const signed = await connect('google');
+    const [kept] = await rows<{ review_url: string | null }>(
+      admin(),
+      sql`select review_url from app.review_connections where id = ${signed.connectionId}::uuid`,
+    );
+    expect(kept!.review_url).toBe('https://search.google.com/local/writereview?placeid=austin');
+    await run(reviewConnectionDisconnect, { workspaceId, connectionId: signed.connectionId });
+
+    s.reviews.fake.setPlaces('google', [
+      {
+        externalId: 'locations/austin',
+        displayName: 'Lone Star HVAC',
+        publicUrl: null,
+        reviewUrl: 'http://not-safe.example/review',
+      },
+    ]);
+    const again = await connect('google');
+    const [plain] = await rows<{ review_url: string | null }>(
+      admin(),
+      sql`select review_url from app.review_connections where id = ${again.connectionId}::uuid`,
+    );
+    expect(plain!.review_url).toBeNull();
+    await run(reviewConnectionDisconnect, { workspaceId, connectionId: again.connectionId });
+    s.reviews.fake.setPlaces('google', [
+      { externalId: 'locations/austin', displayName: 'Lone Star HVAC', publicUrl: null },
+    ]);
+  }, 60_000);
+});
+
 describe('reading what people said', () => {
   it('brings them across with their own dates, and keeps stars and thumbs apart', async () => {
     s.reviews.fake.add('google', {

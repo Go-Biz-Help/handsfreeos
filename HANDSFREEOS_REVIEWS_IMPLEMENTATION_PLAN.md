@@ -67,8 +67,10 @@ so that they can be embedded on a website."
 
 ### Part 3: Google fills itself in
 
-- Connecting Google fills Settings → Workspace's review link from the place's `metadata.newReviewUri` when it's empty,
-  so the page's "Post on Google" works without hunting for the link.
+- Connecting Google keeps the place's `metadata.newReviewUri` on the connection (`review_connections.review_url`),
+  and the review page offers it for "Post on Google" when Settings → Workspace's review link is empty, so it works
+  without hunting for the link. A typed link wins. Kept on the connection rather than written into the workspace's
+  settings, because the worker never changes a business's settings (2026-12-04).
 - The owner's steps in `docs/operations.md`, "Reviews: Google Business Profile".
 
 ### Part 4: reviews on the business's website

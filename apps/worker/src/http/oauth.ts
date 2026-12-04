@@ -41,7 +41,7 @@ import { z } from 'zod';
 import { GOOGLE_MEET_TRANSCRIPT_SCOPE } from '@hfos/core';
 import { CALENDAR_NAME } from '../calendar/provider';
 import { isMeetingProvider, MEETING_NAME, type MeetingProviderName } from '../meetings/provider';
-import { REVIEW_NAME, type ReviewProviderName } from '../reviews/provider';
+import { REVIEW_NAME, type ReviewPlace, type ReviewProviderName } from '../reviews/provider';
 import { escapeHtml } from '../emails/templates';
 import { fakeCode } from '../mailbox/fake';
 import { party, pkcePair, type MailboxProviderName } from '../mailbox/provider';
@@ -788,7 +788,7 @@ export function registerOAuthRoutes(app: FastifyInstance, deps: HttpDeps): void 
       );
       if (places.length > 1) return choosePlace(places);
       const only = places[0]!;
-      await connectPlace(row, only.externalId, only.displayName, only.publicUrl, tokens.scopes);
+      await connectPlace(row, only, tokens.scopes);
       return back('connected');
     } catch (e) {
       deps.log.warn(
@@ -800,22 +800,18 @@ export function registerOAuthRoutes(app: FastifyInstance, deps: HttpDeps): void 
     }
   }
 
-  const connectPlace = (
-    row: StateRow,
-    externalId: string,
-    displayName: string | null,
-    publicUrl: string | null,
-    scopes: readonly string[],
-  ) =>
+  const connectPlace = (row: StateRow, place: ReviewPlace, scopes: readonly string[]) =>
     executeCommand(
       deps.httpDb,
       reviewConnectionActivate,
       {
         workspaceId: row.workspace_id,
         connectionId: row.connection_id,
-        externalAccountId: externalId.slice(0, 200),
-        displayName: displayName?.slice(0, 200) ?? null,
-        publicUrl: publicUrl?.slice(0, 500) ?? null,
+        externalAccountId: place.externalId.slice(0, 200),
+        displayName: place.displayName?.slice(0, 200) ?? null,
+        publicUrl: place.publicUrl?.slice(0, 500) ?? null,
+        // A link longer than the column takes is a broken one: none, rather than half of it.
+        reviewUrl: place.reviewUrl && place.reviewUrl.length <= 500 ? place.reviewUrl : null,
         scopes: scopes.slice(0, 50).map((s) => s.slice(0, 120)),
       },
       systemActor(scopeOf(row)),
@@ -847,13 +843,7 @@ export function registerOAuthRoutes(app: FastifyInstance, deps: HttpDeps): void 
       // Only a place that sign-in really manages: the answer is a parameter, and a parameter is a guess.
       const chosen = places.find((x) => x.externalId === place);
       if (!chosen) return { page: expiredPage('reviews') };
-      await connectPlace(
-        row,
-        chosen.externalId,
-        chosen.displayName,
-        chosen.publicUrl,
-        tokens.scopes ?? [],
-      );
+      await connectPlace(row, chosen, tokens.scopes ?? []);
       return next(`${reviewsUrl(row.workspace_id)}?reviews=connected`);
     } catch (e) {
       deps.log.warn(

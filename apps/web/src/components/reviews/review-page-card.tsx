@@ -1,7 +1,8 @@
 'use client';
 /**
  * The business's own review page on Reviews: the link to send, a QR code for the counter or a truck door, and
- * whether its "Post on Google" button has somewhere to go (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 1).
+ * whether its "Post on Google" button has somewhere to go (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 1): the
+ * link in Settings → Workspace, or Google's own once Google is connected (part 3).
  */
 import { reviewPagePath, settingEntry, settingHref } from '@hfos/core';
 import { Download, ExternalLink, MessageSquareHeart } from 'lucide-react';
@@ -108,7 +109,7 @@ export function ReviewPageCard({
         <p className="text-[12.5px] text-text-3" data-testid="review-page-no-google">
           {canEditLink ? (
             <>
-              To offer Google on it too, add your Google review link in{' '}
+              To offer Google on it too, connect Google below, or add your Google review link in{' '}
               <Link
                 href={hrefOf(workspaceId, 'workspace.review_link')}
                 className="font-medium text-accent-text"
@@ -118,7 +119,7 @@ export function ReviewPageCard({
               .
             </>
           ) : (
-            'To offer Google on it too, an owner can add the Google review link in Settings → Workspace.'
+            'To offer Google on it too, an owner can connect Google below, or add the Google review link in Settings → Workspace.'
           )}
         </p>
       )}

@@ -132,7 +132,11 @@ export function createGoogleReviews(opts: {
       for (const account of accounts.accounts ?? []) {
         if (!account.name) continue;
         const locations = await call<{
-          locations?: { name?: string; title?: string; metadata?: { mapsUri?: string } }[];
+          locations?: {
+            name?: string;
+            title?: string;
+            metadata?: { mapsUri?: string; newReviewUri?: string };
+          }[];
         }>(
           accessToken,
           `${ACCOUNTS}/${account.name}/locations?readMask=name,title,metadata&pageSize=100`,
@@ -144,6 +148,8 @@ export function createGoogleReviews(opts: {
               externalId: `${account.name}/${location.name}`,
               displayName: location.title ?? location.name,
               publicUrl: location.metadata?.mapsUri ?? null,
+              // Where a customer writes one: the review page's "Post on Google" uses it (part 3).
+              reviewUrl: location.metadata?.newReviewUri ?? null,
             });
       }
       return out;

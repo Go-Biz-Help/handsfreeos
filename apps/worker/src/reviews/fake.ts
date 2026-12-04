@@ -48,6 +48,7 @@ const DEFAULT_PLACE: Record<ReviewProviderName, ReviewPlace> = {
     externalId: 'locations/fake-google',
     displayName: 'Lone Star HVAC',
     publicUrl: 'https://maps.example/lone-star-hvac',
+    reviewUrl: 'https://maps.example/lone-star-hvac/write-a-review',
   },
   facebook: {
     externalId: 'fake-facebook-page',

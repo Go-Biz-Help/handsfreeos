@@ -7,7 +7,8 @@
  * honeypot is told it worked, and nothing is written.
  *
  * Google is offered to everyone who picks stars, whatever they picked (the owner's pick, 2026-12-04): the page reads
- * the business's review link from here and shows it on every path.
+ * the business's review link from here and shows it on every path. With none typed in Settings → Workspace, it's the
+ * link Google gave for the place when it was connected (part 3).
  *
  * A customer asked for a review (part 2) comes with their personal link, `/r/<site>/<public_ref><code>`: its code is
  * signed the way a booking's change-or-cancel link is (booking/links.ts). The page greets them by first name, says
@@ -18,14 +19,15 @@ import { randomUUID } from 'node:crypto';
 import rateLimit from '@fastify/rate-limit';
 import {
   executeCommand,
+  googleReviewLinkOf,
   HfosError,
   reviewAskNote,
   reviewSubmitOwn,
   type RequestMeta,
 } from '@hfos/core/server';
 import { asWorker, rows, sql } from '@hfos/db/client';
-import { people, reviewAsks, workspaces } from '@hfos/db/schema';
-import { and, eq } from 'drizzle-orm';
+import { people, reviewAsks, reviewConnections, workspaces } from '@hfos/db/schema';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { passThroughBotCheck } from '../booking/bot-check';
@@ -72,19 +74,6 @@ const AskBody = z.object({
 interface AskFound {
   readonly id: string;
   readonly firstName: string | null;
-}
-
-/** The business's review link (Settings → Workspace), offered to everyone on the page. Only an https link. */
-function googleLinkOf(settings: unknown): string | null {
-  const links = (settings as { links?: { review?: unknown } } | null)?.links;
-  const raw = typeof links?.review === 'string' ? links.review.trim() : '';
-  if (!raw) return null;
-  try {
-    const url = new URL(raw);
-    return url.protocol === 'https:' ? url.toString() : null;
-  } catch {
-    return null;
-  }
 }
 
 /** A body the page should never send: the boxes it was about, and words for a person who can only refresh. */
@@ -149,11 +138,26 @@ export async function registerReviewPageRoutes(
         const row = await findPage(req.params.site);
         const ask = await findAsk(row, req.query.ask);
         const scope = { workspaceId: row.workspace_id, organizationId: row.organization_id };
-        const [ws] = await asWorker(deps.httpDb, scope, (tx) =>
-          tx
-            .select({ name: workspaces.name, settings: workspaces.settings })
-            .from(workspaces)
-            .where(eq(workspaces.id, row.workspace_id)),
+        const [[ws], [google]] = await asWorker(deps.httpDb, scope, (tx) =>
+          Promise.all([
+            tx
+              .select({ name: workspaces.name, settings: workspaces.settings })
+              .from(workspaces)
+              .where(eq(workspaces.id, row.workspace_id)),
+            // Google's own link for the place, kept when it was connected (part 3).
+            tx
+              .select({ reviewUrl: reviewConnections.reviewUrl })
+              .from(reviewConnections)
+              .where(
+                and(
+                  eq(reviewConnections.workspaceId, row.workspace_id),
+                  eq(reviewConnections.provider, 'google'),
+                  inArray(reviewConnections.status, ['connected', 'needs_attention']),
+                ),
+              )
+              .orderBy(desc(reviewConnections.connectedAt))
+              .limit(1),
+          ]),
         );
         return {
           business: {
@@ -161,7 +165,8 @@ export async function registerReviewPageRoutes(
             look: publicLookOf(ws?.settings, deps.storageUrl),
           },
           site: row.site_slug,
-          googleLink: googleLinkOf(ws?.settings),
+          // Settings → Workspace's review link, or else Google's own for the place.
+          googleLink: googleReviewLinkOf(ws?.settings, google?.reviewUrl),
           botCheck: botCheck.enabled ? { siteKey: botCheck.siteKey } : null,
           // Only a first name, to say hello: nothing else about the customer leaves here.
           ask: ask ? { firstName: ask.firstName } : null,
