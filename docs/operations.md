@@ -29,6 +29,7 @@ A plain "step 5" means step 5 of the list you are reading, or of the part named 
 - [The Assistant: Anthropic](#the-assistant-anthropic)
 - [The backup AI: OpenAI](#the-backup-ai-openai)
 - [The calendar: Google, Outlook and online booking](#the-calendar-google-outlook-and-online-booking)
+- [Reviews: Google Business Profile](#reviews-google-business-profile)
 - [Video calls: LiveKit](#video-calls-livekit)
 - [Workflows, the knowledge base and agency templates](#workflows-the-knowledge-base-and-agency-templates)
 - [The AI teammate and website chat](#the-ai-teammate-and-website-chat)
@@ -8836,6 +8837,50 @@ The `run-due` address exists only while the worker uses the fake carrier (`TELEP
 The other seeded calendars show the other shapes: **Dale’s calendar** books Dale alone, **Install walkthrough** needs Dale and Marco free at the same time, and **Homeowner HVAC class** lists three sessions, one of them full with three people waiting and a **Join the waitlist** button.
 
 The seed also connected Dale's stand-in Google calendar and read in three busy times, which show as **Busy** in **Calendar**. The stand-in lives in the memory of the process that made it, so the running worker's first check of Dale's calendar, within about five minutes, clears them. To see busy times again, add one as in "Trying the calendar locally" and click **Sync now** as Dale.
+
+## Reviews: Google Business Profile
+
+A business connects its Google Business Profile on **Reviews** (**Connect** on Google's card). HandsFreeOS then reads its reviews every hour, lets the team answer them, and keeps the place's own "write a review" link (Google's `newReviewUri`). The business's review page offers that link for **Post on Google** whenever **Settings** → **Workspace** has no **Review link** of its own; a typed link always wins (`docs/reviews.md`).
+
+Google opens the Business Profile APIs to an app only after it approves the Cloud project. Until then the worker has no Google client, and **Connect** shows a page titled “Google isn’t set up yet”.
+
+### Ask Google for access
+
+Google only says yes when the person applying manages a Business Profile that is verified, has been live for 60 days or more, and lists a website. Use the Google account that is an owner or manager on that profile for every step.
+
+1. Open `https://console.cloud.google.com`.
+2. Open the project picker in the top bar and click **New project**.
+3. In **Project name**, enter `HandsFreeOS Reviews`, then click **Create**.
+4. Select `HandsFreeOS Reviews` in the project picker.
+5. On the project's **Dashboard**, copy the **Project number** from the **Project info** card.
+6. Open `https://support.google.com/business/contact/api_default`.
+7. In the drop-down, choose **Application for Basic API Access**.
+8. Fill in the form with the profile's owner email, `Go Biz Help (HandsFreeOS)`, `https://handsfreeos.com` and the project number. For what it's for, say that each business connects its own Business Profile to see and answer its reviews and to get its own "leave a review" link.
+9. Click **Submit**.
+
+   Google answers by email, usually in about two weeks. To check: **APIs & Services** → **Quotas** for the Business Profile APIs shows **0** requests per minute until it's approved, and **300** after.
+
+### After Google says yes
+
+1. In `HandsFreeOS Reviews`, go to **APIs & Services** → **Library** and enable **My Business Account Management API**, **My Business Business Information API** and **Google My Business API**.
+2. Go to **Google Auth platform** → **Branding** and fill it in as for the calendar project ("Fill in Branding" in "The Google Calendar project").
+3. Go to **Google Auth platform** → **Data Access**, click **Add or remove scopes**, add `https://www.googleapis.com/auth/business.manage`, then click **Save**.
+4. Go to **Google Auth platform** → **Clients** and click **Create client**.
+5. Choose **Web application**, name it `HandsFreeOS reviews worker`, and under **Authorized redirect URIs** add exactly `https://hooks.handsfreeos.com/oauth/google/callback`.
+6. Click **Create**, and copy the **Client ID** and **Client secret** into a password manager entry named "Google Reviews client".
+7. In Terminal, run (with your own two values):
+
+   ```bash
+   fly secrets set --app handsfreeos-worker GOOGLE_REVIEWS_OAUTH_CLIENT_ID="…apps.googleusercontent.com" GOOGLE_REVIEWS_OAUTH_CLIENT_SECRET="GOCSPX-…"
+   ```
+
+   The worker restarts on its own.
+
+8. In a business, open **Reviews** and click **Connect** on Google's card, then sign in with an account that manages a Business Profile.
+
+   You should see Google's card say **Connected**, the profile's reviews in the list within a minute, and **Post on Google** on the review page.
+
+`business.manage` is a sensitive scope: until Google verifies the app (**Google Auth platform** → **Verification Center**), people see an "unverified app" warning, and only test users can connect while the app is in Testing.
 
 ## Video calls: LiveKit
 

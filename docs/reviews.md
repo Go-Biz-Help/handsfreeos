@@ -8,8 +8,8 @@ and the parts still to come are in `HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md`.
 - **Google Business Profile and Facebook Pages** (M16). The business signs in through the worker's OAuth
   (`apps/worker/src/http/oauth.ts`), the worker reads their reviews every hour (`apps/worker/src/reviews/sync.ts`), and
   a Google review can be answered from here (the answer is kept first and posted after). They stay Google's and
-  Facebook's: leaving HandsFreeOS loses none of them. Google is not switched on in production yet: see the plan's "What
-  was there already".
+  Facebook's: leaving HandsFreeOS loses none of them. Google is not switched on in production yet: "Reviews: Google
+  Business Profile" in `docs/operations.md` has the steps, and the plan's "What was there already" says why.
 - **The business's own review page** (part 1): `/r/<site>` on the business's pages address, its own domain too
   (`/r/` is in `PUBLIC_PREFIXES`, `packages/core/src/hosting/branded-paths.ts`). For businesses that aren't local, or
   want reviews of their own. Kept in `app.reviews` with provider `own` and no connection.
@@ -17,7 +17,9 @@ and the parts still to come are in `HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md`.
 ## The review page
 
 - Stars first (`apps/web/src/components/reviews/public-review.tsx`, words in `packages/core/src/reviews/words.ts`).
-  - 4 or 5 stars: **Post on Google** (when Settings → Workspace has a review link) and **Write it here instead**.
+  - 4 or 5 stars: **Post on Google** (when there's a Google link) and **Write it here instead**. The link is
+    Settings → Workspace's review link, or else the one Google gave for the place when it was connected
+    (`review_connections.review_url`, from its `newReviewUri`; `googleReviewLinkOf` in core). Only https.
   - 1 to 3 stars: **Tell them what happened**, privately, with **Post a public review here** and **Post on Google**
     under it.
 - Signed out, through the worker: `GET` and `POST /public/review/:site` (`apps/worker/src/http/reviews.ts`). It uses

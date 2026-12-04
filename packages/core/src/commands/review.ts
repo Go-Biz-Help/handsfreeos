@@ -134,6 +134,11 @@ export const reviewConnectionActivate = defineCommand({
         externalAccountId: input.externalAccountId,
         displayName: input.displayName,
         publicUrl: input.publicUrl,
+        // Only Google's, and only an https one: the review page offers it to customers.
+        reviewUrl:
+          c.provider === 'google' && input.reviewUrl && /^https:\/\//.test(input.reviewUrl)
+            ? input.reviewUrl
+            : null,
         scopes: input.scopes,
         oauthStateHash: null,
         oauthStateExpiresAt: null,

@@ -7639,6 +7639,8 @@ export const reviewConnections = app.table('review_connections', {
   displayName: text('display_name'),
   /** Where people read the reviews. */
   publicUrl: text('public_url'),
+  /** Google's own "write a review" link for the place (its newReviewUri), read when it's connected. */
+  reviewUrl: text('review_url'),
   scopes: text('scopes')
     .array()
     .notNull()

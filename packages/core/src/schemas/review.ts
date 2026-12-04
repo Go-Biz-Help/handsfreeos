@@ -37,6 +37,8 @@ export const ReviewActivateInput = z.object({
   externalAccountId: z.string().min(1).max(200),
   displayName: z.string().max(200).nullable().default(null),
   publicUrl: z.string().max(500).nullable().default(null),
+  /** Google's "write a review" link for the place, when it gives one. */
+  reviewUrl: z.string().max(500).nullable().default(null),
   scopes: z.array(z.string().max(120)).max(50).default([]),
 });
 export const ReviewConnectionOutput = z.object({ connectionId: uuid });

@@ -2,7 +2,8 @@
  * The business's own review page (/r/<site>, HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 1), on the real
  * database. What's worth holding:
  *
- *   - the page finds the business by its pages' name, and offers Google only when there's an https review link;
+ *   - the page finds the business by its pages' name, and offers Google only when there's an https review link:
+ *     Google's own for the place once it's connected (part 3), and the one typed in Settings → Workspace over it;
  *   - a review posted there is kept as an own review and counts toward the average;
  *   - something told privately needs words and a way back, stays out of the average and the unanswered list, and
  *     turns into a task to get back to them;
@@ -68,11 +69,31 @@ describe('the review page', () => {
     expect(errorOf(missing).message).toContain('no review page at this address');
   });
 
+  it('offers Google’s own link for the place once Google is connected', async () => {
+    // As connecting Google leaves it (part 3): the place's "write a review" link kept on the connection.
+    await rows(
+      admin(),
+      sql`insert into app.review_connections
+            (workspace_id, provider, status, external_account_id, display_name, review_url, connected_at)
+          values (${w.workspaceId}::uuid, 'google', 'connected', 'accounts/1/locations/2', 'Lone Star',
+            'https://search.google.com/local/writereview?placeid=lonestar-test', now())`,
+    );
+    const body = (await get(w, pageUrl())).json() as PageOut;
+    expect(body.googleLink).toBe(
+      'https://search.google.com/local/writereview?placeid=lonestar-test',
+    );
+    const list = await query(w, reviewList, { workspaceId: w.workspaceId });
+    expect(list.page?.googleLink).toBe(
+      'https://search.google.com/local/writereview?placeid=lonestar-test',
+    );
+  });
+
   it('offers Google once the review link is set, and only an https one', async () => {
     await run(w, workspaceUpdate, {
       workspaceId: w.workspaceId,
       settings: { links: { review: 'https://g.page/r/lonestar-test/review' } },
     });
+    // The link typed in Settings → Workspace wins over Google's.
     const body = (await get(w, pageUrl())).json() as PageOut;
     expect(body.googleLink).toBe('https://g.page/r/lonestar-test/review');
   });

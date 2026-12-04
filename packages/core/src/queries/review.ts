@@ -2,6 +2,7 @@
 import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { bookingSites, reviewConnections, reviews, workspaces } from '@hfos/db/schema';
 import { defineQuery } from '../kernel/define';
+import { googleReviewLinkOf } from '../reviews/google-link';
 import { ReviewListInput, ReviewListOutput } from '../schemas/review';
 
 /**
@@ -13,13 +14,6 @@ const CAN_REPLY: Record<'google' | 'facebook' | 'own', boolean> = {
   facebook: false,
   own: true,
 };
-
-/** The business's review link (Settings → Workspace), which the own review page offers everyone. */
-function reviewLinkOf(settings: unknown): string | null {
-  const links = (settings as { links?: { review?: unknown } } | null)?.links;
-  const review = typeof links?.review === 'string' ? links.review.trim() : '';
-  return review || null;
-}
 
 export const reviewList = defineQuery({
   name: 'review.list',
@@ -55,6 +49,7 @@ export const reviewList = defineQuery({
         status: reviewConnections.status,
         displayName: reviewConnections.displayName,
         publicUrl: reviewConnections.publicUrl,
+        reviewUrl: reviewConnections.reviewUrl,
         lastSyncedAt: reviewConnections.lastSyncedAt,
         lastError: reviewConnections.lastError,
       })
@@ -137,7 +132,16 @@ export const reviewList = defineQuery({
         unanswered: totals?.unanswered ?? 0,
         privateFeedback: totals?.privateFeedback ?? 0,
       },
-      page: site ? { site: String(site.slug), googleLink: reviewLinkOf(ws?.settings) } : null,
+      page: site
+        ? {
+            site: String(site.slug),
+            // Settings → Workspace's review link, or the one Google gave when it was connected (part 3).
+            googleLink: googleReviewLinkOf(
+              ws?.settings,
+              places.find((c) => c.provider === 'google' && c.status !== 'pending')?.reviewUrl,
+            ),
+          }
+        : null,
     };
   },
 });
