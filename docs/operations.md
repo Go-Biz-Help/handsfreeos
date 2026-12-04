@@ -11934,6 +11934,32 @@ What is different about this door, and what to tell a business:
 - **It does not expire, and it cannot be refreshed.** If one stops working — usually because somebody deleted the private integration — the connection asks for a new one rather than trying to renew.
 - **Deleting it ends our access completely.** After the move, the business deletes the private integration in GoHighLevel. That is the whole of it; there is nothing to revoke on our side.
 
+### Pipedrive
+
+Pipedrive connects with the person's own **API token**. There is no sign-in and no account id to find: a Pipedrive token reaches exactly one company. The reader is `apps/worker/src/migrations/adapters/pipedrive.ts`.
+
+What the business does, in their own Pipedrive:
+
+1. Sign in as an **admin**. A token sees what its owner sees, so a non-admin's token leaves out records that are private to other people, and the scan says so.
+2. Click the profile picture → **Personal preferences** → **API**, and copy the token.
+
+Then, in HandsFreeOS: **Migrations** → **Connect a CRM** → **Pipedrive**, and paste it. It goes straight to the worker and is sealed there, like a GoHighLevel token, and it is sent to Pipedrive in the `x-api-token` header, never in an address.
+
+What comes across, and where it lands:
+
+- **People** → customers, with their labels as tags. **Organizations** → companies. **Users** → the team, matched by email.
+- **Pipelines and stages** → pipelines. **Deals**, archived ones too → leads in their stage, won or lost where those live here. The **Leads Inbox** → leads on a board of its own called "Leads Inbox".
+- **Activities** that are a meeting or lunch at a time of day → appointments on one calendar, "Meetings from Pipedrive", which arrives as a draft like any moved calendar. Every other activity (calls, tasks, deadlines, emails to send) → tasks. **Notes** → notes on the customer's timeline.
+- **Custom fields** on people, organizations and deals → fields on customers, companies and leads, with their values. Fields that pick another Pipedrive record (a person, an organization, a user) stay behind, because their value is Pipedrive's own number for that record; the scan counts them.
+- **Products** → products, at their first price.
+- **Files** on a person, organization, deal or lead → files on that record (the person first, then the deal or lead, then the company). Files that came in with an email stay with it in Pipedrive.
+
+A deal on an organization with nobody named becomes a lead on that company. An activity or a note keeps every record it hangs off in Pipedrive: its person, its deal or lead, its organization. One on a deal or lead with nobody named also goes on that deal's person. Nobody is ever guessed from an organization's people, and one with nothing behind it is set aside with the reason.
+
+What stays behind: emails synced into Pipedrive (its API shares only the token owner's mailbox), call logs, projects, and anything only a Pipedrive automation knew about.
+
+Pipedrive retired its v1 lists of people, organizations, deals, activities, products, pipelines and stages in 2026, so those are read from **v2** (cursor paging, 500 a page). Notes, files, users and the Leads Inbox have no v2 list and are read from v1. A token gets about 20 requests every two seconds on the smallest plan and a company shares one daily budget. The reader waits out a short 429 and asks again. A longer one, or a day's budget spent, goes back to the engine, which puts the batch back in the queue and asks again within the hour, so a move never stops because Pipedrive was busy. The scan pages at most 40 pages per list before it says "about".
+
 ### Before the first real migration
 
 **The adapter has not been run against a live GoHighLevel agency from this repository.** Its endpoints, its token exchange and its location-token exchange follow HighLevel's published v2 API, and the whole thing is built to find out rather than to assume — it probes each category with a one-record read and reports what actually came back, and every field it did not understand is kept rather than dropped. That is not the same as having done it. Before the first client:
@@ -12046,8 +12072,12 @@ it, for staff admins (`platform.broadcasts.manage`). Anyone else in support gets
 ### What a broadcast is
 
 - **News** (offers, what's new) or an **Important notice** (an outage, a change to prices or terms). A news email
-  carries an unsubscribe link, the `List-Unsubscribe` headers and the company's postal address, and skips anyone who
-  unsubscribed. A notice goes to everyone, unsubscribed or not, and is never for an offer.
+  carries an unsubscribe link, the `List-Unsubscribe` headers and, as one small line at the very bottom, the company's
+  postal address (CAN-SPAM wants one on any email that promotes something), and skips anyone who unsubscribed. A
+  notice goes to everyone, unsubscribed or not, is never for an offer, and has no address, since a notice about
+  someone's account isn't marketing (the owner asked for less of the address, 4 Dec 2026). Every broadcast email's
+  footer starts by asking anyone who found it in spam to mark it Not spam and move it to their inbox (the owner's
+  ask, 4 Dec 2026).
 - **Send as** an email, a notification under the bell (web and phone), or both. Every broadcast shows under the bell
   without buzzing a phone; only an important notice also goes to people's phones (the owner's pick, 3 Dec 2026). The
   push is `announcement` in apps/worker/src/push/README.md.
