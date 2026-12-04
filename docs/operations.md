@@ -12099,8 +12099,12 @@ it, for staff admins (`platform.broadcasts.manage`). Anyone else in support gets
 ### What a broadcast is
 
 - **News** (offers, what's new) or an **Important notice** (an outage, a change to prices or terms). A news email
-  carries an unsubscribe link, the `List-Unsubscribe` headers and the company's postal address, and skips anyone who
-  unsubscribed. A notice goes to everyone, unsubscribed or not, and is never for an offer.
+  carries an unsubscribe link, the `List-Unsubscribe` headers and, as one small line at the very bottom, the company's
+  postal address (CAN-SPAM wants one on any email that promotes something), and skips anyone who unsubscribed. A
+  notice goes to everyone, unsubscribed or not, is never for an offer, and has no address, since a notice about
+  someone's account isn't marketing (the owner asked for less of the address, 4 Dec 2026). Every broadcast email's
+  footer starts by asking anyone who found it in spam to mark it Not spam and move it to their inbox (the owner's
+  ask, 4 Dec 2026).
 - **Send as** an email, a notification under the bell (web and phone), or both. Every broadcast shows under the bell
   without buzzing a phone; only an important notice also goes to people's phones (the owner's pick, 3 Dec 2026). The
   push is `announcement` in apps/worker/src/push/README.md.

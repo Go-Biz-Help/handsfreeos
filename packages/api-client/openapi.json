@@ -152305,7 +152305,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Risk level 1. Requires design.use. Emits design.design.made.",
+        "description": "Risk level 1. Requires design.use. Emits design.design.made, design.design.changed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -152355,6 +152355,12 @@
                   "height": {
                     "type": "number",
                     "exclusiveMinimum": 0
+                  },
+                  "designId": {
+                    "description": "The design open in the editor, to make it on that one instead of a new design: its pages are laid out again with these words, in its own size (any size given is left aside), and what was on it is kept in Earlier versions. Left out: a new design.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "look": {
                     "description": "band: a band of the brand color with the headline on it. clean: a white page with the brand color as an accent. bold: the whole page in the brand color. Left out: bold for a post, band for paper.",
@@ -152489,6 +152495,12 @@
                     },
                     "leftOut": {
                       "type": "boolean"
+                    },
+                    "onOpen": {
+                      "type": "boolean"
+                    },
+                    "replaced": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -152500,7 +152512,9 @@
                     "size",
                     "look",
                     "small",
-                    "leftOut"
+                    "leftOut",
+                    "onOpen",
+                    "replaced"
                   ],
                   "additionalProperties": false
                 }
