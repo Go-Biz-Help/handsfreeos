@@ -87,6 +87,14 @@ function googleLinkOf(settings: unknown): string | null {
   }
 }
 
+/** A body the page should never send: the boxes it was about, and words for a person who can only refresh. */
+function sentWrong(error: z.ZodError): HfosError {
+  return HfosError.validation(
+    error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+    'Something on the page didn’t send right. Refresh it and try again.',
+  );
+}
+
 export async function registerReviewPageRoutes(
   app: FastifyInstance,
   deps: HttpDeps,
@@ -170,10 +178,7 @@ export async function registerReviewPageRoutes(
       { config: { rateLimit: limits.read } },
       async (req) => {
         const parsed = AskBody.safeParse(req.body ?? {});
-        if (!parsed.success)
-          throw HfosError.validation(
-            'Something on the page didn’t send right. Refresh it and try again.',
-          );
+        if (!parsed.success) throw sentWrong(parsed.error);
         const row = await findPage(req.params.site);
         const ask = await findAsk(row, parsed.data.ask);
         if (!ask) return { noted: false };
@@ -195,10 +200,7 @@ export async function registerReviewPageRoutes(
       { config: { rateLimit: limits.write } },
       async (req) => {
         const parsed = SubmitBody.safeParse(req.body ?? {});
-        if (!parsed.success)
-          throw HfosError.validation(
-            'Something on the page didn’t send right. Refresh it and try again.',
-          );
+        if (!parsed.success) throw sentWrong(parsed.error);
         const b = parsed.data;
         const row = await findPage(req.params.site);
         // A robot filled in the box a person never sees: a polite nothing, so it learns nothing.
