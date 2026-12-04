@@ -100,6 +100,13 @@ export const salescoachAddon = defineAddon({
     },
   ],
   tables: ['playbooks', 'calls', 'cards', 'suggestions', 'lessons'],
+  // What it shares with other add-ons (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md): its brief, read first.
+  shares: [
+    {
+      name: 'salescoach.brief',
+      what: 'What’s going on in AI Sales Coach this week: calls coached, better answers waiting, reply ideas offered.',
+    },
+  ],
   events: {
     emits: [
       'salescoach.playbook.saved',
