@@ -8,7 +8,7 @@
  */
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
-import { people, reviewConnections, reviews } from '@hfos/db/schema';
+import { people, reviewAsks, reviewConnections, reviews } from '@hfos/db/schema';
 import { normalizePhone } from '../crm/phone';
 import { HfosError } from '../errors';
 import { requireHuman } from '../kernel/actor';
@@ -379,10 +379,17 @@ export const reviewSubmitOwn = defineCommand({
     const workspaceId = ctx.scope.workspaceId!;
     const email = cleanEmail(input.contactEmail);
     const phone = normalizePhone(input.contactPhone);
+    // Through their personal link: it's them, a real customer, whatever they typed.
+    const [ask] = input.askId
+      ? await ctx.tx
+          .select({ id: reviewAsks.id, personId: reviewAsks.personId })
+          .from(reviewAsks)
+          .where(and(eq(reviewAsks.id, input.askId), eq(reviewAsks.workspaceId, workspaceId)))
+      : [];
     // Who it is, only when exactly one customer has that email or phone: a guess would put a stranger's words on
     // somebody's record.
-    let personId: string | null = null;
-    if (email || phone) {
+    let personId: string | null = ask?.personId ?? null;
+    if (!personId && (email || phone)) {
       const found = await ctx.tx
         .select({ id: people.id })
         .from(people)
@@ -416,15 +423,32 @@ export const reviewSubmitOwn = defineCommand({
         contactEmail: email,
         // As typed when it isn't a number we can read: the business still sees what they wrote.
         contactPhone: phone ?? (input.contactPhone?.trim() || null),
+        askId: ask?.id ?? null,
       })
       .returning({ id: reviews.id });
     if (!row) throw HfosError.forbidden();
+    // What came of the ask: the first thing they did with it stands.
+    if (ask)
+      await ctx.tx
+        .update(reviewAsks)
+        .set({
+          outcome: input.shared ? 'posted' : 'private',
+          outcomeAt: new Date(),
+          openedAt: sql`coalesce(${reviewAsks.openedAt}, now())`,
+        })
+        .where(and(eq(reviewAsks.id, ask.id), isNull(reviewAsks.outcome)));
     // Never what they wrote: the event names the stars and whether it was private, and the worker reads the rest.
     await ctx.emit({
       type: 'review.received',
       entityType: 'review',
       entityId: row.id,
-      payload: { provider: 'own', rating: input.rating, shared: input.shared, personId },
+      payload: {
+        provider: 'own',
+        rating: input.rating,
+        shared: input.shared,
+        personId,
+        askId: ask?.id ?? null,
+      },
     });
     return { reviewId: row.id };
   },

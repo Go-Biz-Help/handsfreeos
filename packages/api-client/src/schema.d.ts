@@ -17257,6 +17257,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/review_ask.save_settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Reviews → Ask for reviews: whether customers are asked for a review on their own, after which moments (a job or appointment marked done, an invoice paid, an order done, a deal won), how long after, and whether someone who hasn’t opened it gets one reminder 3 days later. Every ask opens the business’s own review page, where Google is offered to everyone.
+         * @description Risk level 2. Requires reviews.manage. Emits review_ask.settings_saved.
+         */
+        post: operations["command_review_ask_save_settings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/review_ask.send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask one customer for a review now (Ask for a review on their page): a text when they’ve agreed to texts, else an email, with their personal link to the business’s review page. Not while one to them is waiting, or within 3 days of the last.
+         * @description Risk level 2. Requires reviews.manage. Emits review_ask.created.
+         */
+        post: operations["command_review_ask_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/review_connection.connect": {
         parameters: {
             query?: never;
@@ -28391,6 +28431,26 @@ export interface paths {
          * @description Requires workspace.read.
          */
         post: operations["query_resource_list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/review_ask.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reviews → Ask for reviews: whether customers are asked for a review on their own, after which moments, how long after and with a reminder; how many asks went out, were opened and turned into a review in the last 30 days; the newest asks with who, when, how and what came of them; and why none can go yet (no web address for the review page).
+         * @description Requires records.read.
+         */
+        post: operations["query_review_ask_get"];
         delete?: never;
         options?: never;
         head?: never;
@@ -73387,6 +73447,78 @@ export interface operations {
             };
         };
     };
+    command_review_ask_save_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    settings: {
+                        delayMinutes: number;
+                        moments: ("appointment_completed" | "invoice_paid" | "order_done" | "lead_won")[];
+                        on: boolean;
+                        reminder: boolean;
+                    };
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings: {
+                            delayMinutes: number;
+                            moments: ("appointment_completed" | "invoice_paid" | "order_done" | "lead_won")[];
+                            on: boolean;
+                            reminder: boolean;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    command_review_ask_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    personId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        askId: string;
+                    };
+                };
+            };
+        };
+    };
     command_review_connection_connect: {
         parameters: {
             query?: never;
@@ -116182,6 +116314,65 @@ export interface operations {
                             name: string;
                             quantity: number;
                         }[];
+                    };
+                };
+            };
+        };
+    };
+    query_review_ask_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        blocked: "no_review_page" | null;
+                        last30: {
+                            opened: number;
+                            reviewed: number;
+                            sent: number;
+                        };
+                        recent: {
+                            channel: ("sms" | "email") | null;
+                            /** Format: date-time */
+                            dueAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            moment: "appointment_completed" | "invoice_paid" | "order_done" | "lead_won" | "by_hand";
+                            openedAt: string | null;
+                            outcome: ("posted" | "google" | "private") | null;
+                            /** Format: uuid */
+                            personId: string;
+                            personName: string;
+                            remindedAt: string | null;
+                            sentAt: string | null;
+                            skipReason: string | null;
+                            /** @enum {string} */
+                            status: "waiting" | "sent" | "skipped";
+                        }[];
+                        settings: {
+                            delayMinutes: number;
+                            moments: ("appointment_completed" | "invoice_paid" | "order_done" | "lead_won")[];
+                            on: boolean;
+                            reminder: boolean;
+                        };
                     };
                 };
             };

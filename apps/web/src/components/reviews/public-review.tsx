@@ -5,17 +5,20 @@
  * Stars first. 4 or 5: "Post on Google" when the business has a review link, and "Write it here". 1 to 3: a box to
  * tell the business privately, with a public review here and Google still offered under it. Google is never held
  * back from anybody (the owner's pick, 2026-12-04): Google forbids asking only happy customers.
+ *
+ * Through a customer's personal link (part 2) it says hello by first name, tells the business they opened it and
+ * when they went on to Google, and sends the link with what they write, so it's tied to the ask.
  */
 import { isHappy, REVIEW_PAGE_WORDS as W } from '@hfos/core';
 import { ExternalLink, Star } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Turnstile } from '@/components/booking/turnstile';
 import { Button, buttonClassName } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { TURNSTILE_SITE_KEY } from '@/lib/api/public-booking';
-import { sendReview } from '@/lib/api/public-reviews';
+import { noteAsk, sendReview } from '@/lib/api/public-reviews';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 
@@ -64,11 +67,14 @@ export function PublicReview({
   business,
   googleLink,
   botCheck,
+  ask = null,
 }: {
   site: string;
   business: string;
   googleLink: string | null;
   botCheck: { siteKey: string | null } | null;
+  /** The customer's personal link, when they came through one that checked out. */
+  ask?: { token: string; firstName: string | null } | null;
 }) {
   const [step, setStep] = useState<Step>('stars');
   const [rating, setRating] = useState(0);
@@ -81,6 +87,21 @@ export function PublicReview({
   const [botToken, setBotToken] = useState<string | null>(null);
   const [botFailed, setBotFailed] = useState(false);
   const [botReset, setBotReset] = useState(0);
+  const askToken = ask?.token ?? null;
+  const opened = useRef(false);
+
+  // Opened in the customer's browser, not by a phone's link preview: said once, from here.
+  useEffect(() => {
+    if (!askToken || opened.current) return;
+    opened.current = true;
+    noteAsk(site, askToken, 'opened');
+  }, [site, askToken]);
+
+  function toGoogle() {
+    if (askToken) noteAsk(site, askToken, 'google');
+    setDone('google');
+    setStep('done');
+  }
 
   function pick(n: number) {
     setRating(n);
@@ -104,6 +125,7 @@ export function PublicReview({
         phone: text('phone'),
         website: website || undefined,
         turnstileToken: botToken ?? undefined,
+        ask: askToken ?? undefined,
       });
       setDone(shared ? 'public' : 'private');
       setStep('done');
@@ -122,10 +144,7 @@ export function PublicReview({
       href={googleLink}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={() => {
-        setDone('google');
-        setStep('done');
-      }}
+      onClick={toGoogle}
       className={buttonClassName({ size: 'lg', className: 'w-full' })}
       data-testid="review-post-on-google"
     >
@@ -178,6 +197,11 @@ export function PublicReview({
     <div className="mx-auto w-full max-w-[480px] rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
       {step !== 'done' && (
         <>
+          {ask?.firstName ? (
+            <p className="mb-1 text-center text-[15px] text-text-2" data-testid="review-hello">
+              {W.hello(ask.firstName)}
+            </p>
+          ) : null}
           <h1 className="mb-5 text-center text-[22px] font-semibold tracking-tight">
             {W.title(business)}
           </h1>
@@ -250,10 +274,7 @@ export function PublicReview({
               target="_blank"
               rel="noopener noreferrer"
               className="block text-center text-[13px] font-medium text-accent-text"
-              onClick={() => {
-                setDone('google');
-                setStep('done');
-              }}
+              onClick={toGoogle}
             >
               {W.postOnGoogle}
             </a>
@@ -336,10 +357,7 @@ export function PublicReview({
                   rel="noopener noreferrer"
                   className="text-[13px] font-medium text-accent-text"
                   data-testid="review-private-google"
-                  onClick={() => {
-                    setDone('google');
-                    setStep('done');
-                  }}
+                  onClick={toGoogle}
                 >
                   {W.postOnGoogle}
                 </a>

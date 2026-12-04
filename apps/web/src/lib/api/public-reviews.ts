@@ -2,6 +2,9 @@
  * The business's own review page's calls to the worker's /public/review routes (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md
  * part 1). Signed out, like a form: the page is read on the server, and the review is sent from the customer's own
  * browser, so the worker's per-address limits count per customer.
+ *
+ * A customer asked for a review comes with their personal link (part 2): `ask` is its token, read with the page,
+ * sent with the review, and used to say they opened it or went on to Google.
  */
 import { notFound } from 'next/navigation';
 import { publicEnv } from '../env';
@@ -28,6 +31,8 @@ export interface PublicReviewPage {
   readonly googleLink: string | null;
   /** Cloudflare Turnstile; a null site key means this app's own (NEXT_PUBLIC_TURNSTILE_SITE_KEY). */
   readonly botCheck: { readonly siteKey: string | null } | null;
+  /** Who a personal link was for, when it checked out: only their first name, to say hello. */
+  readonly ask: { readonly firstName: string | null } | null;
 }
 
 export interface SentReview {
@@ -43,6 +48,9 @@ interface ErrorBody {
 const PAGE_CACHE: RequestInit =
   process.env.NODE_ENV === 'production' ? { next: { revalidate: 30 } } : { cache: 'no-store' };
 const pagePath = (site: string) => `/public/review/${encodeURIComponent(site)}`;
+/** A personal link's token: the ask's public reference and its signed code. */
+const ASK_TOKEN_RE = /^[0-9A-Za-z]{18}$/;
+export const isAskToken = (token: string) => ASK_TOKEN_RE.test(token);
 
 async function call<T>(path: string, init: RequestInit): Promise<T> {
   let res: Response;
@@ -64,10 +72,17 @@ async function call<T>(path: string, init: RequestInit): Promise<T> {
   return json as T;
 }
 
-/** The page, or the 404 page when there's no business at that address. */
-export async function getPublicReviewPage(site: string): Promise<PublicReviewPage> {
+/**
+ * The page, or the 404 page when there's no business at that address. With a personal link's token it's that
+ * customer's, so it isn't kept.
+ */
+export async function getPublicReviewPage(site: string, ask?: string): Promise<PublicReviewPage> {
   try {
-    return await call<PublicReviewPage>(pagePath(site), PAGE_CACHE);
+    return ask
+      ? await call<PublicReviewPage>(`${pagePath(site)}?ask=${encodeURIComponent(ask)}`, {
+          cache: 'no-store',
+        })
+      : await call<PublicReviewPage>(pagePath(site), PAGE_CACHE);
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
@@ -85,6 +100,7 @@ export const sendReview = (
     phone: string | null;
     website?: string;
     turnstileToken?: string;
+    ask?: string;
   },
 ) =>
   call<SentReview>(pagePath(site), {
@@ -93,3 +109,17 @@ export const sendReview = (
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
+
+/**
+ * Says a customer opened their personal link, or went on to Google from it. `keepalive`, so the Google one still
+ * goes as the browser leaves for Google. Nothing to show when it doesn't: it's only counting.
+ */
+export function noteAsk(site: string, ask: string, what: 'opened' | 'google'): void {
+  void fetch(`${publicEnv.workerUrl}${pagePath(site)}/ask`, {
+    cache: 'no-store',
+    method: 'POST',
+    keepalive: true,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ask, what }),
+  }).catch(() => undefined);
+}

@@ -64,6 +64,7 @@ import { meetingSettingsCheck } from './meetings/settings';
 import { appointmentTranscriptFetch, appointmentTranscriptWatch } from './meetings/transcripts';
 import { appointmentMeetingSync } from './meetings/sync';
 import { appointmentCalendarSync, calendarRefresh } from './calendar/sync';
+import { reviewAskJobs } from './reviews/asks';
 import { reviewReplyPost, reviewsSync } from './reviews/sync';
 import { CHAT_JOBS, chatUnreadFollowUp } from './chat/followup';
 import { PORTAL_JOBS, portalUnreadNotice } from './portal/replies';
@@ -648,6 +649,8 @@ export const jobs: JobMap = {
   // What customers said in public: each connected place asked on a timer, and an answer posted back.
   'reviews.sync': reviewsSync,
   'review.reply_post': reviewReplyPost,
+  // Asking for reviews on their own (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 2).
+  ...reviewAskJobs,
   'appointment.calendar_sync': appointmentCalendarSync,
   // A Zoom appointment's meeting, made, moved or deleted with it.
   'appointment.meeting_sync': appointmentMeetingSync,

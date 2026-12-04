@@ -57,9 +57,11 @@ so that they can be embedded on a website."
   invoice paid, an order delivered, a lead won), how long after (2 hours to start), text or email (text when they
   agreed to texts, else email), one reminder 3 days later if they haven't opened it, and never the same person more
   than once in 90 days (or after they've reviewed).
-- `app.review_asks`: each ask, its moment, its personal link key (hashed), when it went, was opened, and what came of
-  it (posted here, chose Google, told privately). The link is `/r/<site>/<key>`, so a review that comes through it
-  is marked a real customer.
+- `app.review_asks`: each ask, its moment, its link's public half, when it went, was opened, and what came of it
+  (posted here, chose Google, told privately). The link is `/r/<site>/<public_ref><code>`, its code signed the way a
+  booking's change-or-cancel link is (booking/links.ts), so nothing secret is kept and the reminder can rebuild it. A
+  review that comes through it is a real customer's (`reviews.ask_id`). Built that way rather than with a hashed key
+  (2026-12-04).
 - The worker arms an ask from the moment's event and sends it like a reminder (booking/deliver.ts: consent, STOP,
   quiet hours, a fixed clientId). A customer's page gets **Ask for a review** to send one now.
 

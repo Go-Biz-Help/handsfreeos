@@ -22,9 +22,10 @@
     "apps/web/src/app/app/w/[workspaceId]/forms/chats/[widgetId]/page.tsx": "a65c88548632",
     "apps/web/src/app/app/w/[workspaceId]/forms/chats/new/page.tsx": "91514aae21d7",
     "apps/web/src/app/app/w/[workspaceId]/forms/page.tsx": "53e21d6e66d4",
-    "apps/web/src/app/app/w/[workspaceId]/reviews/page.tsx": "95064ca72439",
+    "apps/web/src/app/app/w/[workspaceId]/reviews/page.tsx": "63006759ba28",
+    "apps/web/src/app/r/[site]/[key]/page.tsx": "83ae22a2e58b",
     "apps/web/src/app/r/[site]/error.tsx": "10427eb8e5f6",
-    "apps/web/src/app/r/[site]/page.tsx": "c0b2ab1e563c",
+    "apps/web/src/app/r/[site]/page.tsx": "366a0c021296",
     "apps/web/src/components/campaigns/campaign-list.tsx": "7765dfed84ec",
     "apps/web/src/components/campaigns/campaign-view.tsx": "2e002bc322b4",
     "apps/web/src/components/campaigns/email-blocks-editor.tsx": "64e4aaff404e",
@@ -68,9 +69,11 @@
     "apps/web/src/components/look/look-editor.tsx": "dea820065614",
     "apps/web/src/components/look/picture-picker.tsx": "da5decb00ff4",
     "apps/web/src/components/look/popup-embed.tsx": "fd00c665e31f",
-    "apps/web/src/components/reviews/public-review.tsx": "18f4a7dfe6f1",
+    "apps/web/src/components/reviews/public-review-page.tsx": "1428e58db0ce",
+    "apps/web/src/components/reviews/public-review.tsx": "cdff4a9d0e4e",
+    "apps/web/src/components/reviews/review-ask-card.tsx": "22144bc20062",
     "apps/web/src/components/reviews/review-page-card.tsx": "9b758f78c412",
-    "apps/web/src/components/reviews/reviews-board.tsx": "bafb4cb55e02",
+    "apps/web/src/components/reviews/reviews-board.tsx": "94c5f44b3552",
     "apps/web/src/components/settings/chat-design.tsx": "10730dd0988d",
     "apps/web/src/components/settings/chat-install.tsx": "000b8ddf3f39",
     "apps/web/src/components/settings/chat-look-parts.tsx": "dbb4fe6a8659",
@@ -722,6 +725,69 @@
       "by": "list_reviews reviewPage googleLink null; update_business reviewLink"
     },
     {
+      "path": "Reviews → Ask for reviews: the switch that turns it on",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-ask-card.tsx:96",
+      "covered": "yes",
+      "by": "read_review_ask_get settings on; do_review_ask_save_settings on a Confirm card"
+    },
+    {
+      "path": "Reviews → Ask for reviews: needs a web address first → Settings → Calendars → Booking site",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-ask-card.tsx:107",
+      "covered": "yes",
+      "by": "read_review_ask_get blocked no_review_page; the booking site's name is set with the booking site tools"
+    },
+    {
+      "path": "Reviews → Ask for reviews: Ask after (a job done, an invoice paid, an order done, a deal won)",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-ask-card.tsx:126",
+      "covered": "yes",
+      "by": "do_review_ask_save_settings moments"
+    },
+    {
+      "path": "Reviews → Ask for reviews: When (1 hour to 3 days later)",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-ask-card.tsx:143",
+      "covered": "yes",
+      "by": "do_review_ask_save_settings delayMinutes"
+    },
+    {
+      "path": "Reviews → Ask for reviews: waits until the next day after a job with Thank-you after the job on → Settings → Automations",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-ask-card.tsx:158",
+      "covered": "yes",
+      "by": "places map Reviews; Thank-you after the job is an Automations row"
+    },
+    {
+      "path": "Reviews → Ask for reviews: Remind them once, 3 days later",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-ask-card.tsx:167",
+      "covered": "yes",
+      "by": "do_review_ask_save_settings reminder"
+    },
+    {
+      "path": "Reviews → Ask for reviews: last 30 days, sent, opened, left a review or went to Google",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-ask-card.tsx:175",
+      "covered": "yes",
+      "by": "read_review_ask_get last30"
+    },
+    {
+      "path": "Reviews → Ask for reviews: the newest asks, who, what it came after, and how it went",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-ask-card.tsx:183",
+      "covered": "yes",
+      "by": "read_review_ask_get recent"
+    },
+    {
+      "path": "Reviews → Ask for reviews: a name opens that customer",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-ask-card.tsx:190",
+      "covered": "yes",
+      "by": "read_review_ask_get recent personId"
+    },
+    {
       "path": "Reviews → Google / Facebook card: the Profile or Page name, or what it reads",
       "kind": "see",
       "file": "apps/web/src/components/reviews/reviews-board.tsx:163",
@@ -886,6 +952,13 @@
       "path": "Review page → Thanks",
       "kind": "see",
       "file": "apps/web/src/components/reviews/public-review.tsx:367",
+      "covered": "person",
+      "by": "the customer’s own signed-out page"
+    },
+    {
+      "path": "Review page (a customer's personal link) → Hi and their first name",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/public-review.tsx:201",
       "covered": "person",
       "by": "the customer’s own signed-out page"
     },

@@ -12,6 +12,7 @@ import { contactAiQueries } from './contact-ai';
 import { maintenanceForPerson } from './maintenance';
 import { callRingsGet } from './call-rings';
 import { reviewQueries } from './review';
+import { reviewAskQueries } from './review-ask';
 import { relationshipQueries } from './relationship';
 import { supportAccessList } from './support-access';
 import { recordHoldQueries } from './record-hold';
@@ -521,6 +522,7 @@ export const queries: readonly QueryDef[] = [
   ...contactAiQueries,
   ...templateQueries,
   ...reviewQueries,
+  ...reviewAskQueries,
   ...relationshipQueries,
   // HandsFreeOS support let into private records (Real Estate step 4).
   supportAccessList,
@@ -620,6 +622,7 @@ export * from './maintenance';
 export * from './extension-sign-in';
 export * from './template';
 export * from './review';
+export * from './review-ask';
 export * from './migration';
 export * from './number-import';
 export * from './social';

@@ -106,6 +106,8 @@ export const SCREEN_READS = [
   'registration.get_policies',
   'registration.letter.get',
   'registration.review.get',
+  // Reviews → Ask for reviews: its settings, the last 30 days and the newest asks (the reviews plan, part 2).
+  'review_ask.get',
   'safety.alert',
   'safety.mine',
   'schedule.team',

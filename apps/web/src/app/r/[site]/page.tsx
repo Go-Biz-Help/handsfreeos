@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { PublicFrame } from '@/components/booking/public-shell';
-import { PublicReview } from '@/components/reviews/public-review';
+import { PublicReviewPage } from '@/components/reviews/public-review-page';
 import { getPublicReviewPage } from '@/lib/api/public-reviews';
 
 export async function generateMetadata({
@@ -22,27 +21,8 @@ export async function generateMetadata({
  * (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 1). Signed out, served by the worker. Kept out of search engines:
  * it's a page customers are sent to, not one to be found.
  */
-export default async function PublicReviewPage({ params }: { params: Promise<{ site: string }> }) {
+export default async function ReviewPage({ params }: { params: Promise<{ site: string }> }) {
   const { site } = await params;
   const page = await getPublicReviewPage(site);
-  return (
-    <PublicFrame
-      business={{
-        name: page.business.name,
-        phone: null,
-        phoneDisplay: null,
-        look: page.business.look ?? undefined,
-      }}
-      byline="Reviews by HandsFreeOS"
-    >
-      <div className="w-full flex-1 px-4 py-8 sm:py-14">
-        <PublicReview
-          site={page.site}
-          business={page.business.name}
-          googleLink={page.googleLink}
-          botCheck={page.botCheck}
-        />
-      </div>
-    </PublicFrame>
-  );
+  return <PublicReviewPage page={page} ask={null} />;
 }

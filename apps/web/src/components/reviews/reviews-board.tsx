@@ -12,8 +12,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { publicEnv } from '@/lib/env';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
-import type { ReviewConnectionRow, ReviewRow } from '@/lib/api/types';
+import type { ReviewAskGetOut, ReviewConnectionRow, ReviewRow } from '@/lib/api/types';
 import { useRingItem } from '@/lib/ring-item';
+import { ReviewAskCard } from './review-ask-card';
 import { ReviewPageCard } from './review-page-card';
 
 const PROVIDER_LABEL = REVIEW_SOURCE_LABEL;
@@ -44,6 +45,7 @@ export function ReviewsBoard({
   connections,
   summary,
   page,
+  asks = null,
   brandedOrigin = null,
   canManage,
   canEditLink = false,
@@ -62,6 +64,8 @@ export function ReviewsBoard({
   };
   /** The business's own review page: its pages' name and the Google link it offers; null with no name yet. */
   page: { site: string; googleLink: string | null } | null;
+  /** Ask for reviews: its settings, the last 30 days and the newest asks. Null where it isn't loaded (the demo). */
+  asks?: ReviewAskGetOut | null;
   /** Their own domain when one is serving (M17). */
   brandedOrigin?: string | null;
   canManage: boolean;
@@ -145,6 +149,7 @@ export function ReviewsBoard({
         brandedOrigin={brandedOrigin}
         canEditLink={canEditLink}
       />
+      {asks ? <ReviewAskCard workspaceId={workspaceId} asks={asks} canManage={canManage} /> : null}
       <div className="flex flex-wrap gap-3">
         {(['google', 'facebook'] as const).map((provider) => {
           const c = live.find((x) => x.provider === provider);
