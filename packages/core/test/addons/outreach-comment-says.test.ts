@@ -13,7 +13,10 @@ import {
 } from '../../src/addons/outreach/about-owner';
 import {
   aboutInPost,
+  aboutLooks,
   COMMENT_SAW_ASK,
+  NO_LOOKS,
+  pictureWordsOnly,
   POST_PICTURE_CHARS,
   POST_PICTURES_MOST,
   brochureWords,
@@ -336,7 +339,8 @@ describe('a comment shown the post’s picture, or frames of its video (decision
     // Nobody in a picture is named or guessed at, and nothing is said of how anyone looks.
     for (const told of [postSeen('photo', 1), postSeen('video', 2)]) {
       expect(told).toMatch(/Never name or guess who a person/);
-      expect(told).toMatch(/nothing of anyone’s looks, body, age, race or health/);
+      expect(told).toMatch(/nothing of anyone’s looks, clothes, hair, body, age, race or health/);
+      expect(told).toMatch(/When a person or people posing is all there is/);
     }
     // Shown nothing, everything is as it was.
     expect(comment(REEL)).toContain(POST_WORDS_ONLY);
@@ -434,5 +438,129 @@ describe('a comment shown the post’s picture, or frames of its video (decision
         saw: 'a truck stuck in the mud',
       }),
     ).toEqual([]);
+  });
+});
+
+describe('nothing about how anyone looks (decision 203)', () => {
+  // The owner, 4 Dec 2026, on an Instagram warm-up comment under a realtor's photo with no caption.
+  const BLAZER_POST =
+    'Photo by Kayai Graham | South FL Real Estate on November 19, 2026. May be an image of one or more people, suit and text.';
+
+  it('is told to every draft, a message as much as a comment, and is one of the locked rules', () => {
+    for (const platform of EVERY) {
+      expect(todayDraftSystem(platform).split('\n')).toContain(NO_LOOKS);
+      expect(todayDraftSystem(platform, { warm: true }).split('\n')).toContain(NO_LOOKS);
+      expect(todayDraftSystem(platform, { partner: true }).split('\n')).toContain(NO_LOOKS);
+    }
+    expect(NO_LOOKS).toMatch(/clothes, outfit, hair, face, smile, body/);
+    expect(NO_LOOKS).toMatch(/even as praise/);
+    expect(LOCKED_RULES.join('\n')).toMatch(/Never says anything about how someone looks/);
+    const task = warmCommentTask(startingScript('demo').warmUp, 'photo');
+    expect(task).toMatch(/never how they or anyone in it looks/);
+    expect(task).toMatch(/besides how someone looks/);
+  });
+
+  it.each([
+    'That green blazer looks so sharp',
+    'Love the blazer!',
+    'Nice suit',
+    'The suit is fire 🔥',
+    'Your new haircut looks clean',
+    'Love the hair',
+    'That smile is everything',
+    'You look great!',
+    'You’re looking sharp, Kayai',
+    'Looking sharp!',
+    'You’re stunning',
+    'Your eyes though',
+    'Love that dress on you',
+    'Dapper as always',
+    'Outfit is on point',
+  ])('drops a comment on someone’s looks: %s', (text) => {
+    expect(aboutLooks(text)).toBe(true);
+  });
+
+  it.each([
+    'Congrats on the new shop, the storefront looks great!',
+    'That kitchen came out so clean',
+    'That venue looks dope!',
+    'Congrats on closing that one, Kayai',
+    'When you look at the numbers, a reminder fixes most of it',
+    'If you’re looking for a CRM, I can show you ours',
+    'Pick whatever suits your team best',
+    'Your body of work speaks for itself',
+    'That fresh coat of paint looks great',
+    'Your ties to the town show in every listing',
+    'Put yourself in their shoes for a minute',
+    'Most missed follow-ups die in the first two days',
+    'That made me smile',
+  ])('keeps one that isn’t: %s', (text) => {
+    expect(aboutLooks(text)).toBe(false);
+  });
+
+  it('drops the owner’s comment, and every other on a looks-only post', () => {
+    expect(
+      realComments(['That green blazer looks so sharp'], {
+        post: BLAZER_POST,
+        about: 'suit',
+        warm: true,
+        shown: true,
+        saw: 'a woman in a green blazer',
+      }),
+    ).toEqual([]);
+    expect(
+      realComments(['Congrats on the new listing!', 'Love the blazer!'], {
+        post: 'Just listed in Coral Springs! 4 bed, 3 bath.',
+        about: 'Just listed in Coral Springs',
+        warm: true,
+      }),
+    ).toEqual(['Congrats on the new listing!']);
+  });
+
+  it.each([
+    BLAZER_POST,
+    'Photo shared by Sam Lee on March 3, 2026 tagging @brightbooks. May be an image of 2 people and outdoors.',
+    'Photo by Sam Lee in Miami, Florida on June 1, 2026. May be a close-up of 1 person, smiling.',
+    'May be an image of 1 person, smiling',
+    'No photo description available.',
+  ])('knows the network’s own words for a picture: %s', (post) => {
+    expect(pictureWordsOnly(post)).toBe(true);
+    // Not shown the picture, those words are all there is: no comment.
+    expect(
+      realComments(['Congrats on the new place!'], { post, about: 'image', warm: true }),
+    ).toEqual([]);
+    expect(
+      realComments(['A shared inbox fixes most missed follow-ups'], {
+        post,
+        about: '',
+        warm: false,
+      }),
+    ).toEqual([]);
+  });
+
+  it.each([
+    'Just closed on this one! Photo by Sam Lee on March 3, 2026.',
+    'May be an image of 2 people and text that says ‘JUST SOLD’.',
+    'Finally got the new roof on the shop!',
+    '',
+  ])('leaves alone words someone wrote: %s', (post) => {
+    expect(pictureWordsOnly(post)).toBe(false);
+  });
+
+  it('still lets a comment shown the picture be about what’s in it, the person’s looks aside', () => {
+    expect(
+      realComments(['Congrats on the sale, Kayai!'], {
+        post: BLAZER_POST,
+        about: '',
+        warm: true,
+        shown: true,
+        saw: 'a sold sign in front of a house',
+      }),
+    ).toEqual(['Congrats on the sale, Kayai!']);
+  });
+
+  it('tells a comment not shown the picture that the network’s list is nothing to react to', () => {
+    expect(POST_WORDS_ONLY).toMatch(/only the network’s list of what its picture shows/);
+    expect(comment(BLAZER_POST)).toContain(POST_WORDS_ONLY);
   });
 });

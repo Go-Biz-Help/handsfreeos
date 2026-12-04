@@ -29,11 +29,24 @@
  * `POST_WORDS_ONLY`), and a comment may be about what's seen: it says what (`COMMENT_SAW_ASK`, `sawSomething`) in
  * place of copying words out. Nothing of what it was shown is kept. With nothing shown, everything above holds as it
  * was.
+ *
+ * **Nothing about how anyone looks (decision 203, the owner, 4 Dec 2026, on "That green blazer looks so sharp" under a
+ * realtor's photo: "don’t really want it to compliment people’s appearance").** Every draft is told so (`NO_LOOKS`),
+ * a comment that does it anyway goes (`aboutLooks`), and a post whose words are only the network's own list of what
+ * its picture shows ("May be an image of one or more people, suit and text") gets no comment unless the AI is shown
+ * the picture (`pictureWordsOnly`): that list is all it would have, and a person in it is all there'd be to praise.
  */
 
 /** What a comment's AI is told it has of the post. */
 export const POST_WORDS_ONLY =
-  'Under <post> are only the post’s words: its caption, or what the network says its picture shows. You can’t see its picture or its video, so never write as if you had.';
+  'Under <post> are only the post’s words: its caption, or what the network says its picture shows. You can’t see its picture or its video, so never write as if you had. When the words are only the network’s list of what its picture shows (“Photo by … May be an image of one or more people, suit and text”), there’s nothing real to react to: write no drafts.';
+
+/**
+ * Nothing about how anyone looks (decision 203): every draft is told it, a message as much as a comment. What someone
+ * wears, their hair, face or body is never what the owner remarks on, even as praise.
+ */
+export const NO_LOOKS =
+  'Never say anything about how anyone looks: their clothes, outfit, hair, face, smile, body, weight or age (“That blazer looks sharp”, “Love the hair”, “You look great”), even as praise. Talk about what they do, made, sold, built or said instead.';
 
 /** What the extension took of a post: its picture, or frames of its video. */
 export const POST_LOOK_KINDS = ['photo', 'video'] as const;
@@ -46,14 +59,18 @@ export const POST_PICTURE_CHARS = 400_000;
 export const POST_PHOTO_WIDTH = 768;
 export const POST_FRAME_WIDTH = 512;
 
+/** What a comment shown the post is told of the people in it (decisions 166 and 203). */
+const SEEN_PEOPLE =
+  'Never name or guess who a person in it is, and say nothing of anyone’s looks, clothes, hair, body, age, race or health. When a person or people posing is all there is, with nothing they did, made or said to react to, write no drafts.';
+
 /**
  * What a comment's AI is told it has of the post when it's shown its picture, or frames of its video (decision 166),
  * in place of `POST_WORDS_ONLY`.
  */
 export const postSeen = (kind: PostLookKind, count: number): string =>
   kind === 'photo'
-    ? 'Before this you’re shown the post’s picture, as anyone who opens the post sees it. Under <post> are the post’s words: its caption, or what the network says the picture shows. React to what’s really there, in the picture or in the words, and never to anything that’s in neither. Never name or guess who a person in the picture is, and say nothing of anyone’s looks, body, age, race or health.'
-    : `Before this you’re shown ${count === 1 ? 'one frame' : `${count} frames`} from the post’s video, in order. Under <post> are the post’s words: its caption. You saw only ${count === 1 ? 'that moment' : 'those moments'}: you haven’t heard its sound or watched the rest, so never write as if you had, and never quote what anyone in it says. React to what’s really there, in what you’re shown or in the words, and never to anything that’s in neither. Never name or guess who a person in it is, and say nothing of anyone’s looks, body, age, race or health.`;
+    ? `Before this you’re shown the post’s picture, as anyone who opens the post sees it. Under <post> are the post’s words: its caption, or what the network says the picture shows. React to what’s really there, in the picture or in the words, and never to anything that’s in neither. ${SEEN_PEOPLE}`
+    : `Before this you’re shown ${count === 1 ? 'one frame' : `${count} frames`} from the post’s video, in order. Under <post> are the post’s words: its caption. You saw only ${count === 1 ? 'that moment' : 'those moments'}: you haven’t heard its sound or watched the rest, so never write as if you had, and never quote what anyone in it says. React to what’s really there, in what you’re shown or in the words, and never to anything that’s in neither. ${SEEN_PEOPLE}`;
 
 /**
  * What a comment's AI is asked beside `COMMENT_ABOUT_ASK` when it's shown the post: what it sees there that the
@@ -217,11 +234,86 @@ export function realComments(
     readonly saw?: string | null;
   },
 ): string[] {
+  // Only the network's own list of what its picture shows, and not shown it: nothing real to react to (decision 203).
+  if (told.shown !== true && pictureWordsOnly(told.post)) return [];
   const pointsAt =
     aboutInPost(told.about, told.post) || (told.shown === true && sawSomething(told.saw));
   if (told.warm && !pointsAt) return [];
   const known = !!told.aboutOwner?.trim();
   return drafts.filter(
-    (d) => !saysNothing(d) && !brochureWords(d) && (known || !told.warm || !claimsTheSame(d)),
+    (d) =>
+      !saysNothing(d) &&
+      !brochureWords(d) &&
+      !aboutLooks(d) &&
+      (known || !told.warm || !claimsTheSame(d)),
   );
 }
+
+const MONTHS =
+  '(?:January|February|March|April|May|June|July|August|September|October|November|December)';
+
+/**
+ * What a network writes of a post's picture on its own, when nobody wrote words for it: Instagram's "Photo by Kayai
+ * Graham | South FL Real Estate on November 19, 2026." (or "Photo shared by …", "… in Miami, Florida on …", "…
+ * tagging @sam."), Facebook's and Instagram's "May be an image of one or more people, suit and text." and Facebook's
+ * "No photo description available.". A list that carries the post's own words ("… and text that says 'Just sold!'")
+ * isn't one: those words stay.
+ */
+const NETWORK_SAYS = new RegExp(
+  [
+    String.raw`\b(?:photo|video|reel|image|post)s?\s+(?:shared\s+)?by\s+.{1,160}?\s+on\s+${MONTHS}\s+\d{1,2},\s+\d{4}(?:\s+tagging\s+[^.]{1,300})?\.?`,
+    String.raw`\bmay\s+be\s+(?:an?\s+)?(?:image|graphic|illustration|video|screenshot|meme|cartoon|close-up|selfie|black-and-white\s+image)\b(?:(?!\bthat\s+says\b)[^.])*\.?`,
+    String.raw`\bno\s+photo\s+description\s+available\.?`,
+  ].join('|'),
+  'giu',
+);
+
+/**
+ * Whether a post's words are only what the network says of its picture (`NETWORK_SAYS`): nothing anyone wrote, so
+ * a comment from them alone would be about the list ("suit", "one or more people") and nothing the person said.
+ */
+export function pictureWordsOnly(text: string): boolean {
+  const rest = text.replace(NETWORK_SAYS, ' ');
+  return rest !== text && !/[\p{L}\p{N}]/u.test(rest);
+}
+
+/** What people wear: said of a person ("your blazer", "that suit looks", "love the dress"), it's their looks. */
+const WORN = String.raw`(?:outfits?|blazers?|jackets?|coats?|dress(?:es)?|gowns?|shirts?|t-?shirts?|hoodies?|sweaters?|suits?|ties?|bow\s+ties?|scarf|scarves|heels|sneakers|shoes|boots|jewelry|jewellery|earrings|necklaces?|bracelets?|sunglasses|glasses|shades|lipstick|makeup|nails|lashes|brows|eyebrows)`;
+/** Hair and a smile: "that smile", "love the hair". */
+const HAIR = String.raw`(?:hair|haircut|hairstyle|hairdo|beard|smile|curls|braids|locs)`;
+/** The rest of a person, said only after "your", "her", "his" or "their": "your eyes", "her style". */
+const BODY = String.raw`(?:eyes|face|skin|body|figure|physique|legs|arms|abs|teeth|glow|look|looks|style|tan)`;
+/** The few words that may sit between: a colour, or "new". "That green blazer", "your new haircut". */
+const TRIM = String.raw`(?:new|nice|green|blue|red|black|white|pink|yellow|orange|purple|gr[ae]y|brown|navy|gold|silver|plaid|striped|custom|matching|fancy|classic|little|big|bright|dark|light|cute|sharp|fresh)`;
+/** Where a word above is a figure of speech: "the body of work", "your ties to the town", "the dress code". */
+const NOT_WORN = String.raw`(?!\s+(?:of|at|for|to|into|with|between|code|together)\b)`;
+const GAP = String.raw`(?:${TRIM}\s+){0,2}`;
+
+/**
+ * The plainest ways a comment remarks on how someone looks (decision 203): what they wear, their hair, their smile
+ * or their body, said of them ("That green blazer looks so sharp", "Love the hair", "You look great", "Looking
+ * sharp!"). "When you look at the numbers", "whatever suits your team", "your body of work" and "a fresh coat of
+ * paint" aren't.
+ */
+const LOOKS = new RegExp(
+  [
+    // "your blazer", "her new haircut", "his smile", "your eyes": never "in their shoes".
+    String.raw`(?<!\b(?:in|on)\s)\b(?:your|ur|her|his|their)\s+${GAP}(?:${WORN}|${HAIR}|${BODY})\b${NOT_WORN}`,
+    // "That green blazer looks so sharp", "the suit is fire", "that smile is everything".
+    String.raw`\b(?:that|this|the|those|these)\s+${GAP}(?:${WORN}|${HAIR})\b${NOT_WORN}\s+(?:is|are|was|looks?|looking|came\s+out|goes)\b`,
+    // "Love the blazer", "Nice suit", "sharp jacket", "great smile".
+    String.raw`\b(?:love|loving|nice|great|cool|sharp|fresh|dope|fire|clean|killer|sick|cute|beautiful|gorgeous|stylish|classy|fly)\s+(?:(?:the|that|this|those|these)\s+)?${GAP}(?:${WORN}|${HAIR})\b${NOT_WORN}`,
+    // "You look great", "you’re looking sharp": never "when you look at", "if you’re looking for".
+    String.raw`\b(?:you|u)(?:\s+|['’]re\s+|\s+are\s+)(?:look|looked|looking|looks)\b(?!\s+(?:at|for|into|back|over|through|up|around|forward|to|ahead|out|like\s+you)\b)`,
+    // "You’re stunning", "you are so photogenic".
+    String.raw`\byou(?:['’]re|\s+are|r)\s+(?:so\s+|looking\s+|absolutely\s+|really\s+)?(?:beautiful|gorgeous|handsome|cute|stunning|sexy|glowing|radiant|photogenic|stylish|dapper|fashionable)\b`,
+    // "Looking sharp!" as the comment's start.
+    String.raw`^\W*looking\s+(?:so\s+|real\s+|really\s+)?(?:sharp|fresh|good|great|fly|dapper|stylish|classy|amazing|beautiful|gorgeous|clean|dope|cute)\b`,
+    // Words only ever said of how someone looks.
+    String.raw`\b(?:handsome|dapper|well[- ]dressed|sharp[- ]dressed|photogenic|fashionable|ootd|outfits?|haircut|hairstyle|hairdo|physique)\b`,
+  ].join('|'),
+  'iu',
+);
+
+/** Whether a drafted comment remarks on how someone looks (`NO_LOOKS`, decision 203). */
+export const aboutLooks = (text: string): boolean => LOOKS.test(text.trim());
