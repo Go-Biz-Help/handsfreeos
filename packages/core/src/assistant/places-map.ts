@@ -876,15 +876,17 @@ export const APP_PLACES: readonly AppPlace[] = [
   },
   {
     label: 'Reviews',
-    what: 'Google and Facebook reviews, and answering them',
+    what: 'Reviews from the business’s own review page, Google and Facebook, what customers told it privately, and answering them',
     where: ['Reviews'],
     onScreen: [
+      'Your review page: its link with Copy and Open, and a QR code to download (the link is set by the booking site’s name in Settings → Calendars → Booking site; Google shows on it once Review link is set in Settings → Workspace)',
       'Google and Facebook: Connect; once connected, Read again (the refresh button) and Disconnect (the unplug button), and a red line when reviews stopped coming in',
       'Sign in again is a red badge, not a button: press Disconnect, then Connect',
-      'Average stars, and a filter for the unanswered ones',
-      'Each review: Answer (a Facebook review has Answer on Facebook instead)',
+      'Average stars, a filter for the unanswered ones, and one for what customers told you privately',
+      'Each review: Answer (a Facebook review has Answer on Facebook instead); one told privately is marked Told you privately, with their phone and email to get back to them',
     ],
     howTo: [
+      'Get reviews on your own page: Reviews, Copy the link under Your review page (or download its QR code) and send it to customers',
       'Answer a review: Reviews, press Answer on it, write, then Answer',
       'Sign Google in again: Reviews, press Disconnect on Google’s card, then Connect',
       'Ask customers for reviews: Workflows, New workflow, the recipe Appointment follow-up + review; the link it sends is Review link on Settings → Workspace',
@@ -893,9 +895,10 @@ export const APP_PLACES: readonly AppPlace[] = [
       'asking for reviews from this page (a workflow does it)',
       'editing or deleting an answer once it’s posted',
       'answering a Facebook review here (that’s done on Facebook)',
+      'answering what someone told privately (get back to them by phone or email; a task to do it is made when it comes in)',
     ],
     canChange: [
-      'answer a Google review (it’s public)',
+      'answer a Google review, or one on your own review page (both are public)',
       'read Google or Facebook again now',
       'stop reading one (disconnect); the reviews already here stay',
     ],

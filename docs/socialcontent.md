@@ -52,6 +52,7 @@ offered to nobody; staff give it to a business from Admin → Businesses.
 | OpenAI's photo-style pictures                            | `apps/worker/src/pictures.ts`                                                                                          |
 | How its pictures look: logo, fonts, layouts (shared)     | `picture-look.ts` and `design-names.ts` (pure); `20261027037400_socialcontent_picture_look.sql`                        |
 | Fixing a picture's words, and words on your own photo    | the worker's `socialcontent/content.ts` (`redrawPicturesNow`, `ownPhotoWordsNow`); `draw.ts` (`drawLogo`, `stampLogo`) |
+| One of Your pictures on a post, for the Assistant        | the worker's `socialcontent/content.ts` (`fromPicturesNow`)                                                            |
 | The Calendar page and a post's sheet                     | `calendar-page.tsx` and `post-sheet.tsx` in the web's folder                                                           |
 | Posting: where a post goes, its words as they go up      | `calendar.ts` (`placesFor`, `postText`, `POSTING`)                                                                     |
 | Posting: next post due, how it went, Post it now, Redo   | `ops/posting.ts`; `supabase/migrations/20261027025100_socialcontent_posting.sql`                                       |
@@ -343,7 +344,10 @@ Part 8 (decisions 13 to 20). The business's own posts, written by the AI from th
     that list and before and after pages left out; they now draw it.
   - **Your own**: **Add your photo** uploads to the post's files, and **From Your pictures** picks one from the
     business's library (Settings → Workspace → Your pictures) and keeps a copy of it on the post the same way, so a
-    finished design saved there can be a post's picture. A video post needs the person's own video: they
+    finished design saved there can be a post's picture. The Assistant does the same with
+    `socialcontent_add_your_picture` (`socialcontent.content.from_pictures`, the worker's `fromPicturesNow`): the
+    worker copies the library's WebP onto the post's files and puts it after its pictures, or in their place with
+    `instead`, as Your own. It refuses while the post's pictures are being made. A video post needs the person's own video: they
     record it from the script and add it with **Add your video** (up to 25 MB, core's most for a file), which takes
     the place of one it had (part 10). Core's files take MP4, QuickTime and WebM videos for this (`ATTACHMENT_TYPES`,
     and the attachments bucket from `20261027025150_attachments_take_videos.sql`).

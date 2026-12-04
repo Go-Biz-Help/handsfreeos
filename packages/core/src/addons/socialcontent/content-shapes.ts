@@ -669,8 +669,8 @@ export const ContentPicturedInput = z.object({
   workspaceId: uuid,
   postId: uuid,
   state: z.enum(['waiting', 'making', 'made', 'failed']),
-  /** How it's made now, when that changed (Make a photo instead). */
-  way: z.enum(['design', 'photo']).optional(),
+  /** How it's made now, when that changed (Make a photo instead), or `own` for one of Your pictures put on it. */
+  way: PictureWay.optional(),
   /** The pictures it made, in order: they replace the AI's earlier ones. */
   fileIds: z.array(uuid).max(CALENDAR.picturesMost).optional(),
   design: z.record(z.string(), z.unknown()).nullable().optional(),

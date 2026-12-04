@@ -235,20 +235,22 @@ export const reviewReplyPost: JobHandler = async (ctx) => {
     rows<{
       external_id: string;
       reply_body: string | null;
-      connection_id: string;
-      provider: 'google' | 'facebook';
+      connection_id: string | null;
+      provider: 'google' | 'facebook' | 'own';
     }>(
       tx,
       sql`select external_id, reply_body, connection_id::text as connection_id, provider::text as provider
           from app.reviews where id = ${reviewId}::uuid and workspace_id = ${scope.workspaceId}`,
     ),
   );
-  if (!row?.reply_body) return;
+  // A review on the business's own page has no place to post to: its answer shows on the business's website.
+  if (!row?.reply_body || !row.connection_id || row.provider === 'own') return;
+  const connectionId = row.connection_id;
   const [c] = await asWorker(ctx.db, scope, (tx) =>
-    tx.select().from(reviewConnections).where(eq(reviewConnections.id, row.connection_id)),
+    tx.select().from(reviewConnections).where(eq(reviewConnections.id, connectionId)),
   );
   if (!c || !usable(c) || !c.externalAccountId) return;
-  const provider = ctx.reviews.providers[row.provider];
+  const provider = ctx.reviews.providers[c.provider];
   if (!provider.canReply || !provider.reply) return;
   const call = session(ctx, scope, c, provider);
   await call((token) =>

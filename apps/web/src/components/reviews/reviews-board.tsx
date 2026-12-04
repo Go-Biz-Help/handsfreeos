@@ -1,5 +1,6 @@
 'use client';
-import { RefreshCw, Star, ThumbsDown, ThumbsUp, Unplug } from 'lucide-react';
+import { REVIEW_SOURCE_LABEL } from '@hfos/core';
+import { Lock, Mail, Phone, RefreshCw, Star, ThumbsDown, ThumbsUp, Unplug } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
@@ -13,8 +14,9 @@ import { publicEnv } from '@/lib/env';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
 import type { ReviewConnectionRow, ReviewRow } from '@/lib/api/types';
 import { useRingItem } from '@/lib/ring-item';
+import { ReviewPageCard } from './review-page-card';
 
-const PROVIDER_LABEL = { google: 'Google', facebook: 'Facebook' } as const;
+const PROVIDER_LABEL = REVIEW_SOURCE_LABEL;
 
 function Stars({ rating }: { rating: number }) {
   return (
@@ -41,7 +43,10 @@ export function ReviewsBoard({
   reviews,
   connections,
   summary,
+  page,
+  brandedOrigin = null,
   canManage,
+  canEditLink = false,
   opened = null,
 }: {
   workspaceId: string;
@@ -53,8 +58,15 @@ export function ReviewsBoard({
     recommended: number;
     notRecommended: number;
     unanswered: number;
+    privateFeedback: number;
   };
+  /** The business's own review page: its pages' name and the Google link it offers; null with no name yet. */
+  page: { site: string; googleLink: string | null } | null;
+  /** Their own domain when one is serving (M17). */
+  brandedOrigin?: string | null;
   canManage: boolean;
+  /** Whether this person may set the review link in Settings → Workspace. */
+  canEditLink?: boolean;
   /** The review a notification is about (`?review=`): brought into view and ringed. Null for none. */
   opened?: string | null;
 }) {
@@ -64,7 +76,7 @@ export function ReviewsBoard({
   useLiveRefresh(['review', 'review_connection']);
   const [busy, setBusy] = useState<string | null>(null);
   const [answering, setAnswering] = useState<string | null>(null);
-  const [onlyUnanswered, setOnlyUnanswered] = useState(false);
+  const [show, setShow] = useState<'all' | 'unanswered' | 'private'>('all');
 
   async function call(key: string, fn: () => Promise<unknown>, ok: string) {
     setBusy(key);
@@ -111,16 +123,28 @@ export function ReviewsBoard({
             body: { workspaceId, reviewId: review.id, body },
           }),
         ),
-      'Answered. It goes out to where people read it.',
+      review.provider === 'own' ? 'Answered.' : 'Answered. It goes out to where people read it.',
     );
     setAnswering(null);
   }
 
   const live = connections.filter((c) => c.status !== 'disconnected');
-  const shown = onlyUnanswered ? reviews.filter((r) => !r.replyBody) : reviews;
+  const shown =
+    show === 'unanswered'
+      ? reviews.filter((r) => !r.replyBody && r.shared)
+      : show === 'private'
+        ? reviews.filter((r) => !r.shared)
+        : reviews;
 
   return (
     <div className="space-y-4">
+      <ReviewPageCard
+        workspaceId={workspaceId}
+        site={page?.site ?? null}
+        googleLink={page?.googleLink ?? null}
+        brandedOrigin={brandedOrigin}
+        canEditLink={canEditLink}
+      />
       <div className="flex flex-wrap gap-3">
         {(['google', 'facebook'] as const).map((provider) => {
           const c = live.find((x) => x.provider === provider);
@@ -212,12 +236,12 @@ export function ReviewsBoard({
         })}
       </div>
 
-      {summary.total > 0 && (
+      {summary.total + summary.privateFeedback > 0 && (
         <Card className="flex flex-wrap items-center gap-x-6 gap-y-2 p-3 text-[13px]">
           {summary.averageRating !== null && (
             <span className="flex items-center gap-2">
               <Stars rating={Math.round(summary.averageRating)} />
-              <strong>{summary.averageRating.toFixed(1)}</strong> on Google
+              <strong>{summary.averageRating.toFixed(1)}</strong> average
             </span>
           )}
           {summary.recommended + summary.notRecommended > 0 && (
@@ -230,10 +254,21 @@ export function ReviewsBoard({
           {summary.unanswered > 0 && (
             <Button
               size="sm"
-              variant={onlyUnanswered ? 'secondary' : 'ghost'}
-              onClick={() => setOnlyUnanswered((v) => !v)}
+              variant={show === 'unanswered' ? 'secondary' : 'ghost'}
+              onClick={() => setShow((v) => (v === 'unanswered' ? 'all' : 'unanswered'))}
             >
               {summary.unanswered} unanswered
+            </Button>
+          )}
+          {summary.privateFeedback > 0 && (
+            <Button
+              size="sm"
+              variant={show === 'private' ? 'secondary' : 'ghost'}
+              onClick={() => setShow((v) => (v === 'private' ? 'all' : 'private'))}
+              data-testid="reviews-private-filter"
+            >
+              <Lock className="size-3.5" aria-hidden />
+              {summary.privateFeedback} told you privately
             </Button>
           )}
         </Card>
@@ -241,11 +276,13 @@ export function ReviewsBoard({
 
       {shown.length === 0 && (
         <Card className="p-6 text-center text-[13px] text-text-2">
-          {live.length === 0
-            ? 'Connect Google or Facebook and what customers said shows up here. Nothing is copied — they stay where people read them.'
-            : onlyUnanswered
-              ? 'Every one of them has an answer.'
-              : 'Nothing yet. New reviews arrive within the hour.'}
+          {show === 'unanswered'
+            ? 'Every one of them has an answer.'
+            : show === 'private'
+              ? 'Nobody has told you anything privately.'
+              : live.length === 0
+                ? 'Send your review page to customers, or connect Google or Facebook, and what customers said shows up here.'
+                : 'Nothing yet. New Google and Facebook reviews arrive within the hour.'}
         </Card>
       )}
 
@@ -270,11 +307,40 @@ export function ReviewsBoard({
               </span>
             )}
             <Badge variant="gray">{PROVIDER_LABEL[review.provider]}</Badge>
+            {!review.shared && (
+              <Badge variant="pending" data-testid="review-private">
+                <Lock className="size-3" aria-hidden /> Told you privately
+              </Badge>
+            )}
             <span className="text-[12px] text-text-2">
               {new Date(review.postedAt).toLocaleDateString()}
             </span>
           </div>
           {review.body && <p className="text-[14px] leading-relaxed">{review.body}</p>}
+          {/* How to get back to them: only the team sees these, and only from the business's own page. */}
+          {(review.contactPhone || review.contactEmail) && (
+            <div
+              className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]"
+              data-testid="review-contact"
+            >
+              {review.contactPhone && (
+                <a
+                  href={`tel:${review.contactPhone}`}
+                  className="inline-flex items-center gap-1.5 font-medium text-accent-text"
+                >
+                  <Phone className="size-3.5" aria-hidden /> {review.contactPhone}
+                </a>
+              )}
+              {review.contactEmail && (
+                <a
+                  href={`mailto:${review.contactEmail}`}
+                  className="inline-flex items-center gap-1.5 font-medium text-accent-text"
+                >
+                  <Mail className="size-3.5" aria-hidden /> {review.contactEmail}
+                </a>
+              )}
+            </div>
+          )}
 
           {review.replyBody ? (
             <div
@@ -309,6 +375,7 @@ export function ReviewsBoard({
             )
           ) : (
             !review.canReply &&
+            review.shared &&
             review.url && (
               // Facebook answers a recommendation as a comment on the story behind it, which its API will
               // not let an app post. A link out beats a box that quietly fails.

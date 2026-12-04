@@ -6,9 +6,10 @@
  * takes nothing away from Google either. No token ever reaches a browser: the sign-in happens on the
  * worker, and everything here only ever names a place and a state.
  */
-import { randomBytes, createHash } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
-import { reviewConnections, reviews } from '@hfos/db/schema';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { people, reviewConnections, reviews } from '@hfos/db/schema';
+import { normalizePhone } from '../crm/phone';
 import { HfosError } from '../errors';
 import { requireHuman } from '../kernel/actor';
 import { defineCommand } from '../kernel/define';
@@ -20,9 +21,14 @@ import {
   ReviewConnectionOutput,
   ReviewDisconnectInput,
   ReviewFailInput,
+  ReviewHideInput,
   ReviewReplyInput,
   ReviewReplyOutput,
+  ReviewShowInput,
+  ReviewSubmitOwnInput,
+  ReviewSubmitOwnOutput,
   ReviewSyncNowInput,
+  ReviewVisibilityOutput,
 } from '../schemas/review';
 
 const inWorkspace = (i: { workspaceId: string }) => ({
@@ -284,7 +290,7 @@ export const reviewConnectionSyncNow = defineCommand({
 export const reviewReply = defineCommand({
   name: 'review.reply',
   description:
-    'Answer a review where people will read it. The words are kept here first and posted after, so a provider having a bad morning delays the answer rather than losing it.',
+    'Answer a review where people will read it. The words are kept here first and posted after, so a provider having a bad morning delays the answer rather than losing it. An answer to a review on the business’s own page is kept here and shows under it on the business’s website.',
   risk: 2,
   input: ReviewReplyInput,
   output: ReviewReplyOutput,
@@ -296,7 +302,11 @@ export const reviewReply = defineCommand({
     // An answer that can't be posted would sit here looking sent: Facebook doesn't let apps answer, and a
     // connection that has lost its sign-in has nothing to post with.
     const [found] = await ctx.tx
-      .select({ provider: reviews.provider, status: reviewConnections.status })
+      .select({
+        provider: reviews.provider,
+        shared: reviews.shared,
+        status: reviewConnections.status,
+      })
       .from(reviews)
       .leftJoin(reviewConnections, eq(reviewConnections.id, reviews.connectionId))
       .where(and(eq(reviews.id, input.reviewId), eq(reviews.workspaceId, workspaceId)));
@@ -304,12 +314,23 @@ export const reviewReply = defineCommand({
       throw HfosError.notFound(
         'That review isn’t there anymore. It may have been taken down where it was posted. Refresh Reviews and try again.',
       );
-    if (found.provider !== 'google')
+    if (found.provider === 'facebook')
       throw HfosError.conflict(
         'Facebook doesn’t let apps answer reviews, so this one is answered on Facebook itself.',
         'review_not_answerable',
       );
-    if (found.status !== 'connected' && found.status !== 'needs_attention')
+    // Told privately: there's nowhere public to answer it. The way back to them is their email or phone.
+    if (found.provider === 'own' && !found.shared)
+      throw HfosError.conflict(
+        'This was told to you privately, so there’s nowhere public to answer it. Get back to them by email or phone, from the details beside it on Reviews.',
+        'review_not_answerable',
+      );
+    // An answer to a review on the business's own page is kept here and shows under it on the business's website.
+    if (
+      found.provider === 'google' &&
+      found.status !== 'connected' &&
+      found.status !== 'needs_attention'
+    )
       throw HfosError.conflict(
         found.status === 'pending'
           ? 'Google is still connecting, so this answer can’t go up yet. Finish signing in to Google on Reviews, then answer it.'
@@ -336,6 +357,155 @@ export const reviewReply = defineCommand({
   },
 });
 
+/** Contact details as typed on a signed-out page: trimmed, and only when they look like what they claim to be. */
+const EMAIL_LIKE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const cleanEmail = (v: string | null): string | null => {
+  const t = v?.trim().toLowerCase() ?? '';
+  return t && EMAIL_LIKE.test(t) ? t : null;
+};
+
+export const reviewSubmitOwn = defineCommand({
+  name: 'review.submit_own',
+  description:
+    'Worker: a customer left a review on the business’s own review page, or told it privately (low stars). Kept as an own review; matched to the customer when their email or phone belongs to exactly one.',
+  risk: 1,
+  input: ReviewSubmitOwnInput,
+  output: ReviewSubmitOwnOutput,
+  permission: 'reviews.manage',
+  scope: inWorkspace,
+  emits: ['review.received'],
+  actors: ['system'],
+  async handler(ctx, input) {
+    const workspaceId = ctx.scope.workspaceId!;
+    const email = cleanEmail(input.contactEmail);
+    const phone = normalizePhone(input.contactPhone);
+    // Who it is, only when exactly one customer has that email or phone: a guess would put a stranger's words on
+    // somebody's record.
+    let personId: string | null = null;
+    if (email || phone) {
+      const found = await ctx.tx
+        .select({ id: people.id })
+        .from(people)
+        .where(
+          and(
+            eq(people.workspaceId, workspaceId),
+            isNull(people.archivedAt),
+            or(
+              ...(email ? [sql`${people.email} = ${email}::extensions.citext`] : []),
+              ...(phone ? [eq(people.phoneE164, phone)] : []),
+            ),
+          ),
+        )
+        .limit(2);
+      if (found.length === 1) personId = found[0]!.id;
+    }
+    const body = input.body?.trim() || null;
+    const [row] = await ctx.tx
+      .insert(reviews)
+      .values({
+        workspaceId,
+        connectionId: null,
+        provider: 'own',
+        externalId: randomUUID(),
+        authorName: input.authorName?.trim() || null,
+        rating: input.rating,
+        body,
+        postedAt: new Date(),
+        personId,
+        shared: input.shared,
+        contactEmail: email,
+        // As typed when it isn't a number we can read: the business still sees what they wrote.
+        contactPhone: phone ?? (input.contactPhone?.trim() || null),
+      })
+      .returning({ id: reviews.id });
+    if (!row) throw HfosError.forbidden();
+    // Never what they wrote: the event names the stars and whether it was private, and the worker reads the rest.
+    await ctx.emit({
+      type: 'review.received',
+      entityType: 'review',
+      entityId: row.id,
+      payload: { provider: 'own', rating: input.rating, shared: input.shared, personId },
+    });
+    return { reviewId: row.id };
+  },
+});
+
+export const reviewHide = defineCommand({
+  name: 'review.hide',
+  description:
+    'Keep a review written on the business’s own review page off its website, with why: spam, rude, not about the business, someone’s private details, or not a real customer. The review stays here for the team, and Show puts it back. Honest bad reviews stay up: hiding them breaks the FTC’s rules.',
+  risk: 2,
+  input: ReviewHideInput,
+  output: ReviewVisibilityOutput,
+  permission: 'reviews.manage',
+  scope: inWorkspace,
+  emits: ['review.hidden'],
+  async handler(ctx, input) {
+    const workspaceId = ctx.scope.workspaceId!;
+    const [found] = await ctx.tx
+      .select({ provider: reviews.provider, hiddenAt: reviews.hiddenAt })
+      .from(reviews)
+      .where(and(eq(reviews.id, input.reviewId), eq(reviews.workspaceId, workspaceId)));
+    if (!found)
+      throw HfosError.notFound('That review isn’t there anymore. Refresh Reviews and try again.');
+    if (found.provider !== 'own')
+      throw HfosError.conflict(
+        found.provider === 'google'
+          ? 'Google’s reviews stay on Google, so they can’t be hidden from here.'
+          : 'Facebook’s reviews stay on Facebook, so they can’t be hidden from here.',
+        'review_not_hideable',
+      );
+    await ctx.tx
+      .update(reviews)
+      .set({
+        hiddenAt: found.hiddenAt ?? new Date(),
+        hiddenReason: input.reason,
+        hiddenBy: requireHuman(ctx).userId,
+      })
+      .where(and(eq(reviews.id, input.reviewId), eq(reviews.workspaceId, workspaceId)));
+    await ctx.emit({
+      type: 'review.hidden',
+      entityType: 'review',
+      entityId: input.reviewId,
+      payload: { reason: input.reason },
+    });
+    return { reviewId: input.reviewId };
+  },
+});
+
+export const reviewShow = defineCommand({
+  name: 'review.show',
+  description: 'Put a hidden review from the business’s own review page back on its website.',
+  risk: 1,
+  input: ReviewShowInput,
+  output: ReviewVisibilityOutput,
+  permission: 'reviews.manage',
+  scope: inWorkspace,
+  emits: ['review.shown'],
+  async handler(ctx, input) {
+    const [row] = await ctx.tx
+      .update(reviews)
+      .set({ hiddenAt: null, hiddenReason: null, hiddenBy: null })
+      .where(
+        and(
+          eq(reviews.id, input.reviewId),
+          eq(reviews.workspaceId, ctx.scope.workspaceId!),
+          eq(reviews.provider, 'own'),
+        ),
+      )
+      .returning({ id: reviews.id });
+    if (!row)
+      throw HfosError.notFound('That review isn’t there anymore. Refresh Reviews and try again.');
+    await ctx.emit({
+      type: 'review.shown',
+      entityType: 'review',
+      entityId: row.id,
+      payload: {},
+    });
+    return { reviewId: row.id };
+  },
+});
+
 export const reviewCommands = [
   reviewConnectionConnect,
   reviewConnectionActivate,
@@ -343,4 +513,7 @@ export const reviewCommands = [
   reviewConnectionDisconnect,
   reviewConnectionSyncNow,
   reviewReply,
+  reviewSubmitOwn,
+  reviewHide,
+  reviewShow,
 ] as const;

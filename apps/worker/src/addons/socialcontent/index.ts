@@ -21,6 +21,8 @@ import {
   CALENDAR_JOB,
   FILL_ACTION,
   fillCalendarNow,
+  FROM_PICTURES_ACTION,
+  fromPicturesNow,
   makePictureNow,
   OWN_PHOTO_ACTION,
   ownPhotoWordsNow,
@@ -238,5 +240,6 @@ export const socialcontentAddonWorker: AddonWorkerModule = {
     [PICTURE_ACTION]: makePictureNow,
     [REDRAW_ACTION]: redrawPicturesNow,
     [OWN_PHOTO_ACTION]: ownPhotoWordsNow,
+    [FROM_PICTURES_ACTION]: fromPicturesNow,
   },
 };

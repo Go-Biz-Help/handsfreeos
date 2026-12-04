@@ -17337,6 +17337,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/review.hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep a review written on the business’s own review page off its website, with why: spam, rude, not about the business, someone’s private details, or not a real customer. The review stays here for the team, and Show puts it back. Honest bad reviews stay up: hiding them breaks the FTC’s rules.
+         * @description Risk level 2. Requires reviews.manage. Emits review.hidden.
+         */
+        post: operations["command_review_hide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/review.reply": {
         parameters: {
             query?: never;
@@ -17347,10 +17367,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Answer a review where people will read it. The words are kept here first and posted after, so a provider having a bad morning delays the answer rather than losing it.
+         * Answer a review where people will read it. The words are kept here first and posted after, so a provider having a bad morning delays the answer rather than losing it. An answer to a review on the business’s own page is kept here and shows under it on the business’s website.
          * @description Risk level 2. Requires reviews.manage. Emits review.replied.
          */
         post: operations["command_review_reply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/review.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a hidden review from the business’s own review page back on its website.
+         * @description Risk level 1. Requires reviews.manage. Emits review.shown.
+         */
+        post: operations["command_review_show"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28387,7 +28427,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reviews from the connected Google Business Profile and Facebook Page, newest first, with what the whole of it looks like and which ones nobody has answered.
+         * Reviews from the connected Google Business Profile and Facebook Page and from the business’s own review page, newest first, with what the whole of it looks like, which ones nobody has answered, and what customers told the business privately.
          * @description Requires records.read.
          */
         post: operations["query_review_list"];
@@ -73495,6 +73535,40 @@ export interface operations {
             };
         };
     };
+    command_review_hide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    reason: "spam" | "rude" | "not_about_us" | "private_info" | "not_a_customer";
+                    /** Format: uuid */
+                    reviewId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reviewId: string;
+                    };
+                };
+            };
+        };
+    };
     command_review_reply: {
         parameters: {
             query?: never;
@@ -73506,6 +73580,38 @@ export interface operations {
             content: {
                 "application/json": {
                     body: string;
+                    /** Format: uuid */
+                    reviewId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reviewId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_review_show: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
                     /** Format: uuid */
                     reviewId: string;
                     /** Format: uuid */
@@ -116148,8 +116254,10 @@ export interface operations {
                     before?: string;
                     /** @default 50 */
                     limit?: number;
+                    /** @default false */
+                    privateOnly?: boolean;
                     /** @enum {string} */
-                    provider?: "google" | "facebook";
+                    provider?: "google" | "facebook" | "own";
                     /** @default false */
                     unansweredOnly?: boolean;
                     /** Format: uuid */
@@ -116177,27 +116285,37 @@ export interface operations {
                             /** @enum {string} */
                             status: "pending" | "connected" | "needs_attention" | "disconnected";
                         }[];
+                        page: {
+                            googleLink: string | null;
+                            site: string;
+                        } | null;
                         reviews: {
                             authorName: string | null;
                             authorPhotoUrl: string | null;
                             body: string | null;
                             canReply: boolean;
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            hiddenAt: string | null;
+                            hiddenReason: ("spam" | "rude" | "not_about_us" | "private_info" | "not_a_customer") | null;
                             /** Format: uuid */
                             id: string;
                             personId: string | null;
                             /** Format: date-time */
                             postedAt: string;
                             /** @enum {string} */
-                            provider: "google" | "facebook";
+                            provider: "google" | "facebook" | "own";
                             rating: number | null;
                             replyBody: string | null;
                             replyPostedAt: string | null;
                             sentiment: ("positive" | "negative") | null;
+                            shared: boolean;
                             url: string | null;
                         }[];
                         summary: {
                             averageRating: number | null;
                             notRecommended: number;
+                            privateFeedback: number;
                             recommended: number;
                             total: number;
                             unanswered: number;
