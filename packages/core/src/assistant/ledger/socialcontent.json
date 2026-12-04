@@ -1945,7 +1945,7 @@
       "gap": "A picture from Your pictures becomes a post’s picture only in the person’s browser, which fetches it and uploads a copy to the post’s files. The Assistant can’t put one of Your pictures on a post.",
       "fix": "A command in Content Creator that asks the worker to copy a picture from Your pictures onto a post’s files, then keeps it as the post’s picture; the Assistant runs it on a Confirm card. It goes with part 4 of HANDSFREEOS_DESIGN_STUDIO_IMPLEMENTATION_PLAN.md, where the Assistant learns to keep a design as a picture.",
       "status": "fixed",
-      "pr": null
+      "pr": 934
     }
   ]
 }
