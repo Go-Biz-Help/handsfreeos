@@ -131,10 +131,28 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
     },
   },
   /**
+   * The personal API token only (2026-12-03). Pipedrive's sign-in needs a Marketplace app, and a token reaches
+   * the one company it was made in. It sees what its person may see, so an admin's is the one to use.
+   */
+  pipedrive: {
+    blurb:
+      'People, organizations, deals, leads, activities, notes, products and files, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'API token',
+      hint: 'In Pipedrive: your **profile picture** → **Personal preferences** → **API**, and copy your personal API token. Use an admin’s, so everybody’s records come across.',
+      account: null,
+      reach:
+        'A token reaches one Pipedrive company. Moving several? Connect each one with its own token, then choose where each one lands.',
+    },
+  },
+  /**
    * The key and the account's own API address, both on one screen in ActiveCampaign (2026-12-03). The key sees
    * what its user sees, so it is an admin's that brings everything.
    */
   activecampaign: {
+    blurb:
+      'Contacts, accounts, deals, tags, lists, tasks, notes and custom fields, counted before anything moves.',
     signIn: null,
     token: {
       label: 'API key',
