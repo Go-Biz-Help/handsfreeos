@@ -17,6 +17,7 @@
 import { rows, sql } from '@hfos/db/client';
 import { defineQuery } from '../kernel/define';
 import { walletSpeaks } from '../money/wallet-gate';
+import { DEFAULT_AI_IDEAS_DAILY_CAP_CENTS } from '../addons/ideas';
 import { decodeCursor, encodeCursor } from '../kernel/pagination';
 import {
   DEFAULT_AI_DAILY_LIMIT_CENTS,
@@ -146,9 +147,16 @@ export const walletGet = defineQuery({
       ctx.tx,
       sql`select limit_cents, spent_cents from private.ai_spend_today(${ws}::uuid)`,
     );
+    // Of that, what the add-ons' AIs spent on ideas, under its own cap (the add-on teamwork plan, section 8).
+    const [ideas] = await rows<{ cap_cents: number | string; spent_cents: number | string }>(
+      ctx.tx,
+      sql`select cap_cents, spent_cents from private.ai_ideas_spend_today(${ws}::uuid)`,
+    );
     const aiToday = {
       aiDailyLimitCents: Number(ai?.limit_cents ?? DEFAULT_AI_DAILY_LIMIT_CENTS),
       aiSpentTodayCents: Math.round(Number(ai?.spent_cents ?? 0)),
+      aiIdeasDailyCapCents: Number(ideas?.cap_cents ?? DEFAULT_AI_IDEAS_DAILY_CAP_CENTS),
+      aiIdeasSpentTodayCents: Math.round(Number(ideas?.spent_cents ?? 0)),
     };
     // A business that has never spent anything has no row, and one that is not on the wallet yet is told the
     // same thing for the same reason: nothing has happened here. "Nothing yet" rather than a scary zero.

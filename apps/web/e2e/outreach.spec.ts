@@ -98,6 +98,7 @@ test('an owner builds a playbook a step at a time, with answers that tag people 
     'Results',
     'Playbooks',
     'Settings',
+    'AI ideas',
   ]);
   await page.keyboard.press('Escape');
   await openOutreachPage(page, 'Playbooks');

@@ -72,6 +72,12 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'addon.dismiss_suggestion': {},
   'addon.mark_news_seen': {},
   'addon_alert.acknowledge': {},
+  // Ideas from add-ons' AIs (the add-on teamwork plan, round 2): Home's card and each add-on's AI ideas page.
+  'addon_idea.yes': {
+    about:
+      'ideaId from read_addon_idea_list. Runs what the idea’s yesWhat says, as the person, then marks it done; an idea with no yesWhat is only marked Got it. Say what it will do before asking.',
+  },
+  'addon_idea.not_now': { about: 'ideaId from read_addon_idea_list.' },
   'attention.cancel_auto': {},
   'attention.mark_done': {},
   'attention.restore': {},
@@ -306,6 +312,8 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   },
   'onboarding.set_enabled': {},
   'addon.save_my_settings': {},
+  // Each add-on's AI ideas switch, in its settings (the add-on teamwork plan, round 2).
+  'addon.set_ideas': {},
   'addon.vote': {},
   'addon.unvote': {},
   // Paid add-ons (20261027028500): turned off at the end of what's paid, or kept after all.
@@ -330,6 +338,7 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   },
   // ---- Settings → Billing & Usage ----
   'wallet.set_ai_limit': {},
+  'wallet.set_ai_ideas_cap': {},
   'wallet.top_up': { warning: 'This charges the card on file now.' },
   'wallet.forget_card': { warning: 'Automatic top-up goes off with it.' },
   // ---- Settings → Texting & calls ----
@@ -1039,6 +1048,7 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
     { tool: 'update_auto_topup', field: 'addDollars' },
   ],
   'usage.ai_limit': [{ tool: 'do_wallet_set_ai_limit', field: 'aiDailyLimitCents' }],
+  'usage.ai_ideas_cap': [{ tool: 'do_wallet_set_ai_ideas_cap', field: 'aiIdeasDailyCapCents' }],
   // Buying a seat is on Stripe's page (founding.buy is on the Never list); renewing is the business's switch.
   'usage.founding': [{ tool: 'do_founding_set_renewing', field: 'renewing' }],
   // One card list for the plan and the balance (20261027023600): a new card is typed on Stripe's page, which only the

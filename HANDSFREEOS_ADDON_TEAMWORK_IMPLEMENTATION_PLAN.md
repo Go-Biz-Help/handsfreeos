@@ -199,8 +199,8 @@ Each round is its own PR; any migration goes on the hosted database before its P
 
 1. **Foundations** (built): `shares` and each add-on's `brief`, consuming another add-on's events, `takesAsks` and
    asking another add-on through the kernel; the rule changes and their tests.
-2. **Ideas**: `app.addon_ideas`, the Home card, the Ideas list on the web, the per-add-on switch, the $1 cap and the
-   `ideas` usage source, and Ask HandsFreeOS's `list_ideas`.
+2. **Ideas** (built): `app.addon_ideas`, the Home card, the Ideas list on the web, the per-add-on switch, the $1 cap
+   and the `ideas` usage source, and Ask HandsFreeOS's `list_ideas` (`read_addon_idea_list`, with Yes and Not now).
 3. **The add-on AI runner**: `brain`, event and morning looks, inside work alone, the privacy rule, the limits.
 4. **Hand-offs** between AIs.
 5. **Ask HandsFreeOS's `ask_addon_ai`**.
@@ -226,3 +226,11 @@ Small calls made while writing this up, each easy to change:
   looks, not its help (section 5).
 - Ideas about to go out to everyone wait behind a staff switch until all six add-ons' AIs are built (round 7).
 - The starting limits in section 8.
+- Round 2: Home's ideas card is a card of its own beside Home's other add-on cards, not an Action Center item, so a
+  private idea never rides the phone's copy of the Action Center; Not now is how one is cleared.
+- Round 2: each add-on's Ideas list is core's page, "AI ideas", last among the add-on's own pages in the menu (Content
+  Creator already has an Ideas page of its own, for posts).
+- Round 2: until the AIs' `brain.suggests` exists (round 3), Yes may run any command of the add-on's own, or one
+  another add-on takes asks for, that a person runs and that is risk 3 at most.
+- Round 2: an idea is seen by people who hold the add-on's brief permission (`<id>.use` for all six); turning an
+  add-on's ideas off keeps the ones already left, which people still answer or let expire.

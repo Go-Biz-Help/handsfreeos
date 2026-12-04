@@ -183,6 +183,7 @@ test('an add-on put in a group pops its pages out from its own row there, beside
     'Coordinate',
     'Vendors',
     'Deal settings',
+    'AI ideas',
   ]);
   await pages.getByRole('link', { name: 'Vendors' }).click();
   await expect(page).toHaveURL(new RegExp(`/app/w/${workspaceId}/a/realestate/vendors$`));

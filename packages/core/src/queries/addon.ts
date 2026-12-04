@@ -349,6 +349,14 @@ export function addonQueries(catalog: Catalog) {
       if (mine?.state !== 'enabled') throw HfosError.addonInactive(m);
       const permission = m.settings?.permission ?? 'addons.manage';
       const sees = (ctx.scope.workspacePermissions ?? []).includes(permission);
+      const manages = (ctx.scope.workspacePermissions ?? []).includes('addons.manage');
+      const [ideas] = manages
+        ? await rows<{ ideas_on: boolean }>(
+            ctx.tx,
+            sql`select ideas_on from app.addon_installations
+                where workspace_id = ${input.workspaceId}::uuid and addon_id = ${m.id}`,
+          )
+        : [];
       const [own] = await ctx.tx
         .select({ settings: addonUserSettings.settings })
         .from(addonUserSettings)
@@ -371,6 +379,7 @@ export function addonQueries(catalog: Catalog) {
             )
           : null,
         mySettings: own?.settings ?? {},
+        ideasOn: ideas ? ideas.ideas_on : null,
       };
     },
   });
