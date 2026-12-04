@@ -6,9 +6,12 @@ import type { CrmSourceAdapter } from '@hfos/core/server';
 import { createActiveCampaignAdapter } from './activecampaign';
 import { createCloseAdapter } from './close';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
+import { createFreshsalesAdapter } from './freshsales';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
 import { createHousecallProAdapter } from './housecall-pro';
+import { createKeapAdapter } from './keap';
 import { createPipedriveAdapter } from './pipedrive';
+import { createZohoAdapter, type ZohoConfig } from './zoho';
 
 export interface MigrationAdapters {
   get(system: string): CrmSourceAdapter | undefined;
@@ -21,6 +24,8 @@ export interface AdapterConfig {
   /** Off locally and in tests: every source is then the stand-in, so nothing reaches a real account. */
   readonly live: boolean;
   readonly goHighLevel: GoHighLevelConfig;
+  /** Zoho CRM's OAuth client (api-console.zoho.com). Left unset, Zoho's sign-in says it isn't set up. */
+  readonly zoho?: ZohoConfig;
 }
 
 export function createMigrationAdapters(config: AdapterConfig): MigrationAdapters {
@@ -36,9 +41,17 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
     ['housecall_pro', createHousecallProAdapter()],
+    // Keap connects with a key the owner pastes, so it needs nothing from the worker's settings.
+    ['keap', createKeapAdapter()],
     ['pipedrive', createPipedriveAdapter()],
     // A pasted API URL and key, one account each: nothing to configure on the server.
     ['activecampaign', createActiveCampaignAdapter()],
+    // A pasted address and API key: nothing to configure here.
+    ['freshsales', createFreshsalesAdapter()],
+    [
+      'zoho',
+      createZohoAdapter(config.zoho ?? { clientId: '', clientSecret: '', configured: false }),
+    ],
     // A pasted API key, one Close organization each: nothing to configure on the server.
     ['close', createCloseAdapter()],
   ]);

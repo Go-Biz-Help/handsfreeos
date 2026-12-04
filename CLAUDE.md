@@ -91,8 +91,9 @@ Every refusal a person can read explains the problem and, when anything can be d
   - A new add-on starts in `development`, offered to nobody.
 - **Build on core's records.** Keep things as records of kinds the add-on manages, tied to customers with relationships. Timelines, tasks, files and search then work on them unchanged. Use its own tables only when records won't do: in schema `addon_<id>`, with `private.addon_table_policies()`.
 - **Every operation goes through the kernel** (`defineAddonCommand`, `defineAddonQuery`), which refuses an add-on's work wherever it isn't on. Queue work with `scheduleAddonJob`, so turning the add-on off cancels it.
-- **An add-on never touches another one, and core never points into one.**
-  - An add-on hears about the business through events declared in its manifest.
+- **Add-ons work together only through the kernel, and core never points into one** (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md).
+  - An add-on hears about the business, and other add-ons, through events declared in its manifest.
+  - It reads another's `shares` (every add-on shares a `<id>.brief`) with `askAddonQuery`, and asks it for a change on its `takesAsks` with `askAddonCommand`. Never import another add-on's code (`test/addons/boundaries.test.ts` checks) or read its tables.
   - Nothing in `app` or `platform` has a foreign key into `addon_<id>`; the catalogue test checks.
   - Only `apps/web/src/addons/registry.ts` imports an add-on's web folder; lint checks.
   - Pages open through `addonPage`, and panels on core's pages through `<AddonSlot>`.

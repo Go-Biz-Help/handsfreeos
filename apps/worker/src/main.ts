@@ -60,6 +60,11 @@ const migrationAdapters = createMigrationAdapters({
     clientSecret: env.goHighLevelClientSecret ?? '',
     configured: !!env.goHighLevelClientId && !!env.goHighLevelClientSecret,
   },
+  zoho: {
+    clientId: env.zohoClientId ?? '',
+    clientSecret: env.zohoClientSecret ?? '',
+    configured: !!env.zohoClientId && !!env.zohoClientSecret,
+  },
 });
 // Whoever runs HandsFreeOS is a support admin at every start, so losing the last admin row locks nobody out.
 await ensurePlatformOwners(handle.db, env.platformOwnerEmails, log);

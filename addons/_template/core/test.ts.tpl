@@ -6,6 +6,7 @@ import {
   addonAiIssues,
   addonModuleIssues,
   addonSearchIssues,
+  addonTeamworkIssues,
   commands,
   manifestIssues,
   queries,
@@ -32,5 +33,9 @@ describe('__NAME__', () => {
 
   it('answers searches only as core runs them', () => {
     expect(addonSearchIssues([__CONST__Server])).toEqual([]);
+  });
+
+  it('shares a brief, and works with other add-ons only through the kernel', () => {
+    expect(addonTeamworkIssues([__CONST__Server])).toEqual([]);
   });
 });

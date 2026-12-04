@@ -1,7 +1,8 @@
 /**
  * Add-ons never reach into each other, and the rest of the code reaches an add-on only through its layer's list
  * (docs/addon-architecture.md). An add-on works with others through core — their events, core's records, the
- * kernel — never by importing their code, so one can be turned off or taken out without breaking another. Outside
+ * kernel, what they share and the asks they take (`addons/together.ts`) — never by importing their code, so one can
+ * be turned off or taken out without breaking another. Outside
  * the add-ons' folders, only the lists that register them import them: core's catalogue and module list, the
  * worker's module list, the web's registry, and an add-on's own pages.
  *
