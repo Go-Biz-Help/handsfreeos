@@ -7,6 +7,7 @@ import { createActiveCampaignAdapter } from './activecampaign';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
 import { createFreshsalesAdapter } from './freshsales';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
+import { createHousecallProAdapter } from './housecall-pro';
 import { createPipedriveAdapter } from './pipedrive';
 
 export interface MigrationAdapters {
@@ -34,6 +35,7 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   }
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
+    ['housecall_pro', createHousecallProAdapter()],
     ['pipedrive', createPipedriveAdapter()],
     // A pasted API URL and key, one account each: nothing to configure on the server.
     ['activecampaign', createActiveCampaignAdapter()],

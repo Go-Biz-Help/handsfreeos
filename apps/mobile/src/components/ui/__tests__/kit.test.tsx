@@ -326,7 +326,10 @@ describe('Sheet', () => {
           },
         } as unknown as EmitterSubscription;
       });
-      const send = async (name: 'keyboardWillShow' | 'keyboardWillHide', height: number) => {
+      const send = async (
+        name: 'keyboardWillShow' | 'keyboardWillHide' | 'keyboardWillChangeFrame',
+        height: number,
+      ) => {
         await act(async () => {
           for (const fn of heard[name] ?? [])
             fn({
@@ -370,6 +373,20 @@ describe('Sheet', () => {
         await k.send('keyboardWillHide', 0);
         expect(padding()).toBe(24);
         expect(content().props.scrollEnabled).toBe(false);
+      } finally {
+        k.spy.mockRestore();
+      }
+    });
+
+    // The owner, 4 Dec: the HandsFreeOS keyboard comes up at one height and settles at its own a moment later.
+    it('rises again as a keyboard from an app settles at its own height', async () => {
+      const k = keyboard();
+      try {
+        await render(note(jest.fn()));
+        await k.send('keyboardWillShow', 291);
+        expect(padding()).toBe(303);
+        await k.send('keyboardWillChangeFrame', 382);
+        expect(padding()).toBe(394);
       } finally {
         k.spy.mockRestore();
       }
