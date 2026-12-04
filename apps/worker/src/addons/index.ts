@@ -10,6 +10,8 @@
  * - **Its jobs** carry the add-on and its generation (scheduleAddonJob); the job runner cancels one whose add-on is
  *   off or was reinstalled since, before it runs (jobs.ts), as the webhook runner sets aside what arrives for an
  *   add-on that is off (deliveries.ts).
+ * - **Its AI**, for an add-on with a `brain`: core's looks, when what it watches for happens and each morning
+ *   (./brain, the add-on teamwork plan's round 3).
  *
  * Everything is built from the catalogue and the worker modules given (the real ones here; the tests' own over
  * their made-up catalogue), and a module that doesn't match its manifest stops the worker starting.
@@ -37,6 +39,7 @@ import { ADDON_WORKER_MODULES } from './modules';
 import { ADDON_ALERT_JOBS, addonAlertNotifyJob } from './alerts';
 import { ADDON_JOBS, ADDON_SWEEP_KEY, addonReconcileKey, scheduleAddonJob } from './queue';
 import { addonReconcileJob, addonSweepJob } from './reconcile';
+import { addonBrainWorker } from './brain';
 import type { AddonJobHandler, AddonWorkerModule } from './types';
 
 export { ADDON_JOBS, ADDON_SWEEP_KEY, addonReconcileKey, scheduleAddonJob } from './queue';
@@ -204,6 +207,7 @@ export function addonWorker(catalog: Catalog, modules: readonly AddonWorkerModul
   const issues = addonWorkerModuleIssues(catalog, modules);
   if (issues.length > 0)
     throw new Error(`Add-on worker modules can't be registered:\n${issues.join('\n')}`);
+  const brains = addonBrainWorker(catalog);
 
   /** A person moved an add-on: its reconcile, now (or straight after the one running). */
   const onMoved: EventHandler = async (ctx) => {
@@ -327,13 +331,17 @@ export function addonWorker(catalog: Catalog, modules: readonly AddonWorkerModul
       for (const t of new Set(Object.values(ADDON_MOVE_EVENTS)))
         out[t] = [...handlersFor(out, t), onMoved];
       for (const [t, ids] of subscribedBy) out[t] = [...handlersFor(out, t), fanOut(t, ids)];
+      for (const [t, ids] of brains.wokenBy) out[t] = [...handlersFor(out, t), brains.wake(t, ids)];
       return out;
     },
+    /** Each business's morning look for the add-on AIs that are on (one of BUSINESS_PLANNERS). */
+    planMornings: brains.planMornings,
     jobs: {
       [ADDON_JOBS.reconcile]: addonReconcileJob(catalog, modules),
       [ADDON_JOBS.deliver]: deliver,
       [ADDON_JOBS.sweep]: addonSweepJob,
       [ADDON_ALERT_JOBS.notify]: addonAlertNotifyJob(catalog),
+      ...brains.jobs,
       ...Object.fromEntries(
         modules.flatMap((m) =>
           Object.entries(m.jobs ?? {}).map(([kind, handler]) => [kind, addonJob(m, handler)]),
@@ -347,6 +355,7 @@ export function addonWorker(catalog: Catalog, modules: readonly AddonWorkerModul
 const real = addonWorker(ADDON_CATALOG, ADDON_WORKER_MODULES);
 export const withAddons = real.withAddons;
 export const addonJobs: JobMap = real.jobs;
+export const ensureAddonAiMornings = real.planMornings;
 
 /** The hourly sweep exists exactly once; its first pass an hour after the worker starts. */
 export async function ensureAddonSweep(tx: Tx, runAt: Date): Promise<void> {

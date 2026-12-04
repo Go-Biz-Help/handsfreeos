@@ -647,6 +647,10 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
       'order is every add-on id, first to last, as read_addon_offer_list lists them; promoted ones stay at the top whatever their place.',
   },
   'addon_offer.promote': {},
+  'addon_offer.set_ai': {
+    warning:
+      'On, its AI starts looking around every business where the add-on is on and its ideas are, spending up to each one’s money for ideas.',
+  },
   'ai_provider.set_mode': {},
   'own_business.set': {},
   'phone_listener.set': {},

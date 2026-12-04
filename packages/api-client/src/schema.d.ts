@@ -357,6 +357,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/addon_offer.set_ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: let one add-on’s AI look around and leave ideas in every business where the add-on is on and its ideas are (on true), or hold it everywhere (false). Only add-ons with an AI of their own can be turned on. Ideas already left stay.
+         * @description Risk level 3. Requires platform.addons.manage. Emits platform.addon_ai_switched.
+         */
+        post: operations["command_addon_offer_set_ai"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/addon_offer.set_selling": {
         parameters: {
             query?: never;
@@ -21267,7 +21287,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Staff: every built add-on in the order the Add-ons page lists them (promoted first), with who can add it (hidden, on sale, stopped selling), its monthly and yearly price, free trial, sale, badge, its price as businesses see it, and how many businesses use it, are in a trial, pay (and yearly), owe a payment or have it free, with what the payers bring in a month.
+         * Staff: every built add-on in the order the Add-ons page lists them (promoted first), with who can add it (hidden, on sale, stopped selling), its monthly and yearly price, free trial, sale, badge, its price as businesses see it, and how many businesses use it, are in a trial, pay (and yearly), owe a payment or have it free, with what the payers bring in a month, and whether its AI (if it has one) is held or on.
          * @description Requires platform.addons.manage.
          */
         post: operations["query_addon_offer_list"];
@@ -30370,6 +30390,37 @@ export interface operations {
                         addonId: string;
                         businesses: number;
                         priceMoved: ("paid" | "free") | null;
+                    };
+                };
+            };
+        };
+    };
+    command_addon_offer_set_ai: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    addonId: string;
+                    on: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        addonId: string;
+                        changed: boolean;
+                        on: boolean;
                     };
                 };
             };
@@ -82860,6 +82911,7 @@ export interface operations {
                     "application/json": {
                         addons: {
                             addonId: string;
+                            aiOn: boolean;
                             badge: string | null;
                             changedAt: string | null;
                             changedBy: string | null;
@@ -82874,6 +82926,7 @@ export interface operations {
                                 trial: number;
                                 yearly: number;
                             };
+                            hasAi: boolean;
                             monthlyCents: number | null;
                             name: string;
                             position: number;

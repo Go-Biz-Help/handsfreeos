@@ -229,6 +229,20 @@ export const ADDON_OFFER_WORDS = {
   unpromotedSaid: (name: string) => `${name} is no longer promoted.`,
   orderSaved: 'The order is saved.',
   empty: 'HandsFreeOS has no add-ons built yet.',
+
+  // Its AI (the add-on teamwork plan): held until staff turn it on, for every business at once.
+  ai: 'Its AI',
+  aiDetail: (on: boolean) =>
+    on
+      ? 'Looks around each business that has it and leaves ideas.'
+      : 'Held: it looks nowhere until you turn it on.',
+  aiLabel: (name: string, on: boolean) => (on ? `Hold ${name}’s AI` : `Turn on ${name}’s AI`),
+  confirmAiOnTitle: (name: string) => `Turn on ${name}’s AI everywhere?`,
+  confirmAiOn:
+    'Its AI starts looking around every business that has this add-on, each morning and when things happen, and leaves ideas on Home. Each look comes out of that business’s money for ideas (up to $1 a day unless they change it).',
+  confirmAiOnButton: 'Turn it on',
+  aiSaid: (name: string, on: boolean) =>
+    on ? `${name}’s AI is on for every business that has it.` : `${name}’s AI is held everywhere.`,
 } as const;
 
 /** One price line as a business sees it before adding it, or "Free". */

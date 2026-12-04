@@ -30,6 +30,7 @@ import { ensureWebsiteRescan } from '../automations/health';
 import { ensureMaintenance } from '../automations/maintenance';
 import { ensureReengage } from '../automations/reengage';
 import { ensureTasksToday } from '../reminders/tasks-today';
+import { ensureAddonAiMornings } from '../addons';
 import { ensureDigests, sendAttentionDigest } from './digest';
 import { settle, type SettleCause, type SettleOutcome } from './settle';
 import { isUuid, subjectRefOf } from './subjects';
@@ -90,6 +91,9 @@ export const BUSINESS_PLANNERS: readonly BusinessPlanner[] = [
   ensureMaintenance,
   ensureEvening,
   ensureWebsiteRescan,
+  // The add-ons' AIs' morning looks at 6:30 AM, only while one is on (the add-on teamwork plan, round 3). Looked up
+  // when it runs, since the add-ons' worker loads after this list.
+  (tx, businesses, now) => ensureAddonAiMornings(tx, businesses, now),
 ];
 
 /** Hourly: every business has its sweep (new ones get theirs within the next hour). */

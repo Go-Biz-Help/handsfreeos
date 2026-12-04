@@ -614,6 +614,7 @@ export const {
   setSelling: addonOfferSetSelling,
   arrange: addonOfferArrange,
   promote: addonOfferPromote,
+  setAi: addonOfferSetAi,
 } = addonOfferCommands(ADDON_CATALOG);
 export { addonOfferCommands } from './addon-offer';
 
@@ -1425,6 +1426,7 @@ export const commands: readonly CommandDef[] = [
   addonOfferSetSelling,
   addonOfferArrange,
   addonOfferPromote,
+  addonOfferSetAi,
   // An add-on's accounts at other services (round five).
   addonConnectionSave,
   addonConnectionDisconnect,
