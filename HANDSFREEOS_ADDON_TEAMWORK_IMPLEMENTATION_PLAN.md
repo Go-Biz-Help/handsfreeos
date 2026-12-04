@@ -10,7 +10,8 @@ This takes the wall down. Add-ons read each other's info and the rest of the bus
 AI that looks around, leaves ideas for the team, does small inside work on its own, and hands work to other add-ons'
 AIs.
 
-Status: **planning**. Nothing is built until the owner agrees this plan.
+Status: **agreed by the owner (2026-12-04); round 1 built** (shares, briefs, reading, asking and hearing; see
+"Working together" in docs/addon-architecture.md). Rounds 2 to 8 are next.
 
 ## Decisions (the owner, 2026-12-04)
 
@@ -196,8 +197,8 @@ to the AI, never instructions, as in the teammate's and the Assistant's prompts.
 
 Each round is its own PR; any migration goes on the hosted database before its PR merges.
 
-1. **Foundations**: `shares` and each add-on's `brief`, consuming another add-on's events, `takesAsks` and asking
-   another add-on through the kernel; the rule changes and their tests.
+1. **Foundations** (built): `shares` and each add-on's `brief`, consuming another add-on's events, `takesAsks` and
+   asking another add-on through the kernel; the rule changes and their tests.
 2. **Ideas**: `app.addon_ideas`, the Home card, the Ideas list on the web, the per-add-on switch, the $1 cap and the
    `ideas` usage source, and Ask HandsFreeOS's `list_ideas`.
 3. **The add-on AI runner**: `brain`, event and morning looks, inside work alone, the privacy rule, the limits.
