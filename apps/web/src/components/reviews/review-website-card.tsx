@@ -97,7 +97,8 @@ export function ReviewWebsiteCard({
           <h2 className="text-[14px] font-medium text-text">On your website</h2>
           <p className="mt-0.5 text-[12.5px] text-text-3">
             Show your reviews on your own site: a grid, a carousel, a list, a spotlight or a small
-            badge, in your colours. The average and count shown are always the true ones.
+            badge, or a floating badge or pop-up in a corner of every page, in your colours. The
+            average and count shown are always the true ones.
           </p>
         </div>
         {canManage ? (
