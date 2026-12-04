@@ -434,6 +434,18 @@ describe('answer drafts', () => {
     expect(s.reviews.fake.replies().some((r) => r.body.includes('Lena'))).toBe(false);
     // Years-old ones brought across when Google was connected get none.
     expect(named(got, 'Dave Smith').replyDraft).toBeNull();
+    // A new one tells the add-ons too (a 5-star one can become a post, docs/socialcontent.md); old ones don't.
+    const told = await rows<{ entity_id: string; payload: Record<string, unknown> }>(
+      admin(),
+      sql`select entity_id::text, payload from app.events
+          where workspace_id = ${workspaceId}::uuid and event_type = 'review.received'`,
+    );
+    expect(told.find((t) => t.entity_id === lena.id)?.payload).toMatchObject({
+      provider: 'google',
+      rating: 5,
+      shared: true,
+    });
+    expect(told.some((t) => t.entity_id === named(got, 'Dave Smith').id)).toBe(false);
     // The business's own AI use, on its own line.
     const [used] = await rows<{ n: number }>(
       admin(),

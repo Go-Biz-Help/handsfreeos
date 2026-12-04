@@ -29,6 +29,10 @@ and the parts still to come are in `HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md`.
   and emits `review.received`. The worker (`onReviewReceived`, `apps/worker/src/handlers/reviews.ts`) then:
   - for a public one, sends the low-star alerts the Assistant set up (`alertOnReview`);
   - for a private one, makes a task, due today, to get back to them, with their words, phone and email.
+- A new Google or Facebook review the hourly read brings, posted in the last 3 days, emits `review.received` too
+  (`review.arrived`, system only, from `apps/worker/src/reviews/sync.ts`), so add-ons hear of every new review. The
+  sync already sends its alerts and drafts its answer, so `onReviewReceived` leaves those to it. The years of reviews
+  the first read of a new place brings tell nobody.
 - The Reviews page has a **Your review page** card with the link, Copy, Open and a QR code to download, and points to
   Settings → Calendars → Booking site when there's no pages address yet.
 
@@ -84,6 +88,16 @@ person's OK (the owner said yes, 2026-12-04: "AI reply drafts to OK").
   `app.review_ask_settings.draft_answers`). Off stops new drafts; drafts waiting stay, and Draft it for me still works.
 - **The Assistant** sees each draft in `list_reviews` (`draftedAnswer`), posts one with `answer_review`, and can dismiss
   one or flip the switch.
+
+## Posts from 5-star reviews
+
+A new public 5-star review with words, from Google or the business's own page, becomes a thank-you post on each
+network in AI Social Media Content Creator's plan, around a picture of the review that Design Studio draws, each
+waiting for an OK (the owner said yes, 2026-12-04: "Design Studio's template with the review, sent to Content
+Creator"). It works while both add-ons are on, and Content Creator's switch is Settings → Posting → **5-star reviews as
+posts**, on to start. Reviews only says a review arrived (`review.received`); the rest is the add-ons'.
+"A 5-star review as a post" in `docs/designstudio.md` and "Posts from 5-star reviews" in `docs/socialcontent.md` have
+how. Facebook's recommendations have no stars, so they never become posts.
 
 ## Hiding one from the website
 
@@ -160,3 +174,6 @@ Reviews → **On your website**: layouts of reviews a business puts on its own s
    who seem happy, and the page they open offers Google to everyone.
 7. **An answer drafted by the AI never posts itself** (the owner, 2026-12-04: drafts "to OK"). It is words on Reviews
    until a person presses Post answer, and it never offers a refund or anything else, or confirms someone is a client.
+8. **A post from a review never changes their words** (the owner, 2026-12-04). The picture shows them as written, cut
+   short only with an ellipsis, with their first name and an initial, never their whole name; the post thanks them
+   and waits for a person's OK like every post.

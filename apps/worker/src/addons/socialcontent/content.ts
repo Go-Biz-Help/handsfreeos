@@ -166,7 +166,7 @@ const LATER_MS = 6 * 3_600_000;
 
 // ------------------------------------------------------------------------------------------------ what it knows
 
-interface Here {
+export interface Here {
   readonly timeZone: string;
   readonly businessName: string;
   readonly color: string;
@@ -182,7 +182,7 @@ interface Here {
   readonly autoFill: boolean;
 }
 
-async function hereOf(ctx: AddonScopeContext): Promise<Here> {
+export async function hereOf(ctx: AddonScopeContext): Promise<Here> {
   return asWorker(ctx.db, ctx.scope, async (tx) => {
     const [w] = await rows<{ timezone: string | null; name: string; settings: unknown }>(
       tx,
@@ -265,7 +265,7 @@ async function ideaOf(ctx: AddonScopeContext, ideaId: string): Promise<IdeaRow> 
  * The plan's open places ahead, soonest first (decisions 21 and 22): I pick's times, and AI picks' days at the hours
  * it learned (../../../../../packages/core/src/addons/socialcontent/schedule.ts), the same as the Calendar shows.
  */
-async function openSlots(ctx: AddonScopeContext, here: Here) {
+export async function openSlots(ctx: AddonScopeContext, here: Here) {
   const now = Date.now();
   return asWorker(ctx.db, ctx.scope, async (tx) =>
     planSlots({
@@ -281,7 +281,7 @@ async function openSlots(ctx: AddonScopeContext, here: Here) {
 // ------------------------------------------------------------------------------------------------ writing
 
 /** The AI writes one post; null when what came back held nothing to keep. */
-async function writeOne(
+export async function writeOne(
   ctx: AddonScopeContext,
   input: Omit<WriteInput, 'business' | 'link'> & { readonly business?: string },
 ): Promise<WrittenPost | null> {
@@ -330,7 +330,7 @@ const kindOf = (i: IdeaRow | null) => ({
 });
 
 /** The last posts the AI sees, so it never repeats a hook (pick 1a). */
-const recentFor = (seen: readonly PostSeen[]) =>
+export const recentFor = (seen: readonly PostSeen[]) =>
   seen.slice(0, VARIETY.recentShown).map((p) => ({ title: p.title, hook: p.hook }));
 
 /** Keeps a written post, and queues its pictures when the AI makes them. */
@@ -1540,28 +1540,10 @@ export const fromPicturesNow: AddonWorkerAction<z.output<typeof FromPicturesInpu
         `This post has ${kept.length} pictures, the most a post takes. Remove one first, or put this one in their place.`,
       );
     const ws = ctx.scope.workspaceId;
-    if (!picture.path.startsWith(`${ws}/`)) throw HfosError.notFound();
-    const bytes = await ctx.store.download(PICTURE_BUCKET, picture.path);
-    const name = `${picture.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 190) || 'picture'}.webp`;
-    const fileId = randomUUID();
-    const path = storedFilePath(ws, 'custom_record', input.postId, fileId, name);
-    assertInWorkspace(path, ws);
-    await ctx.store.upload('attachments', path, bytes, 'image/webp', { upsert: true });
-    await executeCommand(
-      ctx.db,
-      fileStore,
-      {
-        workspaceId: ws,
-        id: fileId,
-        recordType: 'custom_record',
-        recordId: input.postId,
-        name,
-        mimeType: 'image/webp',
-        from: 'your_pictures',
-      },
-      ctx.actor,
-      ctx.meta,
-    );
+    const { fileId, name } = await copyFromPictures(ctx, input.postId, {
+      name: picture.name,
+      path: picture.path,
+    });
     await executeCommand(
       ctx.db,
       contentPictured,
@@ -1580,6 +1562,41 @@ export const fromPicturesNow: AddonWorkerAction<z.output<typeof FromPicturesInpu
     return { postId: input.postId, fileId, pictures: kept.length + 1, name };
   },
 };
+
+/**
+ * A copy of one of Your pictures kept among a post's files, as From Your pictures does: the file's id and name. The
+ * post keeps it when the picture leaves the library.
+ */
+export async function copyFromPictures(
+  ctx: AddonScopeContext,
+  postId: string,
+  picture: { readonly name: string; readonly path: string },
+  fileId: string = randomUUID(),
+): Promise<{ fileId: string; name: string }> {
+  const ws = ctx.scope.workspaceId;
+  if (!picture.path.startsWith(`${ws}/`)) throw HfosError.notFound();
+  const bytes = await ctx.store.download(PICTURE_BUCKET, picture.path);
+  const name = `${picture.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 190) || 'picture'}.webp`;
+  const path = storedFilePath(ws, 'custom_record', postId, fileId, name);
+  assertInWorkspace(path, ws);
+  await ctx.store.upload('attachments', path, bytes, 'image/webp', { upsert: true });
+  await executeCommand(
+    ctx.db,
+    fileStore,
+    {
+      workspaceId: ws,
+      id: fileId,
+      recordType: 'custom_record',
+      recordId: postId,
+      name,
+      mimeType: 'image/webp',
+      from: 'your_pictures',
+    },
+    ctx.actor,
+    ctx.meta,
+  );
+  return { fileId, name };
+}
 
 type PostForPictures = {
   title: string;

@@ -1628,6 +1628,10 @@ export const DESIGN_REFUSALS = {
   starterGone:
     'That ready-made template isn’t here. Open Templates in Design Studio and pick one from the list.',
   alreadyTemplate: 'That’s already a template. To copy it, choose Make a copy.',
+  reviewGone:
+    'That review isn’t here anymore. It may have been taken down where it was posted. Open Reviews to see the ones there are.',
+  reviewUnfit:
+    'Only a 5-star review with words, left for everyone to see and not hidden from the website, is drawn into a post.',
   changedElsewhere: (who: string | null, when: string) =>
     `${who ?? 'Someone'} changed this design ${when}, in another window or on another computer. Reload the page to get that version, then make your change again.`,
   tooBig: `This design is too big to save: its drawing is over ${mb(DESIGN_LIMITS.docBytes)} KB. Remove some of the things on it, or split it into two designs.`,

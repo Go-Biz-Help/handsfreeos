@@ -91,6 +91,8 @@ export const settings = addonSocialcontent.table('settings', {
    * design AI may use. Empty is the logo in a corner, the brand kit's font and every layout.
    */
   pictureLook: jsonb('picture_look').notNull().$type<Record<string, unknown>>().default({}),
+  /** Whether a new 5-star review becomes a post waiting for an OK (Settings → Posting): on until someone turns it off. */
+  reviewPosts: boolean('review_posts').notNull().default(true),
   updatedBy: userRef('updated_by'),
   createdAt: ts('created_at').notNull().defaultNow(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
@@ -324,6 +326,11 @@ export const content = addonSocialcontent.table(
     lookAsked: boolean('look_asked').notNull().default(false),
     /** Where its link goes, when its words point people to the business's link; null when it carries none. */
     linkPlace: text('link_place').$type<LinkPlace>(),
+    /**
+     * The 5-star review it was made from (docs/socialcontent.md, "Posts from 5-star reviews"): one post a review on a
+     * network, held by a unique index, so a job tried again never writes a second.
+     */
+    fromReview: uuid('from_review'),
     createdBy: userRef('created_by'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),

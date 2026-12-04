@@ -99,6 +99,8 @@ export interface SettingsActions {
   autoFill(on: boolean): void;
   /** Whether it picks niches and creators on its own (decisions 29 to 31). */
   autoPick(on: boolean): void;
+  /** Whether new 5-star reviews become posts (docs/socialcontent.md, "Posts from 5-star reviews"). */
+  reviewPosts(on: boolean): void;
   /** How its pictures look (design tools, part 6): only what changes. */
   pictureLook(change: PictureLookInput): void;
 }
@@ -147,6 +149,7 @@ export function settingsActions(
       plan?: Partial<Record<PostingNetwork, Partial<NetworkPlan>>>;
       autoFill?: boolean;
       autoPick?: boolean;
+      reviewPosts?: boolean;
       pictureLook?: PictureLookInput;
     },
     done: string = W.settings.saved,
@@ -211,6 +214,7 @@ export function settingsActions(
     autoFill: (on) =>
       save('autoFill', { autoFill: on }, on ? W.calendar.fillStarted : W.calendar.fillStopped),
     autoPick: (on) => save('pick', { autoPick: on }, W.settings.autoPickSaved(on)),
+    reviewPosts: (on) => save('reviewPosts', { reviewPosts: on }, W.settings.reviewPostsSaved(on)),
     pictureLook: (look) => save('look', { pictureLook: look }, W.settings.look.saved),
   };
 }
@@ -398,6 +402,19 @@ export function SettingsBody({
             disabled={!online || !mayManage || (busy !== null && busy !== 'autoFill')}
             onCheckedChange={actions.autoFill}
             testID="socialcontent-auto-fill"
+          />
+        </View>
+        <View className="flex-row items-center gap-3">
+          <View className="flex-1 gap-0.5">
+            <Text className="text-[14.5px] font-medium">{W.settings.reviewPosts}</Text>
+            <Note>{W.settings.reviewPostsHint}</Note>
+          </View>
+          <Switch
+            label={W.settings.reviewPosts}
+            checked={settings.reviewPosts}
+            disabled={!online || !mayManage || (busy !== null && busy !== 'reviewPosts')}
+            onCheckedChange={actions.reviewPosts}
+            testID="socialcontent-review-posts"
           />
         </View>
         {POSTING_NETWORKS.map((n) => (

@@ -16,6 +16,7 @@ import { LOOK_EXTENSION, pickedCommands, pickedQueries } from './ops/picked';
 import { POSTING_EXTENSION, postingCommands } from './ops/posting';
 import { EXTENSION, readingCommands } from './ops/reading';
 import { researchCommands, researchQueries } from './ops/research';
+import { reviewCommands, reviewQueries } from './ops/reviews';
 import { scheduleCommands, scheduleQueries } from './ops/schedule';
 import { setupCommands } from './ops/setup';
 import { workerCommands } from './ops/worker';
@@ -35,6 +36,7 @@ export const socialcontentAddonServer: AddonServerModule = {
     ...workerCommands,
     ...scheduleCommands,
     ...setupCommands,
+    ...reviewCommands,
   ],
   queries: [
     ...researchQueries,
@@ -43,6 +45,7 @@ export const socialcontentAddonServer: AddonServerModule = {
     ...pickedQueries,
     ...scheduleQueries,
     ...briefQueries,
+    ...reviewQueries,
   ],
   notForTheAssistant: {
     'socialcontent.work.next': EXTENSION,

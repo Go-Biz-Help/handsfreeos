@@ -620,6 +620,7 @@ describe('Settings', () => {
       reshuffle: jest.fn(),
       autoFill: jest.fn(),
       autoPick: jest.fn(),
+      reviewPosts: jest.fn(),
       pictureLook: jest.fn(),
     };
   }
@@ -795,6 +796,9 @@ describe('Settings', () => {
     expect(actions.setPlan).toHaveBeenCalledWith('linkedin', { mode: 'mine' });
     await fireEvent.press(screen.getByTestId('socialcontent-auto-fill'));
     expect(actions.autoFill).toHaveBeenCalledWith(false);
+    // New 5-star reviews as posts (4 Dec): on until it's turned off.
+    await fireEvent.press(screen.getByTestId('socialcontent-review-posts'));
+    expect(actions.reviewPosts).toHaveBeenCalledWith(false);
   });
 
   it('asks whether to update the calendar now after posts a week change, saying how they’d move (the owner, 2 Dec)', async () => {
@@ -896,6 +900,7 @@ describe('Settings', () => {
     await render(body({ overview: overview({ mayManage: false }) }));
     expect(screen.getByTestId('socialcontent-plan-instagram-mine')).toBeDisabled();
     expect(screen.getByTestId('socialcontent-auto-fill')).toBeDisabled();
+    expect(screen.getByTestId('socialcontent-review-posts')).toBeDisabled();
   });
 });
 

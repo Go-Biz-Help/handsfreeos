@@ -95,7 +95,11 @@ so that they can be embedded on a website."
   in every answer box, and an Answer drafts switch (on to start). See "Answer drafts" in `docs/reviews.md`.
 - **Low-star alerts** by push (and text, for whoever turns it on), without the Assistant's alert set up first.
 - **One gentle reminder** on an ask nobody opened (part 2 already plans it).
-- **A 5-star review as a social post:** Design Studio's template with the review, sent to Content Creator.
+- **A 5-star review as a social post:** Design Studio's template with the review, sent to Content Creator. **Built 4
+  Dec 2026:** a new public 5-star review with words, from Google or the business's own page, is drawn on the Customer
+  review template in each size the plan's networks take, kept in Your pictures, and written into a thank-you post for
+  each network, waiting for an OK. Content Creator's switch is Settings → Posting → 5-star reviews as posts. New Google
+  reviews now emit `review.received` too. See "Posts from 5-star reviews" in `docs/reviews.md`.
 - **Team leaderboard:** which team member customers name most in reviews.
 - **QR code and NFC card** that open the review page in person (the QR is in part 1; the card is a printable link).
 - **More review sites in one list:** Facebook is there; Yelp and Trustpilot where their APIs allow it.

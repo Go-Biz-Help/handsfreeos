@@ -15,7 +15,7 @@
     "apps/mobile/src/addons/socialcontent/own-post.tsx": "a06786fa0773",
     "apps/mobile/src/addons/socialcontent/playbook.tsx": "0e93691d546c",
     "apps/mobile/src/addons/socialcontent/post-card.tsx": "047b4bb8df26",
-    "apps/mobile/src/addons/socialcontent/settings.tsx": "904c569cb128",
+    "apps/mobile/src/addons/socialcontent/settings.tsx": "f07c5021e324",
     "apps/mobile/src/addons/socialcontent/setup.tsx": "0f359ad31454",
     "apps/mobile/src/addons/socialcontent/standouts.tsx": "dd105b04655a",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/socialcontent/_layout.tsx": "70a8fb6d279c",
@@ -38,7 +38,7 @@
     "apps/web/src/addons/socialcontent/playbook-page.tsx": "93c8d0cc6847",
     "apps/web/src/addons/socialcontent/post-card.tsx": "67aaf4c54254",
     "apps/web/src/addons/socialcontent/post-sheet.tsx": "9a35802e876e",
-    "apps/web/src/addons/socialcontent/settings-page.tsx": "d5da3ed83e31",
+    "apps/web/src/addons/socialcontent/settings-page.tsx": "4bd2fe06a487",
     "apps/web/src/addons/socialcontent/setup-card.tsx": "c30a470b168c",
     "apps/web/src/addons/socialcontent/standout-links.tsx": "1d5a6acf8414",
     "apps/web/src/addons/socialcontent/standouts-page.tsx": "432ad6ca185d",
@@ -793,6 +793,13 @@
       "file": "apps/mobile/src/addons/socialcontent/settings.tsx:338",
       "covered": "yes",
       "by": "the place’s words; socialcontent_save_settings (autoFill), on a Confirm card"
+    },
+    {
+      "path": "Phone → Settings → Posting → 5-star reviews as posts: a new 5-star review becomes a thank-you post on each network, waiting for an OK",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/socialcontent/settings.tsx:408",
+      "covered": "yes",
+      "by": "the place’s words; socialcontent_save_settings (reviewPosts), on a Confirm card; socialcontent_overview (settings.reviewPosts)"
     },
     {
       "path": "Phone → Settings → Posting → each network: AI picks or I pick",
@@ -1773,6 +1780,13 @@
       "file": "apps/web/src/addons/socialcontent/settings-page.tsx:604",
       "covered": "yes",
       "by": "socialcontent_save_settings (autoFill), on a Confirm card"
+    },
+    {
+      "path": "Settings → Posting → 5-star reviews as posts: a new 5-star review becomes a thank-you post on each network, waiting for an OK",
+      "kind": "do",
+      "file": "apps/web/src/addons/socialcontent/settings-page.tsx:685",
+      "covered": "yes",
+      "by": "the place’s words; socialcontent_save_settings (reviewPosts), on a Confirm card; socialcontent_overview (settings.reviewPosts)"
     },
     {
       "path": "Settings → Posting → each network: AI picks or I pick",

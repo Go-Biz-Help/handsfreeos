@@ -1614,6 +1614,29 @@ the worker draws it.
 - **It's there in about a minute.** `read_picture_list` shows it once it's ready. The picture doesn't follow the
   design: a later change leaves it as it was.
 
+## A 5-star review as a post
+
+A customer's new public 5-star review with words is drawn on the **Customer review** template (`post-review`) and
+handed to AI Social Media Content Creator, which writes a post around it (the owner said yes, 2026-12-04). Core's
+`packages/core/src/addons/design/review.ts` works out the design; the worker's half is
+`apps/worker/src/addons/design/review.ts`.
+
+- **Heard:** `review.received` (core's), passed to the add-on only for 5 stars left for everyone (`wantsReview`).
+  Design Studio first asks Content Creator whether it wants posts from reviews now, and in what sizes
+  (`socialcontent.review_posts`, which it shares): off, the main offer not live, no network with posts in its plan,
+  or Content Creator not on at all, and nothing is drawn.
+- **Drawn** (`design.review.make`, system only): the review is read again, and only a public 5-star one from Google
+  or the business's own page, with at least 12 letters of words, is drawn (`design_review_unfit` otherwise). The
+  template gets the review's own words (`reviewQuoteShown`: cut at a sentence's end, else a word's with "…", at 220
+  letters) and "Maria G., Google review" (`reviewWhoLine`), in the brand kit. Each size asked for is a page of its own
+  size ("Pages of different sizes"): Instagram's 1080 × 1440 and the other networks' 1080 × 1350. It's an ordinary
+  design in Designs, named "Maria’s 5-star review", that a person changes like any other. Each page's picture id is
+  made here and carried on `design.review.made`, after a check that the library has room.
+- **Kept and handed over:** `design.review.made` queues the `design.draw` job, which draws each page and keeps it in
+  Your pictures (as "In Your pictures" does; one already kept is left alone), then asks Content Creator's
+  `socialcontent.content.from_review` with each picture's id and size. A design removed meanwhile is drawn all the
+  same: the post was asked for. Content Creator turned off since: the design and pictures stay, for a person to use.
+
 ## On a product
 
 A page of a design shown on a thing it could be printed on, to show a customer before anything is printed. It's a
@@ -2341,6 +2364,9 @@ link to Templates opens the web.
   draw many in one job, and don't draw a download for many in the worker: only `design.page.draw` draws while
   someone waits.
 - **All or none, up to 100.** When one of them isn't there, or isn't the person's to see, nobody gets a file.
+- **A review's words are drawn as written.** Only cut short with an ellipsis, never changed, and the reviewer is a
+  first name and an initial (`reviewerShown`). Design Studio never names a network: Content Creator says the sizes and
+  matches each network's picture by its size.
 
 ## Where part 1 differs from the plan
 

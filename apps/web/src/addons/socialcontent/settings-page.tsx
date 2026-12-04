@@ -91,6 +91,7 @@ export function SettingsPage({
       facebookWhere?: FacebookWhere[];
       autoFill?: boolean;
       autoPick?: boolean;
+      reviewPosts?: boolean;
       pictureLook?: PictureLookInput;
     },
     done: string = W.settings.saved,
@@ -313,11 +314,13 @@ export function SettingsPage({
           void save(
             key,
             body,
-            body.autoFill === undefined
-              ? W.settings.saved
-              : body.autoFill
-                ? W.calendar.fillStarted
-                : W.calendar.fillStopped,
+            body.reviewPosts !== undefined
+              ? W.settings.reviewPostsSaved(body.reviewPosts)
+              : body.autoFill === undefined
+                ? W.settings.saved
+                : body.autoFill
+                  ? W.calendar.fillStarted
+                  : W.calendar.fillStopped,
           )
         }
       />
@@ -625,8 +628,8 @@ function PlanRow({
 }
 
 /**
- * Posting (decisions 17, 18 and 21 to 27): the calendar's plan, whether it fills on its own (the owner's switch, 11 Nov), the
- * business's Facebook Page, and where Facebook posts go. A change to how many posts a week asks whether to update the
+ * Posting (decisions 17, 18 and 21 to 27): the calendar's plan, whether it fills on its own (the owner's switch, 11 Nov),
+ * whether new 5-star reviews become posts (4 Dec), the business's Facebook Page, and where Facebook posts go. A change to how many posts a week asks whether to update the
  * calendar now (the owner, 2 Dec).
  */
 function PostingCard({
@@ -649,6 +652,7 @@ function PostingCard({
       facebookPage?: string | null;
       facebookWhere?: FacebookWhere[];
       autoFill?: boolean;
+      reviewPosts?: boolean;
     },
   ) => void;
 }) {
@@ -676,6 +680,20 @@ function PostingCard({
           disabled={!mayManage || (busy !== null && busy !== 'autoFill')}
           busy={busy === 'autoFill'}
           testId="socialcontent-auto-fill"
+        />
+      </div>
+      <div className="mt-3 flex items-start gap-3" data-testid="socialcontent-review-posts-row">
+        <div className="min-w-0 flex-1">
+          <div className="text-[13.5px] font-medium">{W.settings.reviewPosts}</div>
+          <p className="mt-0.5 text-[12.5px] text-text-3">{W.settings.reviewPostsHint}</p>
+        </div>
+        <Switch
+          checked={settings.reviewPosts}
+          onChange={(on) => onSave('reviewPosts', { reviewPosts: on })}
+          label={W.settings.reviewPosts}
+          disabled={!mayManage || (busy !== null && busy !== 'reviewPosts')}
+          busy={busy === 'reviewPosts'}
+          testId="socialcontent-review-posts"
         />
       </div>
       <div className="mt-3 space-y-2.5">

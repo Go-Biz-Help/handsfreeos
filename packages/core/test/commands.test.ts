@@ -840,6 +840,7 @@ describe('registry', () => {
       'review.save_draft',
       'review.dismiss_draft',
       'review.set_answer_drafts',
+      'review.arrived',
       'review_ask.save_settings',
       'review_ask.send',
       'review_ask.arm',
