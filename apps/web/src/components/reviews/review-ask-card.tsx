@@ -22,8 +22,7 @@ import {
 } from '@hfos/core';
 import { Send } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useBusinessZone } from '@/components/shell/workspace-shell';
 import { Card } from '@/components/ui/card';
@@ -43,28 +42,34 @@ export function ReviewAskCard({
   asks: ReviewAskGetOut;
   canManage: boolean;
 }) {
-  const router = useRouter();
   const zone = useBusinessZone();
   const [settings, setSettings] = useState<ReviewAskSettingsShape>(asks.settings);
   const [saving, setSaving] = useState(false);
+  // Saves still on their way: a page that arrives meanwhile was read before them, so it can't undo a tick.
+  const inFlight = useRef(0);
   // A teammate's change, or the Assistant's, arrives with the page.
-  useEffect(() => setSettings(asks.settings), [asks.settings]);
+  useEffect(() => {
+    if (inFlight.current === 0) setSettings(asks.settings);
+  }, [asks.settings]);
 
+  // Nothing else on the page reads these, so a save doesn't reload it: a reload started by one change could land
+  // after the next and put the box back the way it was.
   async function save(next: ReviewAskSettingsShape) {
     const before = settings;
     setSettings(next);
     setSaving(true);
+    inFlight.current += 1;
     try {
       unwrap(
         await apiBrowser().POST('/v1/commands/review_ask.save_settings', {
           body: { workspaceId, settings: next },
         }),
       );
-      router.refresh();
     } catch (e) {
       setSettings(before);
       toast.error(errorMessage(e));
     } finally {
+      inFlight.current -= 1;
       setSaving(false);
     }
   }
