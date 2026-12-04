@@ -12158,16 +12158,20 @@ it, for staff admins (`platform.broadcasts.manage`). Anyone else in support gets
   someone's account isn't marketing (the owner asked for less of the address, 4 Dec 2026). Every broadcast email's
   footer starts by asking anyone who found it in spam to mark it Not spam and move it to their inbox (the owner's
   ask, 4 Dec 2026).
-- **Send as** an email, a notification under the bell (web and phone), or both. Every broadcast shows under the bell
-  without buzzing a phone; only an important notice also goes to people's phones (the owner's pick, 3 Dec 2026). The
-  push is `announcement` in apps/worker/src/push/README.md.
+- **Send as** an email, a notification under the bell (web and phone), or both. Every broadcast shows under the bell.
+  An important notice also goes to every phone people have on. News goes only to the phones of people who turned on
+  **HandsFreeOS news**, since Apple allows a promotional push only to people who opted in (the owner's pick, 4 Dec
+  2026). That switch is off until they say yes: the phone asks once, on Home, "Get HandsFreeOS news on your phone?",
+  and it's a row in Settings → Notifications on the phone and the web (`news`, migration 20261027040710). The pushes
+  are `announcement` and `news` in apps/worker/src/push/README.md.
 - **Who gets it:** the owners (and their agency's owners), or everyone on the team, of every business, those in a free
   trial, those on a paid plan, those with no plan, or businesses picked by name. Practice businesses, businesses being
   deleted and deleted accounts are never in it (`private.broadcast_audience`).
 - **From** `hello@handsfreeos.com`, with the From name staff type (HandsFreeOS unless changed). Replies go to
   `support@handsfreeos.com` and land on the support desk as tickets.
 - **Send now or at a time,** up to a year out. **Don't send yet** takes a scheduled one back to a draft. **Send me a
-  test** sends the email and the bell's line to the staff member alone.
+  test** sends the email, the bell's line and the push to the staff member alone: to their phones even for news,
+  whatever their own news switch says.
 - **Write with AI** sits above the words (the owner's ask, 3 Dec 2026). **Write it** turns a few words about what to
   say into the subject, the notification title, the message and the button's words (only with a button link).
   **Improve it** rewrites what's in the boxes as asked, or in one press: Shorter, Friendlier, Clearer, Fix spelling.
@@ -12182,7 +12186,8 @@ it, for staff admins (`platform.broadcasts.manage`). Anyone else in support gets
 - Send records the event `platform.broadcast_scheduled`; the worker queues `broadcasts.send` for the time
   (apps/worker/src/broadcasts/send.ts). At the time, `private.broadcast_start` writes down everyone the audience
   names right then (`platform.broadcast_recipients`), once.
-- The bell's lines go first, for everyone, then the push for a notice. The emails go 50 a run, a second apart, on
+- The bell's lines go first, for everyone, then the push: a notice's to every phone on, news's to the phones of people
+  with HandsFreeOS news on. The emails go 50 a run, a second apart, on
   Postmark's Broadcasts stream. Each person is marked as sending before their email goes and sent after, so nobody is
   emailed twice. An address Postmark turns away is marked with why; Postmark not answering tries again later.
 - **No Broadcasts stream yet** (`POSTMARK_BROADCAST_STREAM`, "Postmark Part L"): it pauses after the notifications go,

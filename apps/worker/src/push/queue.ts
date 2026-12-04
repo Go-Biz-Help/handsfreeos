@@ -184,7 +184,8 @@ export async function queuePersonalPush(tx: Tx, moment: PersonalPushMoment): Pro
     throw new Error(`a ${moment.category} push is not a personal one`);
   const found = await rows<{ user_id: string }>(
     tx,
-    sql`select distinct user_id from private.own_push_devices(array[${moment.userId}::uuid])`,
+    sql`select distinct user_id
+        from private.own_push_devices(${PUSH_CATEGORIES[moment.category].switch}, array[${moment.userId}::uuid])`,
   );
   if (found.length === 0) return 0;
   await schedulePush(tx, moment, [moment.userId], {
@@ -195,33 +196,39 @@ export async function queuePersonalPush(tx: Tx, moment: PersonalPushMoment): Pro
   return 1;
 }
 
-/** An important notice from HandsFreeOS (Admin → Broadcasts): to many people's own phones, about no business. */
+/**
+ * A broadcast from HandsFreeOS (Admin → Broadcasts): to many people's own phones, about no business. An important
+ * notice (`announcement`), or HandsFreeOS news (`news`).
+ */
 export type BroadcastPushMoment = Omit<
   PushMoment,
   'userIds' | 'whileWaiting' | 'exceptUserId' | 'category' | 'refs'
 > & {
+  readonly category: 'announcement' | 'news';
   readonly userIds: readonly string[];
   /** The broadcast's own id, which its lines under the bell carry too: the push and the line are one. */
   readonly notificationId: string;
 };
 
 /**
- * Queues an important notice (`announcement`) to the phones of everyone it went to, with no business and no switch
- * (staff send one only for what everyone must know). Answers how many people have a phone on (0: nothing was queued).
+ * Queues a broadcast to the phones of everyone it went to, with no business: an important notice (`announcement`) to
+ * every phone on, since staff send one only for what everyone must know; HandsFreeOS news (`news`) only to the people
+ * who turned it on. Answers how many people it's for (0: nothing was queued).
  */
 export async function queueBroadcastPush(tx: Tx, moment: BroadcastPushMoment): Promise<number> {
   if (moment.userIds.length === 0) return 0;
   const found = await rows<{ user_id: string }>(
     tx,
-    sql`select distinct user_id from private.own_push_devices(array[${sql.join(
-      moment.userIds.map((id) => sql`${id}::uuid`),
-      sql`, `,
-    )}]::uuid[]) order by user_id`,
+    sql`select distinct user_id
+        from private.own_push_devices(${PUSH_CATEGORIES[moment.category].switch}, array[${sql.join(
+          moment.userIds.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )}]::uuid[]) order by user_id`,
   );
   if (found.length === 0) return 0;
   await schedulePush(
     tx,
-    { ...moment, category: 'announcement', refs: {} },
+    { ...moment, refs: {} },
     found.map((r) => r.user_id),
     { workspaceId: null, organizationId: null, business: '' },
     moment.notificationId,

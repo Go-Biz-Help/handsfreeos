@@ -194,6 +194,15 @@ const PUSH_ROWS = [
     email: 'addonEmail',
   },
   {
+    key: 'notifications.news',
+    title: 'HandsFreeOS news',
+    detail: 'New features and tips. Off until you turn it on',
+    description:
+      'Now and then, news from HandsFreeOS: a new feature, an add-on, a tip. Off until you turn it on. Important notices about your account come either way, and news emails have their own Unsubscribe link.',
+    push: 'news',
+    email: null,
+  },
+  {
     key: 'notifications.support_tickets',
     title: 'New support tickets',
     detail: 'When someone writes to HandsFreeOS support. Only people who answer support get these.',
@@ -290,7 +299,7 @@ export interface NotificationState {
 
 /**
  * Every moment the person can be told about, as Settings → Account shows it to them: each switch as they set it, or
- * its default when they never did (on, but payments' push off until turned on).
+ * its default when they never did (on, but payments' and HandsFreeOS news's push off until turned on).
  */
 export function notificationStates(settings: unknown): NotificationState[] {
   const group =
@@ -312,4 +321,31 @@ export function notificationStates(settings: unknown): NotificationState[] {
     ...(r.agencyOnly ? { agencyOnly: true as const } : {}),
     ...(r.staffOnly ? { supportOnly: true as const } : {}),
   }));
+}
+
+// ---------- asking about HandsFreeOS news ----------
+
+/**
+ * The phone's one-time ask on Home (the owner, 4 Dec 2026): HandsFreeOS news pushes only to people who said yes, since
+ * Apple allows a promotional push only to people who opted in, in the app, with a way to turn it off again.
+ */
+export const NEWS_ASK = {
+  title: 'Get HandsFreeOS news on your phone?',
+  body: 'Now and then, a new feature, an add-on or a tip. Change it anytime in Settings → Notifications.',
+  yes: 'Yes, tell me',
+  no: 'Not now',
+  saidYes: 'You’ll get HandsFreeOS news on your phone.',
+  saidNo: 'No news on your phone. Turn it on anytime in Settings → Notifications.',
+} as const;
+
+/** The settings key that says they answered the ask, saved whole beside `push` (`user.update_profile`). */
+export const NEWS_ASKED_KEY = 'newsAsked';
+
+/** The phone asks about HandsFreeOS news until they answer, unless it's on already (turned on in Settings). */
+export function newsAskDue(settings: unknown): boolean {
+  const asked =
+    typeof settings === 'object' && settings !== null
+      ? (settings as Record<string, unknown>)[NEWS_ASKED_KEY]
+      : undefined;
+  return asked !== true && !pushSwitchOn(settings, 'news');
 }
