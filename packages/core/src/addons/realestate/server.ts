@@ -34,6 +34,7 @@ import { priceCommands, priceQueries } from './ops/price';
 import { matchingCommands, matchingQueries } from './ops/matching';
 import { sellerPortalCommands, sellerPortalQueries } from './ops/seller-portal';
 import { dealPeopleCommands } from './ops/people';
+import { briefQueries } from './ops/brief';
 import { realestateQueries } from './ops/queries';
 import { termCommands } from './ops/terms';
 import { contractCommands, contractQueries } from './ops/contract';
@@ -101,6 +102,7 @@ export const realestateAddonServer: AddonServerModule = {
   ],
   queries: [
     ...realestateQueries,
+    ...briefQueries,
     ...dutyQueries,
     ...healthQueries,
     ...editorQueries,

@@ -7,6 +7,7 @@
 import type { AddonServerModule } from '../server';
 import { SOCIALCONTENT_LOOK_ALIKES, SOCIALCONTENT_PLACES } from './ai-places';
 import { socialcontentAddon } from './manifest';
+import { briefQueries } from './ops/brief';
 import { contentCommands, contentQueries } from './ops/content';
 import { linkCommands } from './ops/links';
 import { notesCommands, notesQueries } from './ops/notes';
@@ -41,6 +42,7 @@ export const socialcontentAddonServer: AddonServerModule = {
     ...contentQueries,
     ...pickedQueries,
     ...scheduleQueries,
+    ...briefQueries,
   ],
   notForTheAssistant: {
     'socialcontent.work.next': EXTENSION,
