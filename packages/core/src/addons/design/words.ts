@@ -140,6 +140,18 @@ export const DESIGN_WORDS = {
   /** A design made from words (./compose.ts), by the Assistant. */
   make: {
     cardTitle: (name: string) => `Make ${name}?`,
+    /** Made on the design open in the editor, in place of a new one. */
+    cardTitleOn: (name: string) => `Make it on ${name}?`,
+    whatOn: 'Make it on the design that’s open',
+    /** Where it's kept, so nobody takes it for a post on a calendar. */
+    where: 'Where',
+    whereValue: 'In Design Studio, under Designs',
+    whereOn: (name: string) => `On ${name}, the design you have open`,
+    replaces:
+      'This takes the place of what’s on it now. What’s there is kept in Earlier versions, so it can be brought back.',
+    /** The change it is, in the business's history. */
+    madeOn: (pages: number) =>
+      pages > 1 ? `laid out again from words, with ${pages} pages` : 'laid out again from words',
     size: 'Size',
     look: 'Look',
     looks: {
@@ -166,6 +178,10 @@ export const DESIGN_WORDS = {
       pages > 1
         ? `${name} is ready, with ${pages} pages. Open it to change anything.`
         : `${name} is ready. Open it to change anything.`,
+    doneOn: (name: string, replaced: boolean) =>
+      replaced
+        ? `${name} is made. What was on it is in Earlier versions.`
+        : `${name} is made. Change anything right on the page.`,
   },
   /** A design changed a step at a time (./steps.ts), by the Assistant. */
   change: {

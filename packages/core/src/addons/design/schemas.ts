@@ -607,6 +607,11 @@ export type DesignMakePage = z.infer<typeof DesignMakePage>;
  * Flat, so the Assistant can fill it in.
  */
 export const DesignMakeInput = DesignCreateInput.extend({
+  designId: uuid
+    .optional()
+    .describe(
+      'The design open in the editor, to make it on that one instead of a new design: its pages are laid out again with these words, in its own size (any size given is left aside), and what was on it is kept in Earlier versions. Left out: a new design.',
+    ),
   look: z
     .enum(DESIGN_LOOKS)
     .optional()
@@ -637,6 +642,10 @@ export const DesignMakeOutput = DesignMadeOutput.extend({
   small: z.boolean(),
   /** Whether some page had to leave something off to fit: its points first, then the line under the headline. */
   leftOut: z.boolean(),
+  /** Whether it was made on a design that was open (`designId`), not a new one. */
+  onOpen: z.boolean(),
+  /** Whether that design had things on it, which it no longer has: they're kept in Earlier versions. */
+  replaced: z.boolean(),
 });
 export type DesignMakeOutput = z.infer<typeof DesignMakeOutput>;
 

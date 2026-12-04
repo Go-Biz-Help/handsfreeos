@@ -150,6 +150,23 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
     },
   },
   /**
+   * The key only: Housecall Pro offers a sign-in to its own partners alone. Its API is on the MAX plan only, and
+   * only an admin can make a key, so both are said before anyone goes looking (2026-12-03).
+   */
+  housecall_pro: {
+    blurb: 'Customers, jobs and visits, estimates, invoices and notes. Needs the MAX plan.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      hint: 'In Housecall Pro: **My Apps** → **All Apps** → **API Key Management** → **Generate API Key**, choose **Read-only**, and copy the key. Only an admin can make one, and Housecall Pro’s API works only on its **MAX plan**.',
+      blurb:
+        'You make a read-only API key in Housecall Pro and paste it here. Housecall Pro offers its API only on the MAX plan, so check your plan first.',
+      account: null,
+      reach:
+        'One key reaches the company it was made in and every location under it. Choose where each location lands — several can share one business.',
+    },
+  },
+  /**
    * The personal API token only (2026-12-03). Pipedrive's sign-in needs a Marketplace app, and a token reaches
    * the one company it was made in. It sees what its person may see, so an admin's is the one to use.
    */
@@ -163,6 +180,27 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
       account: null,
       reach:
         'A token reaches one Pipedrive company. Moving several? Connect each one with its own token, then choose where each one lands.',
+    },
+  },
+  /**
+   * The key and the account's own API address, both on one screen in ActiveCampaign (2026-12-03). The key sees
+   * what its user sees, so it is an admin's that brings everything.
+   */
+  activecampaign: {
+    blurb:
+      'Contacts, accounts, deals, tags, lists, tasks, notes and custom fields, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      hint: 'In ActiveCampaign: **Settings** → **Developer**, and copy the **Key** under API Access. It sees what its user sees, so copy it while signed in as an admin.',
+      account: {
+        label: 'API URL',
+        hint: 'On the same screen, just above the key. It looks like https://youraccount.api-us1.com.',
+        placeholder: 'https://youraccount.api-us1.com',
+        type: 'url',
+      },
+      reach:
+        'A key reaches one ActiveCampaign account. Moving several? Connect each with its own key.',
     },
   },
 };
