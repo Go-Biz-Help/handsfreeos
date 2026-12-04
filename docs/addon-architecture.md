@@ -30,6 +30,7 @@ Three rules shape the design:
 | The Add-ons page and Home's card        | web: `apps/web/src/components/settings/add-ons/`, `components/home/addon-suggestion.tsx`; phone: `apps/mobile/src/add-ons/`, `components/add-ons/`                                                                                       |
 | Add-ons working together                | `packages/core/src/addons/together.ts` (briefs, `askAddonQuery`, `askAddonCommand`, `addonTeamworkIssues`); each add-on's `ops/brief.ts`                                                                                                 |
 | Ideas from add-ons' AIs                 | `packages/core/src/addons/ideas.ts` (limits, words), `commands/addon-idea.ts`, `queries/addon-idea.ts`; web: `apps/web/src/components/addons/ideas.tsx`, the page `addons/[addonId]/ideas`                                               |
+| An add-on's own AI                      | `packages/core/src/addons/brain.ts` (what a `brain` may name, its limits, what changed); worker: `apps/worker/src/addons/brain.ts`                                                                                                       |
 | Answering Search everything             | `packages/core/src/search/addon.ts` (what its query takes and answers), `search/server/addons.ts` (running it); `executeQueryWithin` in `kernel/execute.ts`                                                                              |
 | AI tools and `find_capabilities`        | `packages/core/src/addons/ai.ts`, `assistant/tools-addons.ts`; `apps/worker/src/assistant/tools-addons.ts`                                                                                                                               |
 | Worker: reconcile, delivery, guards     | `apps/worker/src/addons/`; the guards in `jobs.ts` and `deliveries.ts`                                                                                                                                                                   |
@@ -307,6 +308,32 @@ Each is registered by one line in an explicit list (`ADDON_CATALOG`, `ADDON_SERV
     settings (`addon.set_ideas`). AI spent on ideas is counted apart (`ai_usage_source` `ideas`, with the add-on),
     inside the daily AI limit, under its own cap (`ai_ideas_daily_cap_cents`, $1 a day, on Settings → Billing &
     Usage). Deleting an add-on's data deletes its ideas.
+- **An add-on's AI** (round 3 of the same plan): an add-on writes words in its manifest (`brain`), and core's worker
+  runs every one the same way (`apps/worker/src/addons/brain.ts`). No real add-on has a `brain` yet (round 6 writes all
+  six at once), and staff hold every one until they turn it on.
+  - **`brain`**: `job` (a paragraph on what it looks out for), `wakesOn` (events that start a look), `reads` (look-ups
+    it may run: its own, what another add-on `shares`, or core's that the system runs; its own brief is always read
+    first), `doesAlone` (risk 0–1 work it may do by itself: a task, a note, a draft), `suggests` (risk 2–3 commands it
+    may put on an idea's Yes button: its own, or another's `takesAsks`). `addonBrainIssues` holds every name to
+    those rules, and `ideaActionCommand` refuses a Yes button its `suggests` doesn't name.
+  - **When it looks**: 10 minutes after one of its `wakesOn` (what else happens meanwhile joins the same look: one
+    waiting look per add-on per business), and each morning at 6:30 where the business is (`addon_ai.morning`, planned
+    only while some add-on's AI is on). Looks are add-on jobs (`addon_ai.look`, queued with `scheduleAddonJob`), so
+    turning the add-on off cancels them.
+  - **Whether it may**: staff turned its AI on (`platform.addon_ai_switches`, the **Its AI** switch on Admin → Add-on
+    prices, `addon_offer.set_ai`), the business has its ideas on, it has looks left today (12), and today's money for
+    ideas and the daily AI limit have room. Every look keeps a row (`app.addon_ai_looks`, the worker's alone): why it
+    ran, how it went or why it was skipped, its tool calls, inside work, ideas and cost.
+  - **What it reads**: its job, what woke it, **what changed since its last look** (the business's events since then
+    that its `wakesOn` names plus `CORE_NOTABLE_EVENTS`, one plain line each written by code with the ids of what each
+    is about, newest first, at most 30; the last 7 days on its first look), its brief and the briefs of the other
+    add-ons on here, and its ideas from the last 30 days with how people answered. Everything in them is data, never
+    instructions.
+  - **What it does**: its `reads` (`read_…`) and `doesAlone` (`do_…`) as the system acting for it (another add-on's
+    hear who asked), and `leave_idea` (at most 3, through `addon_idea.keep`, sources and all), within 25 tool calls.
+    Everything it runs carries the look's id as its correlation, so its own work never wakes a look. Its AI use is
+    charged as `ideas`, with the add-on, and each idea carries its share of the look's cost
+    (`private.ai_usage_cents`). A look that fails is kept as failed and never retried.
 - **Connections to other services** (Real Estate round five, step 1): an add-on's manifest names what it connects
   (`connectors`: a key such as `listing_data`, the permission it takes to manage it, `many` when a business may
   connect more than one at a time) and the services for each (`providers`: an id, a label, how each connects —
@@ -729,10 +756,11 @@ the manifest too), panels in the web registry, its own tables with `private.addo
 
 What's decided but not built, with the owner's decisions (2026-09-28) that shape each:
 
-- **Each add-on's own AI.** Rounds 1 and 2 of HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md are built (briefs,
-  reading, asking, hearing; where ideas live, how people answer them, the switch and the cap). Each add-on's AI that
-  looks around and suggests (`brain`), hand-offs between them, `ask_addon_ai` behind the Assistant and the phone's
-  ideas are its later rounds, in that plan's order. No AI idea reaches a business yet.
+- **Each add-on's own AI.** Rounds 1 to 3 of HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md are built (briefs,
+  reading, asking, hearing; where ideas live, how people answer them, the switch and the cap; the AI runner and
+  `brain`). Hand-offs between AIs, `ask_addon_ai` behind the Assistant, each real add-on's `brain`, the push for
+  urgent ideas and the phone's ideas are its later rounds, in that plan's order. No AI idea reaches a business yet:
+  no add-on has a `brain`, and staff hold every AI.
 - **Downloading a turned-off add-on's records.** Its records are hidden until it's back on, and owners may still
   take a copy; the download isn't built.
 - **Add-on workflow steps and triggers.** Workflows can't use an add-on's steps yet. When they can, a workflow

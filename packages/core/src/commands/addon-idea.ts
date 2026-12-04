@@ -58,8 +58,8 @@ function actionGone(m: Pick<AddonManifest, 'name'> | undefined, what: string): H
 
 /**
  * The command an idea of `m`'s may put on its Yes button: one of `m`'s own, or one another add-on takes asks for (its
- * `takesAsks`), that a person runs, risk 3 at most. Refused with `addon_idea_action_gone` otherwise. Round 3 narrows it
- * to what the add-on's AI declares it suggests (`brain.suggests`).
+ * `takesAsks`), that a person runs, risk 3 at most, and, once the add-on has an AI, one its `brain.suggests` names.
+ * Refused with `addon_idea_action_gone` otherwise.
  */
 export function ideaActionCommand(
   registry: Pick<Registry, 'query' | 'command'>,
@@ -70,6 +70,7 @@ export function ideaActionCommand(
 ): CommandDef {
   const cmd = registry.command(name);
   if (!cmd?.addon) throw actionGone(m, what);
+  if (m.brain && !m.brain.suggests.includes(name)) throw actionGone(m, what);
   if (cmd.addon.id !== m.id) {
     try {
       sharedOperation(registry, catalog, m, 'command', name);

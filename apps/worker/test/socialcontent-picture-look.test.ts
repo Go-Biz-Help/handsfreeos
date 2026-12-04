@@ -29,7 +29,11 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addonJobs } from '../src/addons/index';
 import { runAddonAction } from '../src/addons/actions';
-import { ownPhotoWordsNow, redrawPicturesNow } from '../src/addons/socialcontent/content';
+import {
+  fromPicturesNow,
+  ownPhotoWordsNow,
+  redrawPicturesNow,
+} from '../src/addons/socialcontent/content';
 import { scheduleAddonJob } from '../src/addons/queue';
 import { processJobs } from '../src/jobs';
 import type { PictureMaker } from '../src/pictures';
@@ -258,6 +262,39 @@ const ownPhoto = (postId: string, words: boolean) =>
     userId: owner.id,
     input: { postId, words },
   });
+
+const fromPictures = (postId: string, pictureId: string, instead?: boolean) =>
+  runAddonAction(s, testDbs().worker.db, {
+    manifest: socialcontentAddon,
+    action: fromPicturesNow,
+    workspaceId: ws,
+    userId: owner.id,
+    input: { postId, pictureId, ...(instead === undefined ? {} : { instead }) },
+  }) as Promise<{ fileId: string; pictures: number; name: string }>;
+
+/** A picture in Your pictures: ready, with its copy in the public bucket, or still being made. */
+async function libraryPicture(
+  name: string,
+  status: 'ready' | 'making' = 'ready',
+  workspaceId = ws,
+): Promise<{ id: string; bytes: Buffer }> {
+  const id = randomUUID();
+  const path = `${workspaceId}/${id}.webp`;
+  const bytes = await sharp({
+    create: { width: 40, height: 30, channels: 3, background: '#16a34a' },
+  })
+    .webp()
+    .toBuffer();
+  const ready = status === 'ready';
+  if (ready) await s.store.upload('pictures', path, bytes, 'image/webp', { upsert: true });
+  await rows(
+    admin(),
+    sql`insert into app.design_pictures (id, workspace_id, name, status, path, width, height, bytes)
+        values (${id}, ${workspaceId}, ${name}, ${status}, ${ready ? path : null}, ${ready ? 40 : null},
+          ${ready ? 30 : null}, ${bytes.length})`,
+  );
+  return { id, bytes };
+}
 
 /** A red logo, kept in the brand bucket as the brand kit's. */
 async function addLogo(): Promise<void> {
@@ -531,5 +568,80 @@ describe('words over the person’s own photo', () => {
     await expect(ownPhoto(designed, true)).rejects.toMatchObject({
       rule: 'socialcontent_not_own_photo',
     });
+  });
+});
+
+describe('one of Your pictures on a post', () => {
+  it('keeps a copy among its files, after its pictures or in their place, as their own, and takes the OK back', async () => {
+    const id = await post('photo', 'design');
+    const first = await addOwnPhoto(id);
+    await rows(
+      admin(),
+      sql`update addon_socialcontent.content
+          set state = 'ready', approved_by = ${owner.id}, approved_at = now(), picture_way = 'design'
+          where record_id = ${id}`,
+    );
+    const pic = await libraryPicture('Truck door.jpg');
+    const added = await fromPictures(id, pic.id);
+    expect(added).toMatchObject({ pictures: 2, name: 'Truck door.webp' });
+    const c = await kept(id);
+    expect(c.file_ids).toEqual([first, added.fileId]);
+    expect(c.way).toBe('own');
+    expect(c.post_state).toBe('draft');
+    const [f] = await rows<{ record_id: string; name: string; mime_type: string; status: string }>(
+      admin(),
+      sql`select record_id, name, mime_type, status from app.files where id = ${added.fileId}`,
+    );
+    expect(f).toEqual({
+      record_id: id,
+      name: 'Truck door.webp',
+      mime_type: 'image/webp',
+      status: 'ready',
+    });
+    expect((await fileBytes(added.fileId)).equals(pic.bytes)).toBe(true);
+
+    // In their place: the earlier pictures stay among the post's files.
+    const instead = await fromPictures(id, pic.id, true);
+    expect((await kept(id)).file_ids).toEqual([instead.fileId]);
+    const [still] = await rows<{ n: number }>(
+      admin(),
+      sql`select count(*)::int as n from app.files
+          where id in (${first}, ${added.fileId}) and deleted_at is null`,
+    );
+    expect(still!.n).toBe(2);
+  });
+
+  it('refuses a picture not ready or gone, another business’s, and a post whose pictures are being made', async () => {
+    const id = await post('carousel', 'own');
+    const making = await libraryPicture('Still going.png', 'making');
+    await expect(fromPictures(id, making.id)).rejects.toMatchObject({
+      rule: 'socialcontent_picture_not_ready',
+    });
+    const gone = await libraryPicture('Old sign.png');
+    await rows(
+      admin(),
+      sql`update app.design_pictures set removed_at = now() where id = ${gone.id}`,
+    );
+    await expect(fromPictures(id, gone.id)).rejects.toMatchObject({ status: 404 });
+
+    const other = await executeCommand(
+      testDbs().api.db,
+      organizationCreate,
+      { businessName: 'Another Look Co' },
+      { type: 'human', userId: owner.id, email: owner.email, claims: owner.claims },
+      meta(),
+    );
+    const theirs = await libraryPicture('Theirs.png', 'ready', other.output.workspaceId);
+    await expect(fromPictures(id, theirs.id)).rejects.toMatchObject({ status: 404 });
+
+    const ours = await libraryPicture('Ours.png');
+    await rows(
+      admin(),
+      sql`update addon_socialcontent.content set picture_state = 'making' where record_id = ${id}`,
+    );
+    await expect(fromPictures(id, ours.id)).rejects.toMatchObject({
+      rule: 'socialcontent_pictures_making',
+    });
+    expect((await kept(id)).file_ids).toEqual([]);
   });
 });

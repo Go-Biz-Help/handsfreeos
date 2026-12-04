@@ -109,7 +109,7 @@ export interface ToolLoopInput {
   readonly onAsked?: (answer: number) => void;
   readonly onStarted?: (answer: number, first: AiFirstBlock) => void;
   /** Each model turn's tokens, as soon as the turn ends and before its tools run (awaited). */
-  readonly onTurnUsage?: (usage: AiUsage) => void | Promise<void>;
+  readonly onTurnUsage?: (usage: AiUsage) => unknown;
   /** Before every model call, given the tokens the loop has used so far: false ends it (`budget`). */
   readonly checkBudget?: (used: AiUsage) => boolean | Promise<boolean>;
   readonly signal?: AbortSignal;

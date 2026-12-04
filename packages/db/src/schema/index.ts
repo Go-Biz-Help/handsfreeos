@@ -6688,6 +6688,32 @@ export const addonIdeas = app.table('addon_ideas', {
   ...timestamps(),
 });
 
+/**
+ * One look an add-on's AI took in a business (20261027040900, the add-on teamwork plan, round 3): why it ran, how it
+ * went, what it used and cost. Only the worker reads and writes them.
+ */
+export const addonAiLooks = app.table('addon_ai_looks', {
+  id: id(),
+  workspaceId: workspaceRef(),
+  addonId: text('addon_id').notNull(),
+  /** event (something it wakes on happened) or morning. */
+  why: text('why').notNull(),
+  /** running, done, failed or skipped. */
+  state: text('state').notNull().default('running'),
+  /** Why a skipped look didn't run: held, ideas_off, looks_used, ideas_paused, no_room or no_ai. */
+  skipped: text('skipped'),
+  /** What it read of what changed: the events up to here. The next look reads from here on. */
+  changedThrough: ts('changed_through'),
+  toolCalls: integer('tool_calls').notNull().default(0),
+  /** Inside work it did on its own. */
+  did: integer('did').notNull().default(0),
+  ideas: integer('ideas').notNull().default(0),
+  costCents: numeric('cost_cents', { precision: 12, scale: 4 }).notNull().default('0'),
+  error: text('error'),
+  startedAt: ts('started_at').notNull().defaultNow(),
+  finishedAt: ts('finished_at'),
+});
+
 /** An add-on's account at another service (round five, 20261021000100): sealed by the worker, never selectable. */
 export const addonConnections = app.table('addon_connections', {
   id: id(),
@@ -6759,6 +6785,14 @@ export const addonOverrides = platform.table('addon_overrides', {
   /** available (on sale), built (hidden), deprecated (stopped selling) or unavailable (20261027040200). */
   status: text('status').notNull(),
   reason: text('reason').notNull(),
+  setBy: uuid('set_by').references(() => users.id, { onDelete: 'set null' }),
+  setAt: ts('set_at').notNull().defaultNow(),
+});
+
+/** Whether HandsFreeOS lets an add-on's AI look around and leave ideas (20261027040900). No row, or off: nowhere. */
+export const addonAiSwitches = platform.table('addon_ai_switches', {
+  addonId: text('addon_id').primaryKey(),
+  aiOn: boolean('ai_on').notNull().default(false),
   setBy: uuid('set_by').references(() => users.id, { onDelete: 'set null' }),
   setAt: ts('set_at').notNull().defaultNow(),
 });
