@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ownerWithSite, TURNSTILE_TEST_TOKEN, WORKER } from './booking-helpers';
+import { APP, CHAT_SITE } from './chat-helpers';
 import { createBusiness, signUpAndConfirm } from './helpers';
 
 /**
@@ -13,6 +14,10 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  * with the public ways still under it, never instead of them (the owner's pick, 2026-12-04).
  *
  * Asking for reviews on their own (part 2) is turned on from Reviews, and stays on.
+ *
+ * The embedding extras: a pop-up of recent reviews, only ones naming a team member, pasted once on the stand-in site at
+ * 127.0.0.1:4191 (e2e/fixtures/chat-site.mjs). It sits in the corner it was given, in a frame just its size, closes for
+ * the visit, and its view is counted.
  */
 test('connects Google through the sign-in and shows what people said', async ({ page }) => {
   await signUpAndConfirm(page, 'reviews');
@@ -170,4 +175,100 @@ test('puts reviews on the website: a layout, its stars, its look, the code, and 
     `/r/${owner.site}`,
   );
   await visitor.close();
+});
+
+test('a pop-up of reviews naming a team member, in the corner of the business’s site', async ({
+  page,
+  browser,
+  request,
+}) => {
+  const owner = await ownerWithSite(page, 'reviewpop', 'Review Pop HVAC');
+  for (const [body, name] of [
+    ['Mike fixed our AC the same day.', 'Maria G.'],
+    ['Quick and friendly service.', 'Sam P.'],
+  ] as const) {
+    const res = await fetch(`${WORKER}/public/review/${owner.site}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        rating: 5,
+        body,
+        name,
+        shared: true,
+        turnstileToken: TURNSTILE_TEST_TOKEN,
+      }),
+    });
+    expect(res.status).toBe(200);
+  }
+
+  await page.goto(`/app/w/${owner.workspaceId}/reviews`);
+  await page.getByTestId('review-website-new').click();
+  await expect(page.getByTestId('review-widget-editor')).toBeVisible();
+  await page.getByTestId('widget-layout-popup').click();
+  await page.getByTestId('widget-corner').selectOption('left');
+  await page.getByTestId('widget-keyword').fill('mike');
+  await page.getByTestId('widget-keyword-add').click();
+  await expect(page.getByTestId('widget-keywords')).toContainText('mike');
+  // The preview: the pop-up in its corner of a stand-in page, only the review that names Mike.
+  const preview = page.getByTestId('widget-preview');
+  await expect(preview.getByTestId('widget-popup')).toContainText('Mike fixed our AC');
+  await preview.getByTestId('widget-popup').getByRole('button', { name: /Maria/ }).click();
+  await expect(preview.getByTestId('widget-filter')).toHaveText(
+    'Showing reviews that mention “mike”',
+  );
+  await expect(preview.getByText('Quick and friendly service.')).toHaveCount(0);
+  await preview.getByTestId('widget-corner-close').click();
+  await page.getByTestId('widget-sites').fill('127.0.0.1:4191');
+  await page.getByTestId('widget-save').click();
+  await expect(page.getByTestId('widget-save')).toBeDisabled();
+  await page.reload();
+  await expect(page.getByTestId('widget-seen')).toContainText('Not seen on a website');
+
+  // One line, for every page; WordPress gets the plugin and the address.
+  const code = await page.locator('[title^="<script"]').getAttribute('title');
+  expect(code).toContain(`${APP}/embed/v1/reviews-float.js`);
+  await page.getByTestId('widget-builder').selectOption('wordpress');
+  await expect(page.getByTestId('widget-builder-steps')).toContainText('HandsFreeOS Reviews');
+  await expect(page.getByTestId('widget-wp-plugin')).toHaveAttribute(
+    'href',
+    '/embed/v1/handsfreeos-reviews.zip',
+  );
+  const zip = await request.get(`${APP}/embed/v1/handsfreeos-reviews.zip`);
+  expect(zip.status()).toBe(200);
+  expect(zip.headers()['content-type']).toBe('application/zip');
+
+  // On the business's site: the pop-up shows in the bottom left, in a frame just its size.
+  const visitor = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const site = await visitor.newPage();
+  await site.goto(`${CHAT_SITE}/services/ac-tune-up?snippet=${encodeURIComponent(code!)}`);
+  const box = site.locator('iframe[src*="float=1"]');
+  const frame = site.frameLocator('iframe[src*="float=1"]');
+  await expect(frame.getByTestId('widget-popup')).toContainText('Mike fixed our AC', {
+    timeout: 15_000,
+  });
+  await expect.poll(() => box.evaluate((f: HTMLIFrameElement) => f.style.left)).toBe('12px');
+  await expect
+    .poll(() => box.evaluate((f: HTMLIFrameElement) => parseInt(f.style.width, 10)))
+    .toBeGreaterThan(200);
+  await expect
+    .poll(() => box.evaluate((f: HTMLIFrameElement) => parseInt(f.style.width, 10)))
+    .toBeLessThan(400);
+  // Closed, it's gone for the visit.
+  await frame.getByTestId('widget-popup-close').click();
+  await expect(box).toHaveCount(0);
+  await site.reload();
+  await site.waitForTimeout(4_000);
+  await expect(site.locator('iframe[src*="float=1"]')).toHaveCount(0);
+  await visitor.close();
+
+  // Its view on the site was counted.
+  await expect
+    .poll(
+      async () => {
+        await page.reload();
+        return page.getByTestId('widget-seen').textContent();
+      },
+      { timeout: 15_000 },
+    )
+    .toContain('Seen on websites');
 });

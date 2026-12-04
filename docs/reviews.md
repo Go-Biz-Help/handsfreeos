@@ -77,13 +77,19 @@ Reviews → **On your website**: layouts of reviews a business puts on its own s
 
 - **Layouts:** Grid, Carousel (arrows; it slides), List, Spotlight (one big review at a time, moving on every 8 seconds
   unless the visitor is reading or prefers things still) and Badge (a small "4.8 ★ from 132 reviews" that opens every
-  review the layout shows on a page of its own, `?show=all`).
+  review the layout shows on a page of its own, `?show=all`). In a corner of every page instead (the embedding extras,
+  `isCornerLayout`): **Floating badge** (the badge, which opens the reviews in a panel over the page) and **Pop-up**
+  (recent reviews one at a time in a small card, after 3 seconds, every 8 seconds unless the visitor is reading or
+  prefers things still; closed, it stays closed for the visit). `corner` is bottom left or bottom right.
 - **Which reviews:** the sources (Google, Facebook, the business's own page), at least N stars (a Facebook
-  recommendation passes any; a "doesn't recommend" only at 1), only ones with words, how many, and ones picked to go
-  first, which still follow the rest. Worked out in one place, `pickWidgetReviews`, for the preview, the public page and
-  the Assistant.
+  recommendation passes any; a "doesn't recommend" only at 1), only ones with words, only ones that mention a word or a
+  team member's name (`keywords`, up to 10: whole words, any case, accents ignored, so "Mike" finds "Mike’s" but not
+  "Mikey"; the editor offers the team's first names), how many, and ones picked to go first, which still follow the
+  rest. Worked out in one place, `pickWidgetReviews` (with `mentionsMatcher`), for the preview, the public page and the
+  Assistant.
 - **The top** always says the true average and count for the sources shown (`widgetSummaryOf`, from the totals of every
-  public review, `reviewWidgetTotals`), and a filtered layout says so under it ("Showing reviews 4 stars and up").
+  public review, `reviewWidgetTotals`), and a filtered layout says so under it ("Showing reviews 4 stars and up, that
+  mention “Mike”"). A word filter never changes the average either.
 - **Look:** a form's `FormDesign` (light or dark, colours, font, text size, corners, spacing, button style), with Match
   my website (`/v1/reviews/website-style`) and the brand kit; null is the business's look. Drawn by the same
   `FormLookFrame` and `ReviewWidgetView` in the editor's preview and on the site.
@@ -91,6 +97,25 @@ Reviews → **On your website**: layouts of reviews a business puts on its own s
   box fits. It's framed only by the sites listed under Add to your site (`lib/reviews/frame.ts`, like a form's), and
   `reviewWidgetSnippet` writes the code. Changes are live at Save; there's no draft to publish. Taking one off
   (`review_widget.archive`) makes its page a 404 at once.
+- **In a corner:** a floating badge or pop-up is one line, pasted once for every page:
+  `/embed/v1/reviews-float.js` with `data-src` the layout's page (`lib/reviews/float-script.ts`). It puts
+  `/r/<site>/w/<id>?embed=1&float=1` in a frame fixed to the corner and keeps the frame just the size of what shows
+  (the page says its size, corner and when it was closed: `hfos:reviews-float`), so the rest of the site stays
+  clickable. Which corner is the layout's own, so changing it needs no new code; switching between a corner layout and
+  one in a spot does, and the editor says so. In-page code pasted before a switch shows a floating badge as the badge
+  and a pop-up as the spotlight; opened on its own, any of them is a list.
+- **Putting it on a site builder:** Add to your site's Your site is on gives click-by-click steps for WordPress, Wix,
+  Squarespace, GoHighLevel, Webflow and anything else (`REVIEW_WIDGET_BUILDERS`, core's `reviews/install.ts`; the
+  Assistant's places map gives the same words). Wix and Squarespace take no outside blocks without their own app review,
+  so they get paste-it-here steps, with what their plans allow. WordPress gets a small plugin,
+  `/embed/v1/handsfreeos-reviews.zip` (`lib/reviews/wp-plugin.ts`, this app's address written in): a
+  `[handsfreeos_reviews url="…"]` shortcode for one spot, and Settings → HandsFreeOS Reviews → On every page for a
+  corner layout. It takes only a layout's own address and keeps nothing about visitors.
+- **Views and clicks:** `app.review_widget_days`, a row a day (UTC) per layout. The layout's page says it was seen, and
+  each click through it (Leave a review, a review on Google or Facebook, opening a badge), from the visitor's own
+  browser and only inside another site's frame (`widget-counts.tsx`), to the worker's
+  `POST /public/review/:site/w/:id/seen`, as a form's views are counted. The editor and the list show the last 30 days
+  (`reviewWidgetSeen`). A layout taken down counts nothing; nothing in it says who.
 - **Never on the site:** private feedback, a hidden review, contact details, or whether a review is hidden. The worker's
   `GET /public/review/:site/w/:id` drops them before anything leaves.
 

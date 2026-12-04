@@ -7709,7 +7709,15 @@ export const reviews = app.table('reviews', {
 export type ReviewAskMoment = 'appointment_completed' | 'invoice_paid' | 'order_done' | 'lead_won';
 
 /** Reviews on the business's own website (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 4). */
-export type ReviewWidgetLayout = 'grid' | 'carousel' | 'list' | 'badge' | 'spotlight';
+export type ReviewWidgetLayout =
+  | 'grid'
+  | 'carousel'
+  | 'list'
+  | 'badge'
+  | 'spotlight'
+  // In a corner of every page (20261027041030).
+  | 'floating'
+  | 'popup';
 export const reviewWidgets = app.table('review_widgets', {
   id: id(),
   workspaceId: workspaceRef(),
@@ -7740,7 +7748,29 @@ export const reviewWidgets = app.table('review_widgets', {
   archivedAt: ts('archived_at'),
   createdBy: userRef('created_by'),
   ...timestamps(),
+  /** Which corner a floating badge or a pop-up sits in (20261027041030). */
+  corner: text('corner').$type<'left' | 'right'>().notNull().default('right'),
+  /** Only reviews that mention one of these words or names; empty for any. */
+  keywords: text('keywords')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
 });
+
+/** How often each layout was seen on a website and clicked, a row a day in UTC (20261027041030). Only the worker writes it. */
+export const reviewWidgetDays = app.table(
+  'review_widget_days',
+  {
+    widgetId: uuid('widget_id')
+      .notNull()
+      .references(() => reviewWidgets.id, { onDelete: 'cascade' }),
+    workspaceId: workspaceRef(),
+    day: date('day').notNull(),
+    views: integer('views').notNull().default(0),
+    clicks: integer('clicks').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.widgetId, t.day] })],
+);
 
 /** Reviews → Ask for reviews: one row per business, off to start. */
 export const reviewAskSettings = app.table('review_ask_settings', {
@@ -9748,6 +9778,7 @@ export const tables = {
   reviewAskSettings,
   reviewAsks,
   reviewWidgets,
+  reviewWidgetDays,
   metaConnections,
   metaAccounts,
   metaContacts,

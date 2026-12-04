@@ -10,6 +10,7 @@
  */
 
 import { PHONE_APP_LINKS } from '../onboarding/app-links';
+import { REVIEW_WIDGET_BUILDERS } from '../reviews/install';
 
 export interface AppPlace {
   /** What it is called: the side menu's word, or what it is ("A customer’s page"). */
@@ -881,8 +882,8 @@ export const APP_PLACES: readonly AppPlace[] = [
     onScreen: [
       'Your review page: its link with Copy and Open, and a QR code to download (the link is set by the booking site’s name in Settings → Calendars → Booking site; Google shows on it once Google is connected here, or Review link is set in Settings → Workspace, which wins)',
       'Ask for reviews: a switch that turns it on; Ask after (a job or appointment marked done, an invoice paid, an order done, a deal won); When (1 hour to 3 days later); Remind them once, 3 days later; how many were sent, opened and turned into a review in the last 30 days; and the newest asks, each with who, what it came after and how it went',
-      'On your website: each layout of reviews for the business’s site (its name, Grid, Carousel, List, Spotlight or Badge, and which site it’s on), New layout, and Show the ones taken down with Put back',
-      'A layout opens its own page: Name; Layout; Which reviews (From Google, Facebook and Your review page; Stars, from any to 5 only; Only reviews with words; How many at most); Go first (Put first on a review, Move up, and the cross to take it off); Button (Leave a review); Colours (Light or Dark, Buttons, Words on buttons, Background, Words, Cards, Card edges); Font and shape (Font, Text size, Corners, Space between parts, Button style, Start over from your brand kit); Add to your site (Sites allowed to show it, Copy the code, Open it on its own); Take it off my website; and a preview beside, On your website or On a white page, Computer or Phone, with Save under it',
+      'On your website: each layout of reviews for the business’s site (its name, Grid, Carousel, List, Spotlight, Badge, Floating badge or Pop-up, which site it’s on, and its views and clicks in the last 30 days), New layout, and Show the ones taken down with Put back',
+      'A layout opens its own page: Name; Layout (with Corner, Bottom left or Bottom right, for a Floating badge or Pop-up); Which reviews (From Google, Facebook and Your review page; Stars, from any to 5 only; Only reviews with words; That mention, with words or names, Add, and Add a team member; How many at most); Go first (Put first on a review, Move up, and the cross to take it off); Button (Leave a review); Colours (Light or Dark, Buttons, Words on buttons, Background, Words, Cards, Card edges); Font and shape (Font, Text size, Corners, Space between parts, Button style, Start over from your brand kit); Add to your site (how often it was seen on websites and clicked in the last 30 days, Sites allowed to show it, Copy the code, Your site is on with click-by-click steps for WordPress, Wix, Squarespace, GoHighLevel, Webflow or something else, Download the WordPress plugin with Copy the shortcode or Copy the address, Open it on its own); Take it off my website; and a preview beside, On your website or On a white page, Computer or Phone, with Save under it',
       'Google and Facebook: Connect; once connected, Read again (the refresh button) and Disconnect (the unplug button), and a red line when reviews stopped coming in',
       'Sign in again is a red badge, not a button: press Disconnect, then Connect',
       'Average stars, a filter for the unanswered ones, and one for what customers told you privately',
@@ -898,6 +899,16 @@ export const APP_PLACES: readonly AppPlace[] = [
       'A workflow can ask too: Workflows, New workflow, the recipe Appointment follow-up + review; the link it sends is Review link on Settings → Workspace',
       'Put reviews on your website: Reviews, New layout under On your website, pick a layout and which reviews, type your site under Add to your site, Save, then Copy the code and paste it on your site',
       'Show only good reviews on your website: open the layout under On your website, pick 4 stars and up under Stars, then Save; the average and count it shows stay every review’s',
+      'Put a floating badge or pop-up of reviews on every page: open a layout under On your website, pick Floating badge or Pop-up and a Corner, Save, then paste its code once where your site keeps code for every page (on WordPress: Download the WordPress plugin, then paste the address under HandsFreeOS Reviews in WordPress’s own Settings)',
+      'Show only reviews that name a team member: open the layout, Add a team member under That mention (or type a word and Add), then Save',
+      'See how often a layout is seen and clicked: open it; the line at the top of Add to your site says the last 30 days',
+      // The steps for the builders the owner named (2026-12-04), word for word as Add to your site shows them.
+      ...REVIEW_WIDGET_BUILDERS.filter((b) =>
+        ['wordpress', 'wix', 'squarespace'].includes(b.key),
+      ).flatMap((b) => [
+        `Put a layout of reviews on ${b.name}, in one spot: ${b.inPage.join(' ')}`,
+        `Put a floating badge or pop-up on ${b.name}, on every page: ${b.corner.join(' ')}`,
+      ]),
       'Keep a spam review off your website: Reviews, Hide from my website on it, pick why, then Hide it (only reviews on your own page; Google’s and Facebook’s stay there)',
     ],
     notHere: [

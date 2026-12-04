@@ -18,6 +18,7 @@
 import { randomUUID } from 'node:crypto';
 import rateLimit from '@fastify/rate-limit';
 import {
+  countReviewWidgetSeen,
   executeCommand,
   googleReviewLinkOf,
   HfosError,
@@ -78,6 +79,8 @@ const SubmitBody = z.object({
   ask: z.string().max(40).optional(),
 });
 
+const SeenBody = z.object({ what: z.enum(['view', 'click']) });
+
 const AskBody = z.object({
   ask: z.string().max(40),
   what: z.enum(['opened', 'google']),
@@ -106,6 +109,8 @@ export async function registerReviewPageRoutes(
   const limits = {
     read: { max: Math.ceil(120 * factor), timeWindow: '1 minute' },
     write: { max: Math.ceil(10 * factor), timeWindow: '1 minute' },
+    // A layout's views and clicks: a page full of them is still one visitor's handful.
+    seen: { max: Math.ceil(60 * factor), timeWindow: '1 minute' },
   };
   const meta = (): RequestMeta => ({ correlationId: randomUUID(), channel: 'booking_page' });
 
@@ -226,6 +231,8 @@ export async function registerReviewPageRoutes(
             sources: w.sources,
             minStars: w.minStars,
             wordsOnly: w.wordsOnly,
+            keywords: w.keywords,
+            corner: w.corner,
             leaveReview: w.leaveReview,
             design: w.design,
           },
@@ -234,6 +241,28 @@ export async function registerReviewPageRoutes(
           reviews: pickWidgetReviews(found.candidates, w).map(({ hidden: _hidden, ...r }) => r),
           embedOrigins: w.embedOrigins,
         };
+      },
+    );
+
+    /**
+     * A layout was seen on a website, or clicked through (Leave a review, a review on Google or Facebook, or opening
+     * a badge): the day's tally, with nothing in it that says who, as a form's views are (http/forms.ts). The layout's
+     * page says so from the visitor's own browser, only when it's on a website, so the editor's preview and a link
+     * preview count nobody. A layout taken down counts nothing.
+     */
+    pub.post<{ Params: { site: string; id: string } }>(
+      '/public/review/:site/w/:id/seen',
+      { config: { rateLimit: limits.seen } },
+      async (req) => {
+        const parsed = SeenBody.safeParse(req.body ?? {});
+        if (!parsed.success) throw sentWrong(parsed.error);
+        if (!UUID_RE.test(req.params.id)) throw widgetNotFound();
+        const row = await findPage(req.params.site);
+        const scope = { workspaceId: row.workspace_id, organizationId: row.organization_id };
+        const counted = await asWorker(deps.httpDb, scope, (tx) =>
+          countReviewWidgetSeen(tx, row.workspace_id, req.params.id, parsed.data.what),
+        );
+        return { counted };
       },
     );
 

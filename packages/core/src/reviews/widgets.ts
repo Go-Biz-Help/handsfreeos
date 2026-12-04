@@ -10,6 +10,7 @@
 import type {
   ReviewHiddenReasonName,
   ReviewSourceName,
+  ReviewWidgetCornerName,
   ReviewWidgetLayoutName,
   ReviewWidgetSettingsShape,
 } from '../schemas/review';
@@ -25,6 +26,27 @@ export const REVIEW_WIDGET_LAYOUT_WORDS: Readonly<
     about: 'A small “4.9 ★ from 132 reviews” that opens the reviews.',
   },
   spotlight: { label: 'Spotlight', about: 'One big review at a time.' },
+  floating: {
+    label: 'Floating badge',
+    about: 'A small badge in a corner of every page that opens your reviews.',
+  },
+  popup: {
+    label: 'Pop-up',
+    about: 'Recent reviews pop up in a corner, one at a time.',
+  },
+};
+
+/** The layouts that sit in a corner of every page of the site, rather than in one spot on one page. */
+export const REVIEW_WIDGET_CORNER_LAYOUTS: readonly ReviewWidgetLayoutName[] = [
+  'floating',
+  'popup',
+];
+export const isCornerLayout = (layout: ReviewWidgetLayoutName): boolean =>
+  REVIEW_WIDGET_CORNER_LAYOUTS.includes(layout);
+
+export const REVIEW_WIDGET_CORNER_WORDS: Readonly<Record<ReviewWidgetCornerName, string>> = {
+  left: 'Bottom left',
+  right: 'Bottom right',
 };
 
 /** A new layout: everything, newest first, with a Leave a review button and the business's own look. */
@@ -35,6 +57,8 @@ export const DEFAULT_REVIEW_WIDGET_SETTINGS: ReviewWidgetSettingsShape = {
   wordsOnly: false,
   maxCount: 12,
   pinned: [],
+  keywords: [],
+  corner: 'right',
   leaveReview: true,
   design: null,
   embedOrigins: [],
@@ -68,19 +92,49 @@ export function passesStars(r: Pick<WidgetCandidate, 'rating' | 'sentiment'>, mi
   return r.sentiment === 'positive' || minStars <= 1;
 }
 
+/** Words as they're compared: lower case, without accents, so "José" finds "jose" and "Café" finds "cafe". */
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/**
+ * Whether a review's words mention any of these, each as a whole word or name, whatever its case or accents: "Mike"
+ * finds "mike" and "Mike’s", never "Mikey" or "Michael". Any review passes when there are none.
+ */
+export function mentionsMatcher(keywords: readonly string[]): (body: string | null) => boolean {
+  const patterns = keywords
+    .map((k) => fold(k.trim()))
+    .filter(Boolean)
+    .map(
+      (k) =>
+        new RegExp(
+          `(?:^|[^\\p{L}\\p{N}])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}(?=$|[^\\p{L}\\p{N}])`,
+          'u',
+        ),
+    );
+  if (!patterns.length) return () => true;
+  return (body) => {
+    const words = body ? fold(body) : '';
+    return !!words && patterns.some((p) => p.test(words));
+  };
+}
+
 /**
  * The reviews a layout shows, in order: the ones picked to go first (still only if they pass its rules), then the
  * newest. Never one hidden from the website. `candidates` come newest first.
  */
 export function pickWidgetReviews<T extends WidgetCandidate>(
   candidates: readonly T[],
-  s: Pick<ReviewWidgetSettingsShape, 'sources' | 'minStars' | 'wordsOnly' | 'maxCount' | 'pinned'>,
+  s: Pick<
+    ReviewWidgetSettingsShape,
+    'sources' | 'minStars' | 'wordsOnly' | 'maxCount' | 'pinned' | 'keywords'
+  >,
 ): T[] {
+  const mentions = mentionsMatcher(s.keywords);
   const ok = (r: T) =>
     !r.hidden &&
     s.sources.includes(r.provider) &&
     passesStars(r, s.minStars) &&
-    (!s.wordsOnly || !!r.body?.trim());
+    (!s.wordsOnly || !!r.body?.trim()) &&
+    mentions(r.body);
   const byId = new Map(candidates.map((r) => [r.id, r]));
   const first = s.pinned.map((id) => byId.get(id)).filter((r): r is T => !!r && ok(r));
   const picked = new Set(first.map((r) => r.id));
@@ -166,13 +220,24 @@ export function widgetHeadline(s: WidgetSummary): {
   return { average: null, line: null };
 }
 
+/** "A", "A or B", "A, B or C", and "A, B, C or 2 more" past three. */
+function orList(items: readonly string[]): string {
+  if (items.length <= 1) return items[0] ?? '';
+  if (items.length > 3) return `${items.slice(0, 3).join(', ')} or ${items.length - 3} more`;
+  return `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`;
+}
+
 /** Said under a filtered layout, so it never passes for all of them. */
 export function widgetFilterWords(
-  s: Pick<ReviewWidgetSettingsShape, 'minStars' | 'wordsOnly'>,
+  s: Pick<ReviewWidgetSettingsShape, 'minStars' | 'wordsOnly'> & {
+    readonly keywords: readonly string[];
+  },
 ): string | null {
   const parts: string[] = [];
   if (s.minStars > 1) parts.push(`${s.minStars} stars and up`);
   if (s.wordsOnly) parts.push('with words');
+  const words = s.keywords.map((k) => k.trim()).filter(Boolean);
+  if (words.length) parts.push(`that mention ${orList(words.map((k) => `“${k}”`))}`);
   return parts.length ? `Showing reviews ${parts.join(', ')}` : null;
 }
 
@@ -180,10 +245,16 @@ export function widgetFilterWords(
 export const reviewWidgetPath = (site: string, widgetId: string): string =>
   `/r/${encodeURIComponent(site)}/w/${widgetId}`;
 
+const attr = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
 /**
  * The code a business pastes into its website (On your website → Add to your site): the layout in a frame, and the
  * line that fits the frame to it. The frame opens the layout on the business's pages (`publicUrl`, on its own domain
  * when one is serving); the line always loads from the app's own address, like a form's (forms/links.ts).
+ *
+ * A floating badge or a pop-up is one line instead, pasted once for every page: it puts the layout in a corner and
+ * keeps its frame just the size of what shows, so the rest of the page stays clickable (the web's reviews-float.js).
+ * Which corner is the layout's own, so changing it needs no new code.
  */
 export const reviewWidgetSnippet = (w: {
   readonly publicUrl: string;
@@ -191,6 +262,15 @@ export const reviewWidgetSnippet = (w: {
   readonly name: string;
   readonly layout: ReviewWidgetLayoutName;
 }): string =>
-  `<iframe src="${w.publicUrl}?embed=1" title="${w.name.replace(/"/g, '&quot;')}" width="100%" height="${
-    w.layout === 'badge' ? 90 : 480
-  }" style="border:0" loading="lazy"></iframe>\n<script src="${w.appOrigin}/embed/v1/reviews.js" async></script>`;
+  isCornerLayout(w.layout)
+    ? `<script src="${w.appOrigin}/embed/v1/reviews-float.js" data-src="${w.publicUrl}?embed=1" data-title="${attr(w.name)}" async></script>`
+    : `<iframe src="${w.publicUrl}?embed=1" title="${attr(w.name)}" width="100%" height="${
+        w.layout === 'badge' ? 90 : 480
+      }" style="border:0" loading="lazy"></iframe>\n<script src="${w.appOrigin}/embed/v1/reviews.js" async></script>`;
+
+/**
+ * What goes in a WordPress Shortcode block once the HandsFreeOS Reviews plugin is in (the web's lib/reviews/wp-plugin.ts):
+ * the layout's address. A floating badge or a pop-up goes in the plugin's settings instead, for every page.
+ */
+export const reviewWidgetShortcode = (publicUrl: string): string =>
+  `[handsfreeos_reviews url="${attr(publicUrl)}"]`;

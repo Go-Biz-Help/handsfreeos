@@ -17407,7 +17407,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Make a layout of reviews for the business’s own website (Reviews → On your website): a grid, a carousel, a list, a badge or a spotlight. It starts showing every public review, newest first, in the business’s own look, with a Leave a review button; nothing shows on a website until its code is pasted there.
+         * Make a layout of reviews for the business’s own website (Reviews → On your website): a grid, a carousel, a list, a badge or a spotlight in one spot on a page, or a floating badge or a pop-up of recent reviews in a corner of every page. It starts showing every public review, newest first, in the business’s own look, with a Leave a review button; nothing shows on a website until its code is pasted there.
          * @description Risk level 1. Requires reviews.manage. Emits review_widget.created.
          */
         post: operations["command_review_widget_create"];
@@ -17427,7 +17427,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Change a layout of reviews on the business’s website, live at once: its name; its layout; which sources it shows (Google, Facebook, the business’s own page); only reviews with at least so many stars; only ones with words; how many; reviews picked to go first; the Leave a review button; its look (colours, font, corners, light or dark, like a form’s Design tab); and the sites allowed to show it. The average and count beside the reviews always stay the true ones.
+         * Change a layout of reviews on the business’s website, live at once: its name; its layout (grid, carousel, list, spotlight, badge, or a floating badge or pop-up in a corner of every page); which corner a floating badge or pop-up sits in; which sources it shows (Google, Facebook, the business’s own page); only reviews with at least so many stars; only ones with words; only ones that mention certain words or team members’ names (whole words, any of them; an empty list for any); how many; reviews picked to go first; the Leave a review button; its look (colours, font, corners, light or dark, like a form’s Design tab); and the sites allowed to show it. The average and count beside the reviews always stay the true ones. Switching between a corner layout and one in a spot on a page needs its new code pasted on the site.
          * @description Risk level 2. Requires reviews.manage. Emits review_widget.updated.
          */
         post: operations["command_review_widget_update"];
@@ -28547,7 +28547,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * One layout of reviews for the business’s website, with the newest public reviews it could show (hidden ones marked), each source’s true totals for its average and count, and the business’s pages’ name for its code.
+         * One layout of reviews for the business’s website, with the newest public reviews it could show (hidden ones marked), each source’s true totals for its average and count, how often it was seen on a website and clicked in the last 30 days, and the business’s pages’ name for its code.
          * @description Requires records.read.
          */
         post: operations["query_review_widget_get"];
@@ -28567,7 +28567,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reviews → On your website: the layouts of reviews the business has for its own website, newest first, each with its layout, what it shows (sources, at least how many stars, words only, how many, picked ones), its look and the sites allowed to show it; archived ones carry when.
+         * Reviews → On your website: the layouts of reviews the business has for its own website, newest first, each with its layout (a floating badge or a pop-up says which corner), what it shows (sources, at least how many stars, words only, words or team members it must mention, how many, picked ones), its look, the sites allowed to show it, and how often it was seen on a website and clicked in the last 30 days; archived ones carry when.
          * @description Requires records.read.
          */
         post: operations["query_review_widget_list"];
@@ -73837,7 +73837,7 @@ export interface operations {
                      * @default grid
                      * @enum {string}
                      */
-                    layout?: "grid" | "carousel" | "list" | "badge" | "spotlight";
+                    layout?: "grid" | "carousel" | "list" | "badge" | "spotlight" | "floating" | "popup";
                     /** @default Reviews on my website */
                     name?: string;
                     /** Format: uuid */
@@ -73873,6 +73873,8 @@ export interface operations {
                     name?: string;
                     /** @default {} */
                     settings?: {
+                        /** @enum {string} */
+                        corner?: "left" | "right";
                         design?: {
                             /**
                              * @default left
@@ -73964,8 +73966,9 @@ export interface operations {
                             width?: "narrow" | "medium" | "wide" | "full";
                         } | null;
                         embedOrigins?: string[];
+                        keywords?: string[];
                         /** @enum {string} */
-                        layout?: "grid" | "carousel" | "list" | "badge" | "spotlight";
+                        layout?: "grid" | "carousel" | "list" | "badge" | "spotlight" | "floating" | "popup";
                         leaveReview?: boolean;
                         maxCount?: number;
                         minStars?: number;
@@ -116811,6 +116814,8 @@ export interface operations {
                         };
                         widget: {
                             archivedAt: string | null;
+                            /** @enum {string} */
+                            corner: "left" | "right";
                             design: {
                                 /**
                                  * @default left
@@ -116902,13 +116907,18 @@ export interface operations {
                             embedOrigins: string[];
                             /** Format: uuid */
                             id: string;
+                            keywords: string[];
                             /** @enum {string} */
-                            layout: "grid" | "carousel" | "list" | "badge" | "spotlight";
+                            layout: "grid" | "carousel" | "list" | "badge" | "spotlight" | "floating" | "popup";
                             leaveReview: boolean;
                             maxCount: number;
                             minStars: number;
                             name: string;
                             pinned: string[];
+                            seen: {
+                                clicks: number;
+                                views: number;
+                            };
                             sources: ("google" | "facebook" | "own")[];
                             /** Format: date-time */
                             updatedAt: string;
@@ -116944,6 +116954,8 @@ export interface operations {
                     "application/json": {
                         widgets: {
                             archivedAt: string | null;
+                            /** @enum {string} */
+                            corner: "left" | "right";
                             design: {
                                 /**
                                  * @default left
@@ -117035,13 +117047,18 @@ export interface operations {
                             embedOrigins: string[];
                             /** Format: uuid */
                             id: string;
+                            keywords: string[];
                             /** @enum {string} */
-                            layout: "grid" | "carousel" | "list" | "badge" | "spotlight";
+                            layout: "grid" | "carousel" | "list" | "badge" | "spotlight" | "floating" | "popup";
                             leaveReview: boolean;
                             maxCount: number;
                             minStars: number;
                             name: string;
                             pinned: string[];
+                            seen: {
+                                clicks: number;
+                                views: number;
+                            };
                             sources: ("google" | "facebook" | "own")[];
                             /** Format: date-time */
                             updatedAt: string;

@@ -23,10 +23,11 @@
     "apps/web/src/app/app/w/[workspaceId]/forms/chats/new/page.tsx": "91514aae21d7",
     "apps/web/src/app/app/w/[workspaceId]/forms/page.tsx": "53e21d6e66d4",
     "apps/web/src/app/app/w/[workspaceId]/reviews/page.tsx": "f44f6cb4bed0",
-    "apps/web/src/app/app/w/[workspaceId]/reviews/website/[widgetId]/page.tsx": "0171ad8283b4",
+    "apps/web/src/app/app/w/[workspaceId]/reviews/website/[widgetId]/page.tsx": "b13d299fc633",
     "apps/web/src/app/r/[site]/[key]/page.tsx": "83ae22a2e58b",
     "apps/web/src/app/r/[site]/error.tsx": "10427eb8e5f6",
     "apps/web/src/app/r/[site]/page.tsx": "366a0c021296",
+    "apps/web/src/app/r/[site]/w/[widget]/page.tsx": "999e901c58e3",
     "apps/web/src/components/campaigns/campaign-list.tsx": "7765dfed84ec",
     "apps/web/src/components/campaigns/campaign-view.tsx": "2e002bc322b4",
     "apps/web/src/components/campaigns/email-blocks-editor.tsx": "64e4aaff404e",
@@ -72,12 +73,13 @@
     "apps/web/src/components/look/popup-embed.tsx": "fd00c665e31f",
     "apps/web/src/components/reviews/public-review-page.tsx": "1428e58db0ce",
     "apps/web/src/components/reviews/public-review.tsx": "cdff4a9d0e4e",
-    "apps/web/src/components/reviews/review-ask-card.tsx": "1197f28b090f",
+    "apps/web/src/components/reviews/review-ask-card.tsx": "71a8be04f48e",
     "apps/web/src/components/reviews/review-page-card.tsx": "8aa1d0859858",
-    "apps/web/src/components/reviews/review-website-card.tsx": "8bf23c0ba9f8",
-    "apps/web/src/components/reviews/review-widget-editor.tsx": "4ea671feaf58",
-    "apps/web/src/components/reviews/review-widget-view.tsx": "61d290971bef",
+    "apps/web/src/components/reviews/review-website-card.tsx": "c1309fc0eeb8",
+    "apps/web/src/components/reviews/review-widget-editor.tsx": "6ed450e2071e",
+    "apps/web/src/components/reviews/review-widget-view.tsx": "e8a0337efd0a",
     "apps/web/src/components/reviews/reviews-board.tsx": "dadb28798380",
+    "apps/web/src/components/reviews/widget-counts.tsx": "1d0311f7d066",
     "apps/web/src/components/settings/chat-design.tsx": "10730dd0988d",
     "apps/web/src/components/settings/chat-install.tsx": "000b8ddf3f39",
     "apps/web/src/components/settings/chat-look-parts.tsx": "dbb4fe6a8659",
@@ -967,11 +969,11 @@
       "by": "the customer’s own signed-out page"
     },
     {
-      "path": "Reviews → On your website: each layout, its name, layout and site; opens it",
+      "path": "Reviews → On your website: each layout, its name, layout and site, and its views and clicks in 30 days; opens it",
       "kind": "see",
       "file": "apps/web/src/components/reviews/review-website-card.tsx:119",
       "covered": "yes",
-      "by": "read_review_widget_list widgets (name, layout, embedOrigins, archivedAt)"
+      "by": "read_review_widget_list widgets (name, layout, embedOrigins, archivedAt, seen)"
     },
     {
       "path": "Reviews → On your website: New layout",
@@ -1004,156 +1006,226 @@
     {
       "path": "Reviews → On your website → a layout: Name",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:279",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:339",
       "covered": "yes",
       "by": "do_review_widget_update name"
     },
     {
-      "path": "Reviews → On your website → a layout: Layout (Grid, Carousel, List, Spotlight, Badge)",
+      "path": "Reviews → On your website → a layout: Layout (Grid, Carousel, List, Spotlight, Badge, Floating badge, Pop-up)",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:295",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:349",
       "covered": "yes",
       "by": "do_review_widget_update settings.layout"
     },
     {
       "path": "Reviews → On your website → a layout: Which reviews, From Google, Facebook, Your review page",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:330",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:409",
       "covered": "yes",
       "by": "do_review_widget_update settings.sources"
     },
     {
       "path": "Reviews → On your website → a layout: Stars (any to 5 only)",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:343",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:422",
       "covered": "yes",
       "by": "do_review_widget_update settings.minStars"
     },
     {
       "path": "Reviews → On your website → a layout: Only reviews with words",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:357",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:436",
       "covered": "yes",
       "by": "do_review_widget_update settings.wordsOnly"
     },
     {
       "path": "Reviews → On your website → a layout: How many at most",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:366",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:516",
       "covered": "yes",
       "by": "do_review_widget_update settings.maxCount"
     },
     {
       "path": "Reviews → On your website → a layout: the average and count are always every review’s",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:376",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:526",
       "covered": "yes",
       "by": "places map Reviews notHere; read_review_widget_get totals"
     },
     {
       "path": "Reviews → On your website → a layout: Go first, Put first, Move up and the cross",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:382",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:537",
       "covered": "yes",
       "by": "do_review_widget_update settings.pinned; read_review_widget_get candidates"
     },
     {
       "path": "Reviews → On your website → a layout: a review hidden from the website can’t go first",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:443",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:593",
       "covered": "yes",
       "by": "read_review_widget_get candidates hidden"
     },
     {
       "path": "Reviews → On your website → a layout: Button, Leave a review",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:470",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:620",
       "covered": "yes",
       "by": "do_review_widget_update settings.leaveReview"
     },
     {
       "path": "Reviews → On your website → a layout: Match my website",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:477",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:627",
       "covered": "partly",
       "by": "do_review_widget_update settings.design with colours and a font picked by hand; reading a site's look is the person's (the worker's /v1/reviews/website-style, as a form's Design tab)"
     },
     {
       "path": "Reviews → On your website → a layout: Colours (Light or Dark, Buttons, Words on buttons, Background, Words, Cards, Card edges)",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:485",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:635",
       "covered": "yes",
       "by": "do_review_widget_update settings.design scheme and colors"
     },
     {
       "path": "Reviews → On your website → a layout: Font and shape (Font, Text size, Corners, Space between parts, Button style)",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:510",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:660",
       "covered": "yes",
       "by": "do_review_widget_update settings.design font, textSize, corners, spacing, button"
     },
     {
       "path": "Reviews → On your website → a layout: Start over from your brand kit",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:575",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:725",
       "covered": "yes",
       "by": "do_review_widget_update settings.design null"
     },
     {
       "path": "Reviews → On your website → a layout: Add to your site, Sites allowed to show it",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:595",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:750",
       "covered": "yes",
       "by": "do_review_widget_update settings.embedOrigins"
     },
     {
       "path": "Reviews → On your website → a layout: Copy the code",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:599",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:754",
       "covered": "yes",
-      "by": "read_review_widget_get site; the code is the layout’s page in an iframe with /embed/v1/reviews.js"
+      "by": "read_review_widget_get site; the code is the layout’s page in an iframe with /embed/v1/reviews.js, or for a floating badge or pop-up one line loading /embed/v1/reviews-float.js (core's reviewWidgetSnippet)"
     },
     {
       "path": "Reviews → On your website → a layout: Open it on its own",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:612",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:820",
       "covered": "yes",
       "by": "read_review_widget_get site and widget id (/r/<site>/w/<id>)"
     },
     {
       "path": "Reviews → On your website → a layout: no web address yet → Settings → Calendars → Booking site",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:617",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:825",
       "covered": "yes",
       "by": "read_review_widget_get site null; the booking site's name is set with the booking site tools"
     },
     {
       "path": "Reviews → On your website → a layout: Take it off my website",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:630",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:838",
       "covered": "yes",
       "by": "do_review_widget_archive on a Confirm card"
     },
     {
       "path": "Reviews → On your website → a layout: the preview, On your website or On a white page, Computer or Phone",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:645",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:849",
       "covered": "yes",
       "by": "read_review_widget_get candidates and totals; nothing to change"
     },
     {
       "path": "Reviews → On your website → a layout: the preview, drawn as the website shows it (the average and count, what it’s filtered to, the cards, the arrows, Leave a review)",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/review-widget-view.tsx:232",
+      "file": "apps/web/src/components/reviews/review-widget-view.tsx:752",
       "covered": "yes",
       "by": "read_review_widget_get candidates and totals, worked out by core's pickWidgetReviews and widgetSummaryOf"
     },
     {
       "path": "Reviews → On your website → a layout: Save",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:717",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:926",
       "covered": "yes",
       "by": "do_review_widget_update"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Corner (Bottom left, Bottom right), for a floating badge or pop-up",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:369",
+      "covered": "yes",
+      "by": "do_review_widget_update settings.corner"
+    },
+    {
+      "path": "Reviews → On your website → a layout: switching between a corner layout and one in a spot needs its new code",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:381",
+      "covered": "yes",
+      "by": "review_widget.update's description says so; read_review_widget_get layout"
+    },
+    {
+      "path": "Reviews → On your website → a layout: That mention, the words and names, Add, and the cross on each",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:441",
+      "covered": "yes",
+      "by": "do_review_widget_update settings.keywords"
+    },
+    {
+      "path": "Reviews → On your website → a layout: That mention, Add a team member",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:494",
+      "covered": "yes",
+      "by": "do_review_widget_update settings.keywords with a team member's first name (team members from the workspace's members)"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Seen on websites and clicked in the last 30 days",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:733",
+      "covered": "yes",
+      "by": "read_review_widget_get widget.seen"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Your site is on (WordPress, Wix, Squarespace, GoHighLevel, Webflow, Something else) and its steps",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:768",
+      "covered": "yes",
+      "by": "core's REVIEW_WIDGET_BUILDERS, the same steps the screen shows; the Assistant gives them in words"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Download the WordPress plugin",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:792",
+      "covered": "person",
+      "by": "a file the person installs on their own WordPress (/embed/v1/handsfreeos-reviews.zip)"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Copy the shortcode, or Copy the address for a corner layout (WordPress)",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:806",
+      "covered": "yes",
+      "by": "read_review_widget_get site and widget id: [handsfreeos_reviews url=\"…/r/<site>/w/<id>\"] (core's reviewWidgetShortcode)"
+    },
+    {
+      "path": "Reviews → On your website → a layout: the preview of a floating badge or pop-up in the corner of a stand-in page, opening, closing and Show it again",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-widget-view.tsx:576",
+      "covered": "yes",
+      "by": "read_review_widget_get layout and corner; nothing to change"
+    },
+    {
+      "path": "A floating badge or pop-up on the business's website: the badge or a recent review, opening the reviews, Close",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-widget-view.tsx:668",
+      "covered": "person",
+      "by": "the visitor's own signed-out page on the business's site"
     },
     {
       "path": "Reviews → a review on your own page: Hidden from your website, with why",

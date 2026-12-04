@@ -65826,7 +65826,7 @@
     "/v1/commands/review_widget.create": {
       "post": {
         "operationId": "command_review_widget_create",
-        "summary": "Make a layout of reviews for the business’s own website (Reviews → On your website): a grid, a carousel, a list, a badge or a spotlight. It starts showing every public review, newest first, in the business’s own look, with a Leave a review button; nothing shows on a website until its code is pasted there.",
+        "summary": "Make a layout of reviews for the business’s own website (Reviews → On your website): a grid, a carousel, a list, a badge or a spotlight in one spot on a page, or a floating badge or a pop-up of recent reviews in a corner of every page. It starts showing every public review, newest first, in the business’s own look, with a Leave a review button; nothing shows on a website until its code is pasted there.",
         "tags": [
           "commands"
         ],
@@ -65857,7 +65857,9 @@
                       "carousel",
                       "list",
                       "badge",
-                      "spotlight"
+                      "spotlight",
+                      "floating",
+                      "popup"
                     ]
                   }
                 },
@@ -65896,7 +65898,7 @@
     "/v1/commands/review_widget.update": {
       "post": {
         "operationId": "command_review_widget_update",
-        "summary": "Change a layout of reviews on the business’s website, live at once: its name; its layout; which sources it shows (Google, Facebook, the business’s own page); only reviews with at least so many stars; only ones with words; how many; reviews picked to go first; the Leave a review button; its look (colours, font, corners, light or dark, like a form’s Design tab); and the sites allowed to show it. The average and count beside the reviews always stay the true ones.",
+        "summary": "Change a layout of reviews on the business’s website, live at once: its name; its layout (grid, carousel, list, spotlight, badge, or a floating badge or pop-up in a corner of every page); which corner a floating badge or pop-up sits in; which sources it shows (Google, Facebook, the business’s own page); only reviews with at least so many stars; only ones with words; only ones that mention certain words or team members’ names (whole words, any of them; an empty list for any); how many; reviews picked to go first; the Leave a review button; its look (colours, font, corners, light or dark, like a form’s Design tab); and the sites allowed to show it. The average and count beside the reviews always stay the true ones. Switching between a corner layout and one in a spot on a page needs its new code pasted on the site.",
         "tags": [
           "commands"
         ],
@@ -65934,7 +65936,9 @@
                           "carousel",
                           "list",
                           "badge",
-                          "spotlight"
+                          "spotlight",
+                          "floating",
+                          "popup"
                         ]
                       },
                       "sources": {
@@ -65971,6 +65975,22 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         }
+                      },
+                      "keywords": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        }
+                      },
+                      "corner": {
+                        "type": "string",
+                        "enum": [
+                          "left",
+                          "right"
+                        ]
                       },
                       "leaveReview": {
                         "type": "boolean"
@@ -237086,7 +237106,7 @@
     "/v1/queries/review_widget.list": {
       "post": {
         "operationId": "query_review_widget_list",
-        "summary": "Reviews → On your website: the layouts of reviews the business has for its own website, newest first, each with its layout, what it shows (sources, at least how many stars, words only, how many, picked ones), its look and the sites allowed to show it; archived ones carry when.",
+        "summary": "Reviews → On your website: the layouts of reviews the business has for its own website, newest first, each with its layout (a floating badge or a pop-up says which corner), what it shows (sources, at least how many stars, words only, words or team members it must mention, how many, picked ones), its look, the sites allowed to show it, and how often it was seen on a website and clicked in the last 30 days; archived ones carry when.",
         "tags": [
           "queries"
         ],
@@ -237131,7 +237151,9 @@
                               "carousel",
                               "list",
                               "badge",
-                              "spotlight"
+                              "spotlight",
+                              "floating",
+                              "popup"
                             ]
                           },
                           "sources": {
@@ -237168,6 +237190,22 @@
                               "format": "uuid",
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                             }
+                          },
+                          "keywords": {
+                            "maxItems": 10,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            }
+                          },
+                          "corner": {
+                            "type": "string",
+                            "enum": [
+                              "left",
+                              "right"
+                            ]
                           },
                           "leaveReview": {
                             "type": "boolean"
@@ -237512,6 +237550,26 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "seen": {
+                            "type": "object",
+                            "properties": {
+                              "views": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "clicks": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "views",
+                              "clicks"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -237521,13 +237579,16 @@
                           "wordsOnly",
                           "maxCount",
                           "pinned",
+                          "keywords",
+                          "corner",
                           "leaveReview",
                           "design",
                           "embedOrigins",
                           "id",
                           "name",
                           "archivedAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "seen"
                         ],
                         "additionalProperties": false
                       }
@@ -237547,7 +237608,7 @@
     "/v1/queries/review_widget.get": {
       "post": {
         "operationId": "query_review_widget_get",
-        "summary": "One layout of reviews for the business’s website, with the newest public reviews it could show (hidden ones marked), each source’s true totals for its average and count, and the business’s pages’ name for its code.",
+        "summary": "One layout of reviews for the business’s website, with the newest public reviews it could show (hidden ones marked), each source’s true totals for its average and count, how often it was seen on a website and clicked in the last 30 days, and the business’s pages’ name for its code.",
         "tags": [
           "queries"
         ],
@@ -237596,7 +237657,9 @@
                             "carousel",
                             "list",
                             "badge",
-                            "spotlight"
+                            "spotlight",
+                            "floating",
+                            "popup"
                           ]
                         },
                         "sources": {
@@ -237633,6 +237696,22 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           }
+                        },
+                        "keywords": {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          }
+                        },
+                        "corner": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "right"
+                          ]
                         },
                         "leaveReview": {
                           "type": "boolean"
@@ -237977,6 +238056,26 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "seen": {
+                          "type": "object",
+                          "properties": {
+                            "views": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "clicks": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "views",
+                            "clicks"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -237986,13 +238085,16 @@
                         "wordsOnly",
                         "maxCount",
                         "pinned",
+                        "keywords",
+                        "corner",
                         "leaveReview",
                         "design",
                         "embedOrigins",
                         "id",
                         "name",
                         "archivedAt",
-                        "updatedAt"
+                        "updatedAt",
+                        "seen"
                       ],
                       "additionalProperties": false
                     },

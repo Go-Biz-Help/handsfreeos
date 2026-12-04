@@ -7,6 +7,10 @@
  *
  * Saved with Save, and live on the website at once: there's no draft to publish, because a layout only ever shows
  * reviews that already are public.
+ *
+ * The embedding extras: a floating badge or a pop-up in a corner of every page (which corner), only reviews that
+ * mention certain words or team members, how often it was seen and clicked on websites, and click-by-click steps for
+ * the site builders (core's reviews/install.ts), with the WordPress plugin to download (lib/reviews/wp-plugin.ts).
  */
 import {
   DEFAULT_FORM_DESIGN,
@@ -14,20 +18,28 @@ import {
   FORM_FONTS,
   FormDesign,
   formLook,
+  isCornerLayout,
+  mentionsMatcher,
   passesStars,
   pickWidgetReviews,
+  REVIEW_WIDGET_BUILDERS,
+  REVIEW_WIDGET_CORNER_WORDS,
+  REVIEW_WIDGET_MAX_KEYWORDS,
   REVIEW_WIDGET_MAX_PINNED,
+  REVIEW_WIDGET_SEEN_DAYS,
   reviewPagePath,
   reviewWidgetPath,
+  reviewWidgetShortcode,
   reviewWidgetSnippet,
   widgetFilterWords,
   widgetSummaryOf,
   type FormDesignColors,
   type FormDesignInput,
   type ReviewSourceName,
+  type ReviewWidgetCornerName,
   type ReviewWidgetLayoutName,
 } from '@hfos/core';
-import { ArrowUp, ExternalLink, Monitor, Pin, Smartphone, Star, X } from 'lucide-react';
+import { ArrowUp, Download, ExternalLink, Monitor, Pin, Smartphone, Star, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -101,6 +113,8 @@ interface Draft {
   wordsOnly: boolean;
   maxCount: number;
   pinned: string[];
+  keywords: string[];
+  corner: ReviewWidgetCornerName;
   leaveReview: boolean;
   design: FormDesign | null;
   /** As typed, with commas: saved as exact addresses. */
@@ -115,10 +129,15 @@ const draftOf = (w: ReviewWidgetGetOut['widget']): Draft => ({
   wordsOnly: w.wordsOnly,
   maxCount: w.maxCount,
   pinned: [...w.pinned],
+  keywords: [...w.keywords],
+  corner: w.corner,
   leaveReview: w.leaveReview,
   design: w.design,
   sites: w.embedOrigins.join(', '),
 });
+
+/** "37 times", "once". */
+const timesWords = (n: number) => (n === 1 ? 'once' : `${n.toLocaleString('en-US')} times`);
 
 const sitesOf = (typed: string) =>
   typed
@@ -155,6 +174,7 @@ export function ReviewWidgetEditor({
   business,
   brandedOrigin,
   canManage,
+  team,
 }: {
   workspaceId: string;
   initial: ReviewWidgetGetOut;
@@ -163,6 +183,8 @@ export function ReviewWidgetEditor({
   /** Their own domain when one is serving (M17): the layout's address in the code is on it. */
   brandedOrigin: string | null;
   canManage: boolean;
+  /** The team's first names, for "That mention" (customers name who helped them). */
+  team: readonly string[];
 }) {
   const router = useRouter();
   const saved = useMemo(() => draftOf(initial.widget), [initial.widget]);
@@ -170,6 +192,8 @@ export function ReviewWidgetEditor({
   const [busy, setBusy] = useState(false);
   const [where, setWhere] = useState<'website' | 'page'>('website');
   const [device, setDevice] = useState<'computer' | 'phone'>('computer');
+  const [word, setWord] = useState('');
+  const [builder, setBuilder] = useState<string>(REVIEW_WIDGET_BUILDERS[0]!.key);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
   const design = draft.design ?? DEFAULT_FORM_DESIGN;
@@ -196,11 +220,23 @@ export function ReviewWidgetEditor({
   const candidates = initial.candidates;
   const shown = pickWidgetReviews(candidates, draft);
   const summary = widgetSummaryOf(initial.totals, draft.sources);
+  const mentions = mentionsMatcher(draft.keywords);
   const fits = (r: ReviewWidgetCandidate) =>
     !r.hidden &&
     draft.sources.includes(r.provider) &&
     passesStars(r, draft.minStars) &&
-    (!draft.wordsOnly || !!r.body?.trim());
+    (!draft.wordsOnly || !!r.body?.trim()) &&
+    mentions(r.body);
+  const keywordsFull = draft.keywords.length >= REVIEW_WIDGET_MAX_KEYWORDS;
+  const addWord = (typed: string) => {
+    const k = typed.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!k || keywordsFull) return;
+    if (draft.keywords.some((x) => x.toLocaleLowerCase() === k.toLocaleLowerCase())) return;
+    patch({ keywords: [...draft.keywords, k] });
+  };
+  const teamToAdd = team.filter(
+    (n) => !draft.keywords.some((x) => x.toLocaleLowerCase() === n.toLocaleLowerCase()),
+  );
   const byId = new Map(candidates.map((r) => [r.id, r]));
   const pinned = draft.pinned.map((id) => byId.get(id)).filter((r) => !!r);
   const toPick = candidates.filter((r) => !draft.pinned.includes(r.id)).slice(0, 20);
@@ -214,6 +250,10 @@ export function ReviewWidgetEditor({
     publicUrl && appOrigin
       ? reviewWidgetSnippet({ publicUrl, appOrigin, name: draft.name, layout: draft.layout })
       : null;
+  const inCorner = isCornerLayout(draft.layout);
+  const savedInCorner = isCornerLayout(saved.layout);
+  const guide = REVIEW_WIDGET_BUILDERS.find((b) => b.key === builder) ?? REVIEW_WIDGET_BUILDERS[0]!;
+  const seen = initial.widget.seen;
 
   async function save() {
     setBusy(true);
@@ -231,6 +271,8 @@ export function ReviewWidgetEditor({
               wordsOnly: draft.wordsOnly,
               maxCount: draft.maxCount,
               pinned: draft.pinned,
+              keywords: draft.keywords,
+              corner: draft.corner,
               leaveReview: draft.leaveReview,
               design: draft.design,
               embedOrigins: sitesOf(draft.sites),
@@ -305,6 +347,32 @@ export function ReviewWidgetEditor({
                 />
               ))}
             </div>
+            {inCorner ? (
+              <Labelled title="Corner">
+                {(id) => (
+                  <select
+                    id={id}
+                    value={draft.corner}
+                    onChange={(e) => patch({ corner: e.target.value as ReviewWidgetCornerName })}
+                    className="h-9 w-full rounded-control border border-border-strong bg-card px-2.5 text-sm"
+                    data-testid="widget-corner"
+                  >
+                    {(['right', 'left'] as const).map((c) => (
+                      <option key={c} value={c}>
+                        {REVIEW_WIDGET_CORNER_WORDS[c]}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Labelled>
+            ) : null}
+            {inCorner !== savedInCorner ? (
+              <Hint className="mt-0" data-testid="widget-new-code">
+                {inCorner
+                  ? 'This one sits in a corner of every page, so it has new code. After you save, paste the code under Add to your site in place of the old.'
+                  : 'This one sits in a spot on a page, so it has new code. After you save, paste the code under Add to your site in place of the old.'}
+              </Hint>
+            ) : null}
           </Section>
 
           <Section title="Which reviews">
@@ -356,6 +424,77 @@ export function ReviewWidgetEditor({
               onChange={(wordsOnly) => patch({ wordsOnly })}
               testId="widget-words-only"
             />
+            <div>
+              <p className="mb-1.5 text-[13px] font-medium">That mention</p>
+              {draft.keywords.length ? (
+                <ul className="mb-2 flex flex-wrap gap-1.5" data-testid="widget-keywords">
+                  {draft.keywords.map((k) => (
+                    <li
+                      key={k}
+                      className="inline-flex items-center gap-1 rounded-full border border-border bg-card-2 py-0.5 pl-2.5 pr-1 text-[12.5px]"
+                    >
+                      {k}
+                      <button
+                        type="button"
+                        aria-label={`Stop looking for ${k}`}
+                        onClick={() => patch({ keywords: draft.keywords.filter((x) => x !== k) })}
+                        className="flex size-5 items-center justify-center rounded-full text-text-3 hover:bg-card-3 hover:text-text"
+                      >
+                        <X className="size-3" aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <div className="flex gap-2">
+                <Input
+                  value={word}
+                  maxLength={40}
+                  placeholder="A word, like fast or friendly"
+                  aria-label="A word or name to look for"
+                  disabled={keywordsFull}
+                  onChange={(e) => setWord(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return;
+                    e.preventDefault();
+                    addWord(word);
+                    setWord('');
+                  }}
+                  data-testid="widget-keyword"
+                />
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    addWord(word);
+                    setWord('');
+                  }}
+                  disabled={!word.trim() || keywordsFull}
+                  data-testid="widget-keyword-add"
+                >
+                  Add
+                </Button>
+              </div>
+              {teamToAdd.length && !keywordsFull ? (
+                <select
+                  value=""
+                  onChange={(e) => addWord(e.target.value)}
+                  aria-label="Add a team member"
+                  className="mt-2 h-9 w-full rounded-control border border-border-strong bg-card px-2.5 text-sm"
+                  data-testid="widget-keyword-team"
+                >
+                  <option value="">Add a team member…</option>
+                  {teamToAdd.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              <Hint>
+                Only reviews that mention one of these, as whole words: “Mike” finds “Mike’s” but
+                not “Mikey”. Leave it empty to show any.
+              </Hint>
+            </div>
             <Labelled title="How many at most">
               {(id) => (
                 <select
@@ -580,6 +719,11 @@ export function ReviewWidgetEditor({
           </Section>
 
           <Section title="Add to your site">
+            <p className="-mt-2 text-[12.5px] text-text-3" data-testid="widget-seen">
+              {seen.views
+                ? `Seen on websites ${timesWords(seen.views)} and clicked ${timesWords(seen.clicks)} in the last ${REVIEW_WIDGET_SEEN_DAYS} days.`
+                : `Not seen on a website in the last ${REVIEW_WIDGET_SEEN_DAYS} days.`}
+            </p>
             {path ? (
               <>
                 <Field
@@ -599,9 +743,62 @@ export function ReviewWidgetEditor({
                   <CopyField value={snippet} label="Copy the code" copied="Copied the code" />
                 ) : null}
                 <Hint className="mt-0">
-                  Paste it where the reviews go, in an HTML or embed block. Its box grows to fit.
-                  Save first, and list the site above, or the site can’t show it.
+                  {inCorner
+                    ? 'Paste it once, where your site keeps code for every page. It sits in the corner you picked and stays out of the way. Save first, and list the site above, or the site can’t show it.'
+                    : 'Paste it where the reviews go, in an HTML or embed block. Its box grows to fit. Save first, and list the site above, or the site can’t show it.'}
                 </Hint>
+                <Labelled title="Your site is on">
+                  {(id) => (
+                    <select
+                      id={id}
+                      value={guide.key}
+                      onChange={(e) => setBuilder(e.target.value)}
+                      className="h-9 w-full rounded-control border border-border-strong bg-card px-2.5 text-sm"
+                      data-testid="widget-builder"
+                    >
+                      {REVIEW_WIDGET_BUILDERS.map((b) => (
+                        <option key={b.key} value={b.key}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Labelled>
+                <ol
+                  className="list-decimal space-y-1 pl-5 text-[13px] text-text-2"
+                  data-testid="widget-builder-steps"
+                >
+                  {(inCorner ? guide.corner : guide.inPage).map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+                {guide.key === 'wordpress' ? (
+                  <>
+                    <a
+                      href="/embed/v1/handsfreeos-reviews.zip"
+                      download
+                      className="inline-flex items-center gap-1.5 text-[13px] font-medium text-accent-text"
+                      data-testid="widget-wp-plugin"
+                    >
+                      <Download className="size-3.5" aria-hidden /> Download the WordPress plugin
+                    </a>
+                    {publicUrl ? (
+                      inCorner ? (
+                        <CopyField
+                          value={publicUrl}
+                          label="Copy the address"
+                          copied="Copied the address"
+                        />
+                      ) : (
+                        <CopyField
+                          value={reviewWidgetShortcode(publicUrl)}
+                          label="Copy the shortcode"
+                          copied="Copied the shortcode"
+                        />
+                      )
+                    ) : null}
+                  </>
+                ) : null}
                 {publicUrl ? (
                   <a
                     href={publicUrl}
@@ -694,6 +891,7 @@ export function ReviewWidgetEditor({
                   business={business}
                   leaveReviewHref={draft.leaveReview && site ? reviewPagePath(site) : null}
                   allHref={null}
+                  corner={draft.corner}
                 />
               </FormLookFrame>
             </div>

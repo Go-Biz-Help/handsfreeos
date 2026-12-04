@@ -26,11 +26,22 @@ export default async function ReviewWidgetPage({
   if (!UUID.test(widgetId)) notFound();
   const { api } = await apiServer();
   const got = await getWorkspace(workspaceId);
-  const [res, brandedOrigin] = await Promise.all([
+  const [res, brandedOrigin, members] = await Promise.all([
     api.POST('/v1/queries/review_widget.get', { body: { workspaceId, widgetId } }),
     brandedOriginFor(api, workspaceId),
+    // The team's first names for That mention: customers name who helped them. Only for those who may see the team.
+    can(got.workspace.permissions, 'members.read')
+      ? api.POST('/v1/queries/workspace.members', { body: { workspaceId } })
+      : null,
   ]);
   if (!res.data) notFound();
+  const team = [
+    ...new Set(
+      (members?.data?.members ?? [])
+        .map((m) => m.fullName.trim().split(/\s+/)[0] ?? '')
+        .filter((n) => n.length > 1),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
   // The business's logo, colour and brand kit (Settings → Workspace), which the layout follows until its look says otherwise.
   const settings = (got.workspace.settings ?? {}) as Record<string, unknown>;
   const look = lookOf(settings);
@@ -54,6 +65,7 @@ export default async function ReviewWidgetPage({
         business={got.workspace.name}
         brandedOrigin={brandedOrigin}
         canManage={can(got.workspace.permissions, 'reviews.manage')}
+        team={team}
         brand={{
           website: typeof settings['website'] === 'string' ? settings['website'] || null : null,
           color: look.color?.hex ?? null,
