@@ -44,6 +44,9 @@ export const __CONST__ = defineAddon({
   // there), only while it runs and to people who may open them.
   ui: { nav: [{ key: '__ID__', label: '__NAME__', icon: 'box', path: '' }] },
   ai: { directory: '__DIRECTORY__' },
+  // What it shares with other add-ons (docs/addon-architecture.md, "Working together"): its brief, read first, and
+  // any other query of its own they may run. `takesAsks` lists the commands of its own they may ask it for.
+  shares: [{ name: '__ID__.brief', what: 'What’s going on in __NAME__ now.' }],
   // To answer Search everything (docs/addon-architecture.md, "Search"): one of its queries in server.ts, a
   // defineAddonQuery with core's AddonSearchInput and AddonSearchOutput, no `ai` and `route: false`, which core runs
   // inside every search; and the groups it adds, each with a record icon. `covers` names its own kinds of records it

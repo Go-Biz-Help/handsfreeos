@@ -1098,6 +1098,13 @@ export const realestateAddon = defineAddon({
     ],
   },
   // What its commands say happened, for history, the worker and other add-ons (its test holds the list to them).
+  // What it shares with other add-ons (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md): its brief, read first.
+  shares: [
+    {
+      name: 'realestate.brief',
+      what: 'What’s going on in Real Estate Agent now: open deals, and what’s at risk, overdue and due today.',
+    },
+  ],
   events: {
     emits: [
       'realestate.deal.opened',

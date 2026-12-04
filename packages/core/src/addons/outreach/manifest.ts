@@ -80,6 +80,13 @@ export const outreachAddon = defineAddon({
   billing: { model: 'paid', monthlyCents: 9700, trialDays: ADDON_TRIAL_DAYS },
   // The business's main offer, built in core so other add-ons share it (HANDSFREEOS_MAIN_OFFER_IMPLEMENTATION_PLAN.md).
   uses: ['main_offer', 'partners'],
+  // What it shares with other add-ons (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md): its brief, read first.
+  shares: [
+    {
+      name: 'outreach.brief',
+      what: 'What’s going on in Social Outreach this week: who wrote back, new friends, and messages waiting to go.',
+    },
+  ],
   events: {
     emits: [
       'outreach.playbook.saved',

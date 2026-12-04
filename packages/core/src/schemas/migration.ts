@@ -191,6 +191,21 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
         'A key reaches one ActiveCampaign account. Moving several? Connect each with its own key.',
     },
   },
+  /** An API key and the account's own address (2026-12-03). Freshsales has no sign-in for an outside app to use. */
+  freshsales: {
+    blurb: 'Paste an API key and your Freshsales address.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      hint: 'In Freshsales: click your picture → **Profile settings** → **API settings**, and copy **Your API key**. Use an admin’s key, so every record can be read.',
+      account: {
+        label: 'Freshsales address',
+        placeholder: 'yourcompany.myfreshworks.com',
+        hint: 'The start of your browser’s address bar when you’re signed in to Freshsales.',
+      },
+      reach: 'One key reaches one Freshsales account.',
+    },
+  },
 };
 
 /** The adapters that actually work today: the ones with a way in. The rest are named so the seam is the same. */
