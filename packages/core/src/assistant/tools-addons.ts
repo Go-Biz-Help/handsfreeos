@@ -4,6 +4,11 @@
  * prompt: what they can do now, what an owner or admin can give them or turn back on, and — only for people who can
  * add add-ons, only when nothing here does what they asked — an add-on that would. Planned add-ons are never offered as
  * something to add. The add-ons' own tools aren't listed here: the Assistant derives them from their operations.
+ *
+ * `ask_addon_ai` (the add-on teamwork plan, round 5): people chat only here, and the Assistant asks an add-on's own AI
+ * for them. That AI answers from its brief and its reads, run as the person asking, and never changes anything: what
+ * should change comes as the Assistant's own cards. Offered only while some add-on AI may be asked
+ * (`askableAddonAis`), which the per-business part lists.
  */
 import { z } from 'zod';
 import { define } from './tool-kit';
@@ -25,6 +30,29 @@ export const addonTools = [
         .default(false)
         .describe(
           'Also list what is planned and not available yet: only when they ask what is coming',
+        ),
+    }),
+    autonomy: 'auto',
+    permission: 'assistant.use',
+  }),
+  define({
+    name: 'ask_addon_ai',
+    description:
+      'Ask one add-on’s own AI (one listed under Add-on AIs you can ask) a question about its part of the business, for this person: what to post this week, which deals need a push, how a job is going. It reads its add-on’s brief and look-ups as this person, with only what they may see, and answers in a few lines. It never changes anything: when its answer says something should change, do that with your own tools and cards. Ask when the question is about that add-on’s work and its judgment helps; for a plain fact, its own look-ups are quicker. Two questions to two add-ons can go at once.',
+    input: z.object({
+      addon: z
+        .string()
+        .trim()
+        .min(2)
+        .max(16)
+        .describe('The add-on’s id, as Add-on AIs you can ask shows it'),
+      question: z
+        .string()
+        .trim()
+        .min(1)
+        .max(1000)
+        .describe(
+          'What to ask, in plain words, with the names, dates and ids it needs: it can’t see this chat',
         ),
     }),
     autonomy: 'auto',

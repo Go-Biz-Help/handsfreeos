@@ -289,7 +289,7 @@ async function roomFor(ctx: JobContext, scope: TenantScope): Promise<boolean> {
 }
 
 /** A tool's answer as the model reads it: JSON, cut to what a look reads back. */
-function answer(result: unknown): ToolLoopAnswer {
+export function toolAnswer(result: unknown): ToolLoopAnswer {
   const text = JSON.stringify(result ?? null);
   return {
     content:
@@ -300,7 +300,7 @@ function answer(result: unknown): ToolLoopAnswer {
 }
 
 /** One of its operations as a tool. */
-interface BrainTool {
+export interface BrainTool {
   readonly def: AiToolDefinition;
   readonly op: QueryDef | CommandDef;
   readonly kind: 'read' | 'do';
@@ -308,7 +308,7 @@ interface BrainTool {
   readonly scopeKeys: readonly string[];
 }
 
-function brainTools(registry: Registry, catalog: Catalog, m: AddonManifest): BrainTool[] {
+export function brainTools(registry: Registry, catalog: Catalog, m: AddonManifest): BrainTool[] {
   const out: BrainTool[] = [];
   const add = (kind: 'read' | 'do', name: string) => {
     const found =
@@ -510,10 +510,10 @@ async function runBrainTool(
       : run.meta;
   const actor = addonActor(run.scope, m);
   if (tool.kind === 'read')
-    return answer(await executeQuery(run.ctx.db, tool.op as QueryDef, input, actor, asked));
+    return toolAnswer(await executeQuery(run.ctx.db, tool.op as QueryDef, input, actor, asked));
   const { output } = await executeCommand(run.ctx.db, tool.op as CommandDef, input, actor, asked);
   run.did += 1;
-  return answer(output);
+  return toolAnswer(output);
 }
 
 /** Charges one model turn to the business as ideas, named by the add-on whose AI took it. */
@@ -917,7 +917,7 @@ async function finish(
 }
 
 /** The arguments without the business's ids: the look puts its own on, last. */
-function withoutScope(args: Record<string, unknown>): Record<string, unknown> {
+export function withoutScope(args: Record<string, unknown>): Record<string, unknown> {
   const { workspaceId: _w, organizationId: _o, ...rest } = args;
   return rest;
 }
@@ -928,7 +928,7 @@ function requireCommand(registry: Registry, name: string): CommandDef {
   return cmd;
 }
 
-const localTimeWords = (at: Date, timeZone: string) =>
+export const localTimeWords = (at: Date, timeZone: string) =>
   new Intl.DateTimeFormat('en-US', {
     timeZone,
     weekday: 'long',

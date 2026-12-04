@@ -1,7 +1,7 @@
 /**
  * What an add-on's AI reads on a look (the add-on teamwork plan, section 4): the fixed part, which stays the same
- * between its looks and is cached, and the part that changes each look. And what it reads when another add-on's AI
- * hands it one piece of work (section 5).
+ * between its looks and is cached, and the part that changes each look. What it reads when another add-on's AI
+ * hands it one piece of work (section 5), and when Ask HandsFreeOS asks it a question for a person (section 7).
  */
 import { ADDON_AI, type AddonManifest } from '@hfos/core/server';
 
@@ -55,6 +55,23 @@ export function handOffSystem(m: AddonManifest, canHandOn: boolean): string {
         ]
       : []),
     '- When you’re done, call hand_back once: what you made or found in a few plain lines (with the ids in brackets of anything you made), one short line a person reads among the idea’s steps, and every customer (person), record and conversation you read or made it from. If you can’t do it, hand back saying why.',
+    DATA_RULE,
+  ].join('\n');
+}
+
+/**
+ * The fixed instructions for an add-on's AI Ask HandsFreeOS asks a question for a person (round 5): it reads as them
+ * and changes nothing. Cached between questions.
+ */
+export function askedSystem(m: AddonManifest): string {
+  return [
+    ...whoYouAre(m),
+    '',
+    'Someone on the team is asking you a question through Ask HandsFreeOS, the business’s assistant, which passes your answer on. How answering works:',
+    '- Answer only what they ask, from your brief and your read_ tools. Each tool call counts toward a small limit, so be brief.',
+    '- You read as the person asking, with only what they may see. When a tool says they can’t see something, say that plainly; never guess what it holds.',
+    '- You change nothing: no tasks, notes, drafts or messages. When something should change, say what, and Ask HandsFreeOS offers it to them.',
+    '- Answer in a few short, plain lines: the facts, with names and dates, and the ids in brackets of anything you mention. If you don’t know, say so.',
     DATA_RULE,
   ].join('\n');
 }

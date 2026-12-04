@@ -344,6 +344,14 @@ Each is registered by one line in an explicit list (`ADDON_CATALOG`, `ADDON_SERV
     source behind it, so the privacy rule holds. An AI that hands nothing back gives nothing to put in an idea. At most
     3 hand-offs in a look, inside its 25 tool calls; each turn is charged as `ideas` in the name of the AI that took
     it, and counts in the look's cost.
+  - **Asked by a person** (round 5): people chat only with Ask HandsFreeOS, whose `ask_addon_ai` (which add-on, the
+    question) asks an add-on's AI for them (apps/worker/src/addons/brain-ask.ts). It's offered, and the per-business
+    part lists the AIs, only for one another could hand work to whose brief the person may read
+    (`askableAddonAis`); the business's ideas switch doesn't stop it. The AI reads its brief and its `reads` that
+    people may run **as the person**, through the kernel, so their permissions and row security decide what it sees,
+    and its answer needs no sources. It has no `do_…`, no hand-offs and no ideas: it answers in words, and what should
+    change comes as the Assistant's own cards. It isn't a look (no row, not one of the 12), takes at most 6 rounds and
+    12 tool calls, and is charged to the daily AI limit as `addon` with the add-on and the person, never as `ideas`.
 - **Connections to other services** (Real Estate round five, step 1): an add-on's manifest names what it connects
   (`connectors`: a key such as `listing_data`, the permission it takes to manage it, `many` when a business may
   connect more than one at a time) and the services for each (`providers`: an id, a label, how each connects —
@@ -766,11 +774,11 @@ the manifest too), panels in the web registry, its own tables with `private.addo
 
 What's decided but not built, with the owner's decisions (2026-09-28) that shape each:
 
-- **Each add-on's own AI.** Rounds 1 to 4 of HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md are built (briefs,
+- **Each add-on's own AI.** Rounds 1 to 5 of HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md are built (briefs,
   reading, asking, hearing; where ideas live, how people answer them, the switch and the cap; the AI runner and
-  `brain`; hand-offs between AIs). `ask_addon_ai` behind the Assistant, each real add-on's `brain`, the push for
-  urgent ideas and the phone's ideas are its later rounds, in that plan's order. No AI idea reaches a business yet:
-  no add-on has a `brain`, and staff hold every AI.
+  `brain`; hand-offs between AIs; `ask_addon_ai` behind the Assistant). Each real add-on's `brain`, the push for
+  urgent ideas and the phone's ideas are its later rounds, in that plan's order. No AI idea or answer reaches a
+  business yet: no add-on has a `brain`, and staff hold every AI.
 - **Downloading a turned-off add-on's records.** Its records are hidden until it's back on, and owners may still
   take a copy; the download isn't built.
 - **Add-on workflow steps and triggers.** Workflows can't use an add-on's steps yet. When they can, a workflow

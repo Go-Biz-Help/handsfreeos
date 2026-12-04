@@ -10,9 +10,10 @@ This takes the wall down. Add-ons read each other's info and the rest of the bus
 AI that looks around, leaves ideas for the team, does small inside work on its own, and hands work to other add-ons'
 AIs.
 
-Status: **agreed by the owner (2026-12-04); rounds 1 to 4 built** (shares, briefs, reading, asking and hearing;
-where ideas live and how people answer them; the AI runner and staff's switch; hand-offs between AIs; see "Working
-together", "Ideas" and "An add-on's AI" in docs/addon-architecture.md). Rounds 5 to 8 are next.
+Status: **agreed by the owner (2026-12-04); rounds 1 to 5 built** (shares, briefs, reading, asking and hearing;
+where ideas live and how people answer them; the AI runner and staff's switch; hand-offs between AIs; Ask
+HandsFreeOS asking an add-on's AI; see "Working together", "Ideas" and "An add-on's AI" in
+docs/addon-architecture.md). Rounds 6 to 8 are next.
 
 ## Decisions (the owner, 2026-12-04)
 
@@ -217,7 +218,8 @@ Each round is its own PR; any migration goes on the hosted database before its P
    work alone, the privacy rule, the limits, and staff's switch on Admin → Add-on prices (every AI held).
 4. **Hand-offs** between AIs (built): `hand_off` and `hand_back`, who can help, the steps and sources an idea keeps,
    no loops, and the limit of 3 a look.
-5. **Ask HandsFreeOS's `ask_addon_ai`**.
+5. **Ask HandsFreeOS's `ask_addon_ai`** (built): who may ask which AI, its brief and reads as the person, an answer
+   in words and never a change, charged to the daily AI limit.
 6. **Every built add-on's `brain` and `brief`**: Real Estate, Contractor Operations, Design Studio, Social Outreach,
    AI Sales Coach and Content Creator, all in the same release (the owner's pick: no add-on goes first). Each still
    runs only where it's on, and only Real Estate is handed out today (beta); the others reach businesses as staff
@@ -267,3 +269,11 @@ Small calls made while writing this up, each easy to change:
   its own brief beside the ask.
 - Round 4: what an AI did when another handed it work isn't in its own next "what changed", as its own looks' work
   isn't.
+- Round 5: Ask HandsFreeOS may ask only an AI staff turned on, on in the business, and only for someone who may read
+  that add-on's brief, so nothing half-built answers anyone before round 7 and nobody asks an AI about an add-on they
+  can't see. The business's ideas switch doesn't stop it: it stops looks, not answers.
+- Round 5: the AI asked reads its own brief and those of its `reads` a person may run, as the person; not the other
+  add-ons' briefs or what changed, which a look reads as the system and could hold what the person can't see.
+- Round 5: a question takes at most 6 rounds and 12 tool calls, its answer at most 4,000 characters, and isn't a look
+  (no row, not one of the 12 a day). It's charged as AI in the add-on (`addon`, with the add-on and the person).
+- Round 5: since it only reads, Ask HandsFreeOS may ask it in a question on a schedule too.
