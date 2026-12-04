@@ -15,6 +15,10 @@
  *   its own `reads` and `doesAlone`, hands back what it made, and the idea it goes into shows each step. At most
  *   three in a look, never back to an AI already asked along the way, and only to an add-on that's on in the business
  *   with its AI on (`handOffCandidates`).
+ * - **Asked by a person** (round 5): Ask HandsFreeOS may ask an add-on's AI a question for the person it's helping
+ *   (`ask_addon_ai`). That AI answers from its brief and its `reads`, run as that person, with their permissions and
+ *   what they may see, and never changes anything. Only an AI another could hand work to, and only when the person
+ *   may read the add-on's brief (`askableAddonAis`).
  */
 import type { Registry } from '../kernel/registry';
 import type { CommandDef, QueryDef } from '../kernel/types';
@@ -49,6 +53,12 @@ export const ADDON_AI = {
   aboutChars: 1500,
   /** What a hand-off hands back, in characters. */
   madeChars: 2000,
+  /** Rounds of tool calls when Ask HandsFreeOS asks an AI a question for a person (round 5). */
+  askedRounds: 6,
+  /** Tool calls when it's asked a question: a question is smaller than a look. */
+  askedToolCalls: 12,
+  /** The most of its answer Ask HandsFreeOS reads, in characters. */
+  replyChars: 4000,
   ...IDEA_LIMITS,
 } as const;
 
@@ -385,6 +395,25 @@ export function handOffCandidates(
       aiOn.has(o.id) &&
       !chain.includes(o.id),
   );
+}
+
+/**
+ * The add-on AIs a person may ask through Ask HandsFreeOS (round 5): those another AI could hand work to (built, with
+ * an AI, on in the business, its AI turned on by staff), whose brief the person may read. What it answers is read as
+ * them, so someone who can't see an add-on can't ask its AI either. In the catalogue's order.
+ */
+export function askableAddonAis(
+  registry: Pick<Registry, 'query'>,
+  catalog: Catalog,
+  running: Iterable<string>,
+  aiOn: ReadonlySet<string>,
+  permissions: readonly string[],
+): AddonManifest[] {
+  const may = new Set(permissions);
+  return handOffCandidates(catalog, [], running, aiOn).filter((m) => {
+    const brief = registry.query(briefQueryName(m.id));
+    return !!brief && (!brief.permission || may.has(brief.permission));
+  });
 }
 
 const cutTo = (text: string, max: number): string => {

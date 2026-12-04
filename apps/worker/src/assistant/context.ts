@@ -8,6 +8,7 @@ import {
   approvalCustomerOf,
   approvalKind,
   approvalPreviewOf,
+  askableAddonAis,
   assistantTools,
   ATTENTION_KIND_LABELS,
   briefFromProfile,
@@ -16,6 +17,7 @@ import {
   groundingRules,
   holds,
   isStaffPermission,
+  loadAiOn,
   quoteData,
   registry,
   ROLE_LABELS,
@@ -66,6 +68,12 @@ export interface QuestionContext {
   /** The pages of the add-ons running here that they may open, under the business's address (`addonPlaces`). */
   readonly places: readonly AppPlace[];
 }
+
+/** Words on one line, spaces run together, cut to `max` characters. */
+const oneLine = (text: string, max: number): string => {
+  const t = text.replace(/\s+/g, ' ').trim();
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+};
 
 /** The tools a person is offered: only the ones their permissions allow, so the model never sees the rest. */
 export const toolsFor = (can: (permission: Permission) => boolean): AssistantTool[] =>
@@ -428,7 +436,7 @@ export async function questionContext(
   ];
   const live = services.items.filter((s) => !s.archivedAt);
   const scope = { workspaceId, organizationId: workspace.organizationId };
-  const [calendars, shown, next, flows, approvals, drafts, knowledge, attention] =
+  const [calendars, shown, next, flows, approvals, drafts, knowledge, attention, aiOn] =
     await Promise.all([
       calendarsFor(ask, new Map(people.map((p) => [p.userId, p.fullName])), live),
       page ? pageDetails(ask, page, workspace.timezone) : Promise.resolve(null),
@@ -446,8 +454,12 @@ export async function questionContext(
         : Promise.resolve<DraftList>({ items: [], nextCursor: null }),
       knowledgeFor(db, scope).catch(() => null),
       ask<AttentionList>('attention.list').catch((): null => null),
+      // The add-on AIs staff turned on: which of them the person may ask (ask_addon_ai).
+      asWorker(db, scope, (tx) => loadAiOn(tx)).catch((): ReadonlySet<string> => new Set()),
     ]);
   const liveFlows = flows.items.filter((w) => w.status !== 'archived');
+  const catalog = addons.catalog ?? ADDON_CATALOG;
+  const askable = askableAddonAis(registry, catalog, workspace.addons, aiOn, workspace.permissions);
   return {
     organizationId: workspace.organizationId,
     timezone: workspace.timezone,
@@ -457,7 +469,8 @@ export async function questionContext(
       workspace.permissions,
     ),
     tools: [
-      ...toolsFor(can),
+      // ask_addon_ai only while some add-on's AI may answer them.
+      ...toolsFor(can).filter((t) => t.name !== 'ask_addon_ai' || askable.length > 0),
       // What the person's screens show that the tools above don't read: each screen's query, as a look-up.
       ...screenReadToolsFor(can),
       // And what their screens do that the tools above don't: each screen's command, on a card for their OK.
@@ -519,7 +532,8 @@ export async function questionContext(
       ...(drafts.nextCursor ? { moreTeammateDrafts: true } : {}),
       knowledge,
       attention: attentionFor(attention),
-      addons: addonDirectory(addons.catalog ?? ADDON_CATALOG, workspace.addons),
+      addons: addonDirectory(catalog, workspace.addons),
+      addonAis: askable.map((m) => `${m.name} (${m.id}): ${oneLine(m.brain!.job, 200)}`),
       addonPlaces: addonPlacesText(
         addons.modules ?? ADDON_SERVER_MODULES,
         workspace.addons,

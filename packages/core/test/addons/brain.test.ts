@@ -1,7 +1,8 @@
 /**
- * Each add-on's own AI (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md, rounds 3 and 4): what a `brain` may name,
- * held to the plan's rules, the plain lines of what changed since its last look, and who it may hand work to. The
- * worker's looks and hand-offs are tested in apps/worker/test/addon-brain.test.ts.
+ * Each add-on's own AI (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md, rounds 3 to 5): what a `brain` may name,
+ * held to the plan's rules, the plain lines of what changed since its last look, who it may hand work to, and which
+ * AIs a person may ask through Ask HandsFreeOS. The worker's looks and hand-offs are tested in
+ * apps/worker/test/addon-brain.test.ts, and its answers to a person in apps/worker/test/addon-brain-ask.test.ts.
  */
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -9,6 +10,7 @@ import {
   ADDON_AI,
   addonBrainIssues,
   agoWords,
+  askableAddonAis,
   brainOperation,
   brainToolName,
   changedAbout,
@@ -461,5 +463,40 @@ describe('hand-offs', () => {
   it('are limited in one place', () => {
     expect(ADDON_AI.handOffsPerIdea).toBe(3);
     expect(ADDON_AI.handOffRounds).toBeLessThan(ADDON_AI.maxRounds);
+  });
+});
+
+describe('asking an add-on’s AI through Ask HandsFreeOS', () => {
+  const one = fixture('one', { brain: BRAIN });
+  const two = fixture('two', { brain: BRAIN });
+  const plain = fixture('plain');
+  const soon = fixture('soon', {
+    brain: BRAIN,
+    catalog: { status: 'planned', keywords: ['fixture'] },
+  });
+  const cat = [one, two, plain, soon];
+  const reg = createRegistry([], [brief(one), brief(two), brief(plain), brief(soon)]);
+  const all = ['one', 'two', 'plain', 'soon'];
+  const ids = (ms: readonly AddonManifest[]) => ms.map((m) => m.id);
+
+  it('reaches only an AI on here with its AI on, whose brief the person may read', () => {
+    const on = new Set(all);
+    const may = ['one.use', 'two.use', 'plain.use', 'soon.use'];
+    expect(ids(askableAddonAis(reg, cat, all, on, may))).toEqual(['one', 'two']);
+    // Not allowed to read Two's brief: its AI would answer as them, so it isn't theirs to ask.
+    expect(ids(askableAddonAis(reg, cat, all, on, ['one.use']))).toEqual(['one']);
+    // Not on in the business, or held by staff.
+    expect(ids(askableAddonAis(reg, cat, ['two'], on, may))).toEqual(['two']);
+    expect(ids(askableAddonAis(reg, cat, all, new Set(['two']), may))).toEqual(['two']);
+    // An add-on that shares no brief can't be asked either.
+    expect(ids(askableAddonAis(createRegistry([], [brief(one)]), cat, all, on, may))).toEqual([
+      'one',
+    ]);
+  });
+
+  it('is smaller than a look, and its limits live in one place', () => {
+    expect(ADDON_AI.askedRounds).toBeLessThan(ADDON_AI.maxRounds);
+    expect(ADDON_AI.askedToolCalls).toBeLessThan(ADDON_AI.toolCallsPerLook);
+    expect(ADDON_AI.replyChars).toBeGreaterThan(0);
   });
 });

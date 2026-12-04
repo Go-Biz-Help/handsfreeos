@@ -212,6 +212,11 @@ export interface PromptContext {
   /** One line per add-on running here: what its tools cover (packages/core/src/addons/ai.ts, addonDirectory). */
   readonly addons?: readonly string[];
   /**
+   * One line per add-on AI the person may ask with ask_addon_ai (the add-on teamwork plan, round 5): its name, id and
+   * job (`askableAddonAis`). None while staff hold every one.
+   */
+  readonly addonAis?: readonly string[];
+  /**
    * The pages of the add-ons running here that the person may open, as the fixed places are said, and their words
    * that are core's too (`addonPlacesText`).
    */
@@ -422,6 +427,9 @@ export function lastingText(c: PromptContext): string {
       ? ['Add-ons on here, and what their tools cover:', ...c.addons.map((a) => `- ${a}`)]
       : []),
     ...(c.addonPlaces ?? []),
+    ...(c.addonAis?.length
+      ? ['Add-on AIs you can ask (ask_addon_ai, by id):', ...c.addonAis.map((a) => `- ${a}`)]
+      : []),
     ...(c.staffRole
       ? [
           `${c.personName} also works for HandsFreeOS itself, as ${c.staffRole}: you can help with the Admin area too, across every business, as their role allows. Its menu, for them: ${[...(c.staffSections ?? []), 'Demo player'].join(', ')}. The way in: press the business name at the top of the side menu, then Admin area; on the phone, More, then Support desk. The way back: Back to the app, under its menu. HandsFreeOS’s own support people are the Admin area’s Support people, not Members.`,
