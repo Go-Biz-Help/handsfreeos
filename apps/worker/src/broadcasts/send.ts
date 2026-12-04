@@ -8,7 +8,8 @@
  *   (platform.broadcast_recipients). A retried job, or Send again after a pause, adds nobody.
  * - **Under the bell, once.** One line per person (`private.keep_push_notification`, about no business, so it shows
  *   in every business's bell), its push id the broadcast's own, so doing it again changes nothing. An important
- *   notice also goes to their phones (`queueBroadcastPush`); news never does (the owner, 3 Dec 2026).
+ *   notice also goes to every phone they have on (`queueBroadcastPush`); news only to the phones of people who turned
+ *   HandsFreeOS news on (the `news` switch, off until they say yes: the owner, 4 Dec 2026).
  * - **Email, a batch at a time,** on Postmark's Broadcasts stream (bulk mail never goes on the one-to-one stream).
  *   Each person is written down as sending before their email goes and as sent after, so a try that stops partway
  *   never emails anyone twice. News skips anyone who unsubscribed, and carries the unsubscribe link and the
@@ -17,7 +18,8 @@
  * - **Paused,** saying why, when the email can't go at all (no Broadcasts stream yet): the notifications went, and
  *   Send again picks up the emails where they stopped.
  *
- * `platform.broadcast_test_requested` sends the same email and notification to the staff member alone.
+ * `platform.broadcast_test_requested` sends the same email and notification to the staff member alone, to their
+ * phones too, news or not, so they see how it looks.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -166,7 +168,10 @@ function failedWords(e: unknown): string {
   return `The mail service turned it away: ${errorMessage(e).slice(0, 300)}`;
 }
 
-/** Puts the broadcast under everyone's bell, and for a notice queues the push to their phones. Done once. */
+/**
+ * Puts the broadcast under everyone's bell, and queues the push to their phones: a notice to every phone, news only to
+ * the people who turned HandsFreeOS news on. Done once.
+ */
 async function putUnderBells(ctx: JobContext, b: BroadcastRow): Promise<void> {
   await asWorker(ctx.db, {}, async (tx) => {
     const found = await rows<{ user_id: string }>(
@@ -192,17 +197,17 @@ async function putUnderBells(ctx: JobContext, b: BroadcastRow): Promise<void> {
         sql`update platform.broadcast_recipients set notified_at = now()
             where broadcast_id = ${b.id} and notified_at is null`,
       );
-      if (b.kind === 'notice')
-        await queueBroadcastPush(tx, {
-          key: `broadcast:${b.id}`,
-          notificationId: b.id,
-          userIds,
-          title,
-          about: FROM_LINE,
-          body,
-          path,
-          collapseId: broadcastCollapseId(b.id),
-        });
+      await queueBroadcastPush(tx, {
+        category: b.kind === 'notice' ? 'announcement' : 'news',
+        key: `broadcast:${b.id}`,
+        notificationId: b.id,
+        userIds,
+        title,
+        about: FROM_LINE,
+        body,
+        path,
+        collapseId: broadcastCollapseId(b.id),
+      });
     }
     await tx.execute(sql`update platform.broadcasts set app_done_at = now() where id = ${b.id}`);
   });
@@ -363,17 +368,18 @@ export const onBroadcastTest: EventHandler = async (ctx) => {
             ${broadcastTestCollapseId(b.id)}, 'announcement', ${`[Test] ${title}`}, ${FROM_LINE}, ${body},
             ${path}, '{}'::jsonb, now())`,
     );
-    if (b.kind === 'notice')
-      await queueBroadcastPush(ctx.tx, {
-        key: `broadcast-test:${b.id}:${pushId}`,
-        notificationId: pushId,
-        userIds: [userId],
-        title: `[Test] ${title}`,
-        about: FROM_LINE,
-        body,
-        path,
-        collapseId: broadcastTestCollapseId(b.id),
-      });
+    // To their phones as a notice, news too: they asked to see it, whatever their own news switch says.
+    await queueBroadcastPush(ctx.tx, {
+      category: 'announcement',
+      key: `broadcast-test:${b.id}:${pushId}`,
+      notificationId: pushId,
+      userIds: [userId],
+      title: `[Test] ${title}`,
+      about: FROM_LINE,
+      body,
+      path,
+      collapseId: broadcastTestCollapseId(b.id),
+    });
   }
   if (b.send_email) {
     try {

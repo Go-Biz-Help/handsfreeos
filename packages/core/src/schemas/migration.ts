@@ -130,6 +130,13 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
         'A token reaches one sub-account. Moving several? Connect each one with its own token, then choose where each one lands — several can share one business.',
     },
   },
+  /** A sign-in only: Jobber has no tokens to paste, and one sign-in is one Jobber account (2026-12-03). */
+  jobber: {
+    blurb:
+      'Clients, requests, quotes, jobs with their visits, and invoices, counted before anything moves.',
+    signIn: { agency: false },
+    token: null,
+  },
   /**
    * A key only (2026-12-03): HubSpot's sign-in needs a public app listed with HubSpot, and a key needs nothing. A
    * key knows its own account, so nothing is asked beside it. A legacy private app's token works the same way.

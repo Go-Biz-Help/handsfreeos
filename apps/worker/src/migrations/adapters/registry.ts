@@ -10,6 +10,7 @@ import { createFreshsalesAdapter } from './freshsales';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
 import { createHubSpotAdapter } from './hubspot';
 import { createHousecallProAdapter } from './housecall-pro';
+import { createJobberAdapter, type JobberConfig } from './jobber';
 import { createKeapAdapter } from './keap';
 import { createPipedriveAdapter } from './pipedrive';
 import { createZohoAdapter, type ZohoConfig } from './zoho';
@@ -25,6 +26,8 @@ export interface AdapterConfig {
   /** Off locally and in tests: every source is then the stand-in, so nothing reaches a real account. */
   readonly live: boolean;
   readonly goHighLevel: GoHighLevelConfig;
+  /** Left out (the tests do), Jobber is there but unconfigured: connecting says it isn't set up. */
+  readonly jobber?: JobberConfig;
   /** Zoho CRM's OAuth client (api-console.zoho.com). Left unset, Zoho's sign-in says it isn't set up. */
   readonly zoho?: ZohoConfig;
 }
@@ -42,6 +45,10 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
     ['hubspot', createHubSpotAdapter()],
+    [
+      'jobber',
+      createJobberAdapter(config.jobber ?? { clientId: '', clientSecret: '', configured: false }),
+    ],
     // An API key and its user's email, pasted; nothing to configure on this side.
     ['copper', createCopperAdapter()],
     ['housecall_pro', createHousecallProAdapter()],

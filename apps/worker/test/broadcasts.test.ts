@@ -4,9 +4,10 @@
  *   with replies to support, the unsubscribe link and headers on news, and on the Broadcasts stream;
  * - news skips anyone who unsubscribed; an address the mail service turns away is marked with why; running again
  *   emails nobody twice;
+ * - news buzzes only the phones of people who turned HandsFreeOS news on; a notice, every phone;
  * - with no Broadcasts stream it pauses, saying why, after the notifications went;
  * - the link in a news email unsubscribes that person from HandsFreeOS's news;
- * - a test goes to the staff member alone.
+ * - a test goes to the staff member alone, to their phone too.
  */
 import { randomUUID } from 'node:crypto';
 import { broadcastSave, broadcastSend, executeCommand, type HumanActor } from '@hfos/core/server';
@@ -91,6 +92,16 @@ beforeAll(async () => {
     sql`insert into platform.broadcast_unsubscribes (user_id, source) values (${bob.id}, 'link')
         on conflict do nothing`,
   );
+  // Ann, Bob and Sam have a phone on; Cid has none. Only Ann said yes to HandsFreeOS news.
+  for (const u of [staff, ann, bob])
+    await admin().execute(
+      sql`insert into app.push_devices (user_id, platform, expo_push_token, app_version)
+          values (${u.id}, 'ios', ${`ExponentPushToken[${randomUUID()}]`}, '1.0.0')`,
+    );
+  await admin().execute(
+    sql`update app.users set settings = jsonb_set(settings, '{push}', '{"news": true}'::jsonb)
+        where id = ${ann.id}`,
+  );
 });
 
 afterAll(async () => {
@@ -106,6 +117,9 @@ afterAll(async () => {
   );
   await admin().execute(
     sql`delete from app.notifications where user_id in (${ann.id}, ${bob.id}, ${cid.id}, ${staff.id})`,
+  );
+  await admin().execute(
+    sql`delete from app.push_devices where user_id in (${ann.id}, ${bob.id}, ${staff.id})`,
   );
   await closeTestDbs();
 });
@@ -168,6 +182,21 @@ const recipients = (broadcastId: string) =>
         from platform.broadcast_recipients where broadcast_id = ${broadcastId}`,
   ).then((r) => new Map(r.map((x) => [x.user_id, x])));
 
+/** The pushes queued for a notification: its kind, and who it's for. */
+const queuedPushes = (where: { notificationId?: string; title?: string }) =>
+  rows<{ category: string; user_ids: string[] }>(
+    admin(),
+    sql`select payload->>'category' as category,
+          array(select jsonb_array_elements_text(payload->'userIds')) as user_ids
+        from app.scheduled_jobs
+        where kind = 'push.send'
+          and ${
+            where.notificationId
+              ? sql`payload->>'notificationId' = ${where.notificationId}`
+              : sql`payload->>'title' = ${where.title ?? ''}`
+          }`,
+  );
+
 const statusOf = (broadcastId: string) =>
   rows<{ status: string; paused_reason: string | null }>(
     admin(),
@@ -225,6 +254,26 @@ describe('sending a broadcast', () => {
       sql`select count(*)::int as n from app.notifications where push_id = ${id}`,
     );
     expect(again[0]!.n).toBe(3);
+  });
+
+  it('buzzes the phones of people who turned on HandsFreeOS news, and every phone for a notice', async () => {
+    const services = {
+      ...s,
+      email: { ...s.email, transport: fakeMail().transport, bulkReady: true },
+    };
+    const news = await sent();
+    await runToEnd(services, news);
+    // Ann said yes to HandsFreeOS news; Bob has a phone but never did; Cid has none.
+    expect(await queuedPushes({ notificationId: news })).toEqual([
+      { category: 'news', user_ids: [ann.id] },
+    ]);
+
+    const notice = await sent({ kind: 'notice', subject: 'We’re down for an hour' });
+    await runToEnd(services, notice);
+    const pushed = await queuedPushes({ notificationId: notice });
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]!.category).toBe('announcement');
+    expect([...pushed[0]!.user_ids].sort()).toEqual([ann.id, bob.id].sort());
   });
 
   it('waits for its time, and starts nobody for a draft taken back', async () => {
@@ -352,6 +401,10 @@ describe('Send me a test', () => {
       sql`select title from app.notifications where user_id = ${staff.id} and path = ${`/app/announcements/${id}`}`,
     );
     expect(bells.map((b) => b.title)).toEqual(['[Test] New: reports']);
+    // News, but it buzzes their phone: they asked to see it, though their own news switch is off.
+    expect(await queuedPushes({ title: '[Test] New: reports' })).toEqual([
+      { category: 'announcement', user_ids: [staff.id] },
+    ]);
     expect((await recipients(id)).size).toBe(0);
   });
 });
