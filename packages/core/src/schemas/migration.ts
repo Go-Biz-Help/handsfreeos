@@ -148,6 +148,25 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
     },
   },
   /**
+   * An API key and the email of the Copper user it belongs to: Copper wants both on every request, and has no
+   * sign-in for an app like ours. One Copper account is one business.
+   */
+  copper: {
+    blurb:
+      'People, leads, companies, opportunities, tasks and notes, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      hint: 'In Copper: **Settings** → **Integrations** → **API Keys** → **Generate API Key**, and copy it. Make it as a Copper admin, so it can read everything you want brought across.',
+      account: {
+        label: 'Your Copper email',
+        hint: 'The email address of the Copper user who made the key. Copper needs it with every API key.',
+        placeholder: 'you@yourbusiness.com',
+        type: 'email',
+      },
+    },
+  },
+  /**
    * The key only: Housecall Pro offers a sign-in to its own partners alone. Its API is on the MAX plan only, and
    * only an admin can make a key, so both are said before anyone goes looking (2026-12-03).
    */
@@ -178,6 +197,22 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
       account: null,
       reach:
         'A token reaches one Pipedrive company. Moving several? Connect each one with its own token, then choose where each one lands.',
+    },
+  },
+  /**
+   * A key only (2026-12-03): Keap's Personal Access Tokens and Service Account Keys read the whole app they were
+   * made in, need no developer app of ours, and do not expire. The key is the account, so nothing else is asked.
+   */
+  keap: {
+    blurb:
+      'Once called Infusionsoft. Customers, deals, appointments, orders and the rest, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'Keap key',
+      placeholder: 'KeapAK-…',
+      hint: 'In Keap: **Settings** → **API**. An admin can make a **Service Account Key**, which reads everything; or make a **Personal Access Token** while signed in as an admin. Copy it: it is shown once.',
+      account: null,
+      reach: 'A key reaches one Keap account. Moving several? Connect each one with its own key.',
     },
   },
   /**
