@@ -280,6 +280,18 @@ describe('The coordinator’s views', () => {
     // The owner sees every deal.
     const all = await ask(owner, 'realestate.today');
     expect(all.atRisk.some((r: Any) => r.dealId === sale)).toBe(true);
+    // Other add-ons read the same in its brief, and only the deals the person sees.
+    const brief = (await ask(dana, 'realestate.brief')).lines as string[];
+    expect(brief[0]).toBe('Open deals: 1 buying and 0 listing.');
+    expect(brief).toContainEqual(expect.stringMatching(/^“Alvarez purchase” is at risk: /));
+    expect(brief).toContain(
+      '1 duty is overdue, the first “Send the earnest money receipt” on “Alvarez purchase”.',
+    );
+    expect(brief).toContain('1 duty is due today, on “Alvarez purchase”.');
+    expect(brief.join('\n')).not.toContain('Alvarez listing');
+    expect((await ask(owner, 'realestate.brief')).lines).toContainEqual(
+      expect.stringMatching(/^“Alvarez listing” is at risk: /),
+    );
   });
 
   it('lists Exceptions: what disagrees, nobody answers for, or passed', async () => {
