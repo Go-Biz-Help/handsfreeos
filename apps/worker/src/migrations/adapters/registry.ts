@@ -5,6 +5,7 @@
 import type { CrmSourceAdapter } from '@hfos/core/server';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
+import { createPipedriveAdapter } from './pipedrive';
 import { createZohoAdapter, type ZohoConfig } from './zoho';
 
 export interface MigrationAdapters {
@@ -34,6 +35,7 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   }
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
+    ['pipedrive', createPipedriveAdapter()],
     [
       'zoho',
       createZohoAdapter(config.zoho ?? { clientId: '', clientSecret: '', configured: false }),

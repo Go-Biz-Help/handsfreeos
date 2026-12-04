@@ -11938,6 +11938,32 @@ What is different about this door, and what to tell a business:
 - **It does not expire, and it cannot be refreshed.** If one stops working — usually because somebody deleted the private integration — the connection asks for a new one rather than trying to renew.
 - **Deleting it ends our access completely.** After the move, the business deletes the private integration in GoHighLevel. That is the whole of it; there is nothing to revoke on our side.
 
+### Pipedrive
+
+Pipedrive connects with the person's own **API token**. There is no sign-in and no account id to find: a Pipedrive token reaches exactly one company. The reader is `apps/worker/src/migrations/adapters/pipedrive.ts`.
+
+What the business does, in their own Pipedrive:
+
+1. Sign in as an **admin**. A token sees what its owner sees, so a non-admin's token leaves out records that are private to other people, and the scan says so.
+2. Click the profile picture → **Personal preferences** → **API**, and copy the token.
+
+Then, in HandsFreeOS: **Migrations** → **Connect a CRM** → **Pipedrive**, and paste it. It goes straight to the worker and is sealed there, like a GoHighLevel token, and it is sent to Pipedrive in the `x-api-token` header, never in an address.
+
+What comes across, and where it lands:
+
+- **People** → customers, with their labels as tags. **Organizations** → companies. **Users** → the team, matched by email.
+- **Pipelines and stages** → pipelines. **Deals**, archived ones too → leads in their stage, won or lost where those live here. The **Leads Inbox** → leads on a board of its own called "Leads Inbox".
+- **Activities** that are a meeting or lunch at a time of day → appointments on one calendar, "Meetings from Pipedrive", which arrives as a draft like any moved calendar. Every other activity (calls, tasks, deadlines, emails to send) → tasks. **Notes** → notes on the customer's timeline.
+- **Custom fields** on people, organizations and deals → fields on customers, companies and leads, with their values. Fields that pick another Pipedrive record (a person, an organization, a user) stay behind, because their value is Pipedrive's own number for that record; the scan counts them.
+- **Products** → products, at their first price.
+- **Files** on a person, organization, deal or lead → files on that record (the person first, then the deal or lead, then the company). Files that came in with an email stay with it in Pipedrive.
+
+A deal on an organization with nobody named becomes a lead on that company. An activity or a note keeps every record it hangs off in Pipedrive: its person, its deal or lead, its organization. One on a deal or lead with nobody named also goes on that deal's person. Nobody is ever guessed from an organization's people, and one with nothing behind it is set aside with the reason.
+
+What stays behind: emails synced into Pipedrive (its API shares only the token owner's mailbox), call logs, projects, and anything only a Pipedrive automation knew about.
+
+Pipedrive retired its v1 lists of people, organizations, deals, activities, products, pipelines and stages in 2026, so those are read from **v2** (cursor paging, 500 a page). Notes, files, users and the Leads Inbox have no v2 list and are read from v1. A token gets about 20 requests every two seconds on the smallest plan and a company shares one daily budget. The reader waits out a short 429 and asks again. A longer one, or a day's budget spent, goes back to the engine, which puts the batch back in the queue and asks again within the hour, so a move never stops because Pipedrive was busy. The scan pages at most 40 pages per list before it says "about".
+
 ### Zoho CRM
 
 A business on Zoho CRM connects by signing in to Zoho: there is no token to paste. It reads leads, contacts, accounts, deals, tasks, notes, calls, meetings, attachments and custom fields, read-only, through Zoho's v8 API. The adapter is `apps/worker/src/migrations/adapters/zoho.ts`, and what maps to what is at the top of it.

@@ -3698,7 +3698,8 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - **A clear stand from the owner's field** (2a, `TASK.comment`, `COMMENT_RULES`): often a bold take on what most
         people get wrong or do the hard way, and how the owner's way does it instead; sometimes one specific tip, a
         rule of thumb or a common mistake. It challenges the usual way, never the person: never calling them wrong,
-        talking down to them or making fun of them. Decision 143 stands: the owner's own field, never the poster's
+        talking down to them or making fun of them. Since decision 202 the starting words answer what the post asks
+        instead, as the bold take bent every comment back to the offer. Decision 143 stands: the owner's own field, never the poster's
         trade, and no drafts when that field has nothing real to add.
       - **The angle is each business's own offer**: a comment is now told the main offer's angle (`ANGLE_KINDS` in
         `today.ts`): its line, its outcome and how it works, never its price, its guarantee or its results, which a
@@ -5402,7 +5403,7 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         settings, hours, day, warning, lists and today's list: a wait and why, a step before the day, a once-a-day
         read, the hour's search, or a piece of the list's work by its key, with today's list. Times come back on the
         runner's clock. What the move changed in the day comes with it (a round of finding again begun).
-      - **Only where it decides** (`PLAN_DECIDES`: Threads, X and Alignable), only the person's working
+      - **Only where it decides** (`PLAN_DECIDES`: Threads, X, Alignable and Instagram), only the person's working
         computer, and only a build from 0.156.0. Anyone else is told to plan for itself (`decides: false`). Taking a
         network out of `PLAN_DECIDES` hands its order back to the extension at its next go.
       - **The extension does the move as it does its own** (`asTold` in `src/auto/follows.ts`): the same read, the
@@ -5435,7 +5436,9 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - No migration, and nothing a person sees changes.
 
       **Step 2, Instagram** (extension 0.158.0). Instagram's runner asks and does the move it's sent, the same way
-      (`go` and `asTold` in `src/auto/instagram.ts`). Built, and **not decided by HandsFreeOS yet**, like Alignable.
+      (`go` and `asTold` in `src/auto/instagram.ts`). **HandsFreeOS decides for Instagram now**, the fourth network:
+      its name went into `PLAN_DECIDES` by itself, with no new build, once Alignable's first day decided (3 Dec 2026)
+      had gone as its own days had.
       - **Its own checks stay first and unchanged,** in its hours and outside them. Then it asks, and does a step
         before its day, a once-a-day read, a wait, or the piece of its list's work HandsFreeOS picked: the same pages,
         pace and limits. By itself whenever it must, as above.
@@ -5451,7 +5454,7 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - No migration, and nothing a person sees changes.
 
       **Step 2, LinkedIn** (extension 0.159.0). LinkedIn's runner asks and does the move it's sent, the same way
-      (`go` and `asTold` in `src/auto/linkedin.ts`). Built, and **not decided by HandsFreeOS yet**, like Alignable.
+      (`go` and `asTold` in `src/auto/linkedin.ts`). Built, and **not decided by HandsFreeOS yet**: it goes in next.
       - **Its own checks stay first and unchanged,** in its hours and outside them. Then it asks, and does a step
         before its day, a once-a-day read, a wait, or the piece of its list's work HandsFreeOS picked: the same pages,
         pace and limits, the week's invitations and the day's 40 profiles among them. By itself whenever it must, as
@@ -5513,9 +5516,9 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - **Do now, and any change to a once-a-day read, only where HandsFreeOS decides the order** (`PLAN_DECIDES`,
         and a build that asks, `ASKS_SINCE`): a runner that plans for itself wouldn't know of either. Each row says
         what it can be told (`can`), so the menu offers only that, and a press that can't be kept is refused with the
-        reason (`outreach_plan_order_not_here`). On Threads, X and Alignable, where it decides, a row offers all of
-        them. On the other three, till each is in `PLAN_DECIDES`, that's Skip today and Move to a time for the steps,
-        and nothing for the reads.
+        reason (`outreach_plan_order_not_here`). On Threads, X, Alignable and Instagram, where it decides, a row offers
+        all of them. On the other two, till each is in `PLAN_DECIDES`, that's Skip today and Move to a time for the
+        steps, and nothing for the reads.
       - **Where the runner plans its own go, a move only holds the step till its time:** it's back on the list
         then, in its own place. Where HandsFreeOS decides, it goes first from then on, and a runner with nothing else
         to do is told to look again at that time.
@@ -5694,6 +5697,29 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         names its part and thing (`hfos-waiting-comment-<sendId>`, an ask's `hfos-waiting-ask-<askId>`), and a click
         opens Needs you there (`popUpTarget`, `needsYouAt`). The bundled one opens at the part of what waits first,
         from the last look. One shown by an older build opens Needs you as before.
+
+202.  **A comment answers the post, and never bends it back to what the business sells** (Chris, 3 Dec 2026, on an
+      Alignable comment: "this comment feels forced and because of that it’s almost like a sales pitch"). The post
+      asked "How do you decide who to follow up with first when you don't have time for everyone? Looking back, did
+      you pick right?", and the comment said "What helps more than picking the right person is just following up fast
+      with everyone, the first reply usually wins the job, not the best guess." It dodged the question for the offer's
+      angle. That day's other comments did the same ("Most lost sales come from slow replies, not bad pitches",
+      under "I need someone to help me with a ai platform for car sales"): decision 144's starting words asked for "a
+      bold take on what most people get wrong", the offer's angle and the content lists were told to supply it, and
+      every comment came out as the same "it's not X, it's Y" turn toward reply speed. No migration, no extension
+      change, no data version.
+      - **New starting words for Comments on posts** (`startingScript`'s `comment`): answer what the post asks,
+        honestly and plainly, as if asked face to face, all of it; when it shares a thought, add one real thing or say
+        where you see it differently (the idea, never the person); not every comment needs a lesson or a twist, and it
+        never has to come back to what you sell. The offer at the end when a post asks for someone who does it stays
+        (decisions 144 and 163). A playbook with its own words for comments keeps them.
+      - **What no playbook changes** (`COMMENT_ANSWERS`, in the comment's task): a question gets its answer, never
+        swapped for one the AI would rather answer ("What matters more than X is Y"), and nothing bends the post back
+        to what the business sells or its offer's angle unless the post itself is about that. A take is said as the
+        owner's own view ("I'd start with …"), never a story or a client that didn't happen.
+      - **The offer's angle and the content lists are what the owner knows** (`draftListsLines`, `ANGLE_KINDS`,
+        `COMMENT_RULES`): still told to a comment, but used only where the post is about what they cover, where they
+        were the source of every comment's stand.
 
 ## Rules worth knowing before changing anything
 

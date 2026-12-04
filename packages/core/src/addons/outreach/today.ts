@@ -809,24 +809,34 @@ export const COMMENT_WORDS_MOST: Readonly<Record<Platform, number | null>> = {
   x: 40,
 };
 
+/**
+ * A comment answers the post itself (decision 202, the owner, 3 Dec 2026, on an Alignable comment that met "How do you
+ * decide who to follow up with first ... did you pick right?" with "What helps more than picking the right person is
+ * just following up fast with everyone": "this comment feels forced and because of that it’s almost like a sales
+ * pitch"). The offer and the content lists are what the owner knows, not where every comment has to end up.
+ */
+export const COMMENT_ANSWERS =
+  'Answer the post itself. When it asks a question, the comment answers that question, directly and honestly, as the owner would if asked face to face: never swap it for one you’d rather answer (“What matters more than X is Y”), never brush it aside, and never bend it back to what the business sells or its offer’s angle unless the post itself is about that. When it shares a thought, add one real thing to it. A comment can be one plain thought: it doesn’t need a lesson, a twist or an “it’s not X, it’s Y” turn.';
+
 /** When a comment may end with an offer to show them (decision 163, the owner's 5a, on every network). */
 const OFFER_ONLY_WHEN =
   'an offer to show them only when the post asks for someone who offers what the business does, or for a recommendation of one';
 
 /**
  * How a comment is written where comments go through `sends` and the extension posts them once OK'd (decision 92), as
- * someone who does the owner's own work every day (decisions 141, 143 and 144): a clear take or a useful point from
- * that field and the offer's angle, an offer to show them only when they want the help, and never a link. Instagram's
+ * someone who does the owner's own work every day (decisions 141, 143 and 144): an honest answer to the post, or a real
+ * point from that field that builds on it (decision 202), an offer to show them only when they want the help, and never
+ * a link. Instagram's
  * short, with no hashtag; Alignable's and LinkedIn's (decision 102) from what the business knows.
  */
 const COMMENT_RULES: Readonly<Record<Platform, string | null>> = {
   facebook: null,
-  linkedin: `A comment on LinkedIn reads like someone who does the owner’s own work every day: a clear take or one specific, useful point from that field that builds on the post, from what the business knows and how its offer does it, and ${OFFER_ONLY_WHEN}. No link and no web address.`,
-  instagram: `A comment on Instagram is under ${COMMENT_WORDS_MOST.instagram} words, with no link, no web address and no hashtags: a clear take or one specific, useful point from the owner’s own field that builds on the post, the way someone who does that work every day would say it, and ${OFFER_ONLY_WHEN}.`,
-  alignable: `A comment on Alignable reads like someone who does the owner’s own work every day: a clear take or one specific, useful point from that field that builds on the post, from what the business knows and how its offer does it, and ${OFFER_ONLY_WHEN}. No link and no web address.`,
+  linkedin: `A comment on LinkedIn reads like someone who does the owner’s own work every day: an honest answer to what the post asks, or one real point from that field that builds on what it says, and ${OFFER_ONLY_WHEN}. No link and no web address.`,
+  instagram: `A comment on Instagram is under ${COMMENT_WORDS_MOST.instagram} words, with no link, no web address and no hashtags: an honest answer to what the post asks, or one real point from the owner’s own field that builds on what it says, the way someone who does that work every day would say it, and ${OFFER_ONLY_WHEN}.`,
+  alignable: `A comment on Alignable reads like someone who does the owner’s own work every day: an honest answer to what the post asks, or one real point from that field that builds on what it says, and ${OFFER_ONLY_WHEN}. No link and no web address.`,
   // Decision 163: a reply under their post, as people reply there, short enough for the network.
-  threads: `A reply on Threads is under ${COMMENT_WORDS_MOST.threads} words and ${NETWORKS.threads.commentCharsMost} characters, with no link, no web address and no hashtags: a clear take or one specific, useful point from the owner’s own field that builds on the post, said the way people talk on Threads, and ${OFFER_ONLY_WHEN}.`,
-  x: `A reply on X is under ${COMMENT_WORDS_MOST.x} words and ${NETWORKS.x.commentCharsMost} characters, with no link, no web address and no hashtags: a clear take or one specific, useful point from the owner’s own field that builds on the post, said plainly and briefly as people reply on X, and ${OFFER_ONLY_WHEN}.`,
+  threads: `A reply on Threads is under ${COMMENT_WORDS_MOST.threads} words and ${NETWORKS.threads.commentCharsMost} characters, with no link, no web address and no hashtags: an honest answer to what the post asks, or one real point from the owner’s own field that builds on what it says, said the way people talk on Threads, and ${OFFER_ONLY_WHEN}.`,
+  x: `A reply on X is under ${COMMENT_WORDS_MOST.x} words and ${NETWORKS.x.commentCharsMost} characters, with no link, no web address and no hashtags: an honest answer to what the post asks, or one real point from the owner’s own field that builds on what it says, said plainly and briefly as people reply on X, and ${OFFER_ONLY_WHEN}.`,
 };
 
 const DRAFT_RULES = [
@@ -1287,10 +1297,11 @@ function taskFor(
     case 'new_job':
       return `They just started a new job, as the line below says. Write the owner’s short, warm congratulations. ${asHow('it', says.newJob)} Nothing about the business: no pitch, no offer, no price, no link, no ask.`;
     // As someone who knows the owner's own field (decisions 141 and 143), never the writer's trade: the playbook says
-    // the stand it takes (decision 144); an offer to show them only when the post asks for someone who offers it or
-    // for a recommendation of one (decision 163), never a link; never stock praise, and nothing when there's no point.
+    // how it goes (decision 144); it answers the post itself and never bends it back to the offer (decision 202); an
+    // offer to show them only when the post asks for someone who offers it or for a recommendation of one (decision
+    // 163), never a link; never stock praise, and nothing when there's no point.
     case 'comment':
-      return `They posted this in a Facebook group. Write the owner’s public comment under it, from the owner’s own field: what their business does and what its offer helps with, as the business profile, the playbook’s offer and the offer say. The playbook’s niche and who it is for say who the owner helps, never what the owner knows: never give advice about the writer’s own trade or work (how to do it, their tools, their materials, their customers’ questions) unless it is the owner’s field too. ${asHow('a comment', says.comment)} Never call them wrong, talk down to them or make fun of them. Only when the post asks for someone who offers what the business offers, or for a recommendation of one (“anyone know a good …?”, “looking for someone to …”, “who do you use for …?”), end with the short, easy offer to show them, with no link, no web address and no price. A post that asks for help or tips with the topic, or complains about it, gets a take or a tip and no offer. Otherwise offer nothing and pitch nothing. When the owner’s field has nothing real to add to this post, write no drafts. Never open with praise or thanks (“Great post”, “Love this”, “So true”, “Thanks for sharing”), never repeat their post back to them, and never sound like a fan, a brand or an ad. Never invent experience, numbers or results the business hasn’t said: a take or tip anyone in the owner’s field would stand behind is fine. Under 50 words. No questions about things the post already says.`;
+      return `They posted this in a Facebook group. Write the owner’s public comment under it, from the owner’s own field: what their business does and what its offer helps with, as the business profile, the playbook’s offer and the offer say. The playbook’s niche and who it is for say who the owner helps, never what the owner knows: never give advice about the writer’s own trade or work (how to do it, their tools, their materials, their customers’ questions) unless it is the owner’s field too. ${asHow('a comment', says.comment)} ${COMMENT_ANSWERS} Never call them wrong, talk down to them or make fun of them. Only when the post asks for someone who offers what the business offers, or for a recommendation of one (“anyone know a good …?”, “looking for someone to …”, “who do you use for …?”), end with the short, easy offer to show them, with no link, no web address and no price. A post that asks for help or tips with the topic, or complains about it, gets a take or a tip and no offer. Otherwise offer nothing and pitch nothing. When the owner’s field has nothing real to add to this post, write no drafts. Never open with praise or thanks (“Great post”, “Love this”, “So true”, “Thanks for sharing”), never repeat their post back to them, and never sound like a fan, a brand or an ad. Never invent experience, numbers or results the business hasn’t said: a take or tip anyone in the owner’s field would stand behind is fine, said as the owner’s own view (“I’d start with …”, “I lean toward …”), never as a story or a client that didn’t happen. Under 50 words. No questions about things the post already says.`;
     case 'warm_lead':
       return `They commented on the owner’s own helpful post in a Facebook group. Write the owner’s public reply to their comment. ${asHow('it', says.postReply)} No pitch, no link. Under 40 words.`;
     case 'group_reply':
@@ -1520,8 +1531,9 @@ const OFFER_KINDS: ReadonlySet<DraftKind> = new Set([
 ]);
 
 /**
- * A public comment is told the offer's angle (decision 144): the line, its outcome and how it works, for the stand the
- * comment takes. Never its price, its guarantee or its results, which a comment in public never says.
+ * A public comment is told the offer's angle (decision 144): the line, its outcome and how it works, for what the owner
+ * knows, brought up only when the post is about it (decision 202). Never its price, its guarantee or its results, which
+ * a comment in public never says.
  */
 const ANGLE_KINDS: ReadonlySet<DraftKind> = new Set(['comment']);
 
@@ -1572,7 +1584,7 @@ export function draftListsLines(
     [
       'Under <content_lists> is what the business wrote about itself: what makes it different, what it offers and what that means for a customer, its customers’ problems, their questions and worries with the business’s own answers, before and after, its story, and the myths in its line of work.',
       inPublic
-        ? 'Take the comment’s stand or its tip from these and the offer where one fits the post.'
+        ? 'They and the offer are what the owner knows, not what every comment is about: use one only where the post itself is about what it covers.'
         : 'When they ask something, worry about something or need a reason, answer from these and the offer first, in the owner’s voice and a sentence or two: one point that fits what they said, never a list.',
       'Never say anything under “Never say”.',
     ].join(' '),
