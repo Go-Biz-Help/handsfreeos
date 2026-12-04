@@ -75,7 +75,10 @@ describe('AI Sales Coach', () => {
       ...(salescoachAddonServer.commands ?? []),
     ];
     const tools = new Map(allAddonAiTools([salescoachAddonServer]).map((t) => [t.op.name, t]));
-    const people = ops.filter((op) => (op.actors ?? ['human']).includes('human'));
+    // A person's to run: not one only other add-ons read (its brief, `route: false`).
+    const people = ops.filter(
+      (op) => (op.actors ?? ['human']).includes('human') && op.route !== false,
+    );
     // Deleting a coached call is for good, and risk 4: never the AI's (Chris, 2026-10-16).
     expect(people.filter((op) => !tools.has(op.name)).map((op) => op.name)).toEqual([
       'salescoach.call.delete',

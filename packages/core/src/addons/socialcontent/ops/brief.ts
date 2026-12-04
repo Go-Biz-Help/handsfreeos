@@ -4,6 +4,7 @@
  * failed), then the post ideas waiting for a person, newest first.
  */
 import { rows, sql } from '@hfos/db/client';
+import { fmtDateShort, localDayOf } from '../../../calendar/when';
 import { defineAddonQuery } from '../../server';
 import { AddonBriefInput, AddonBriefOutput, briefLines, countOf } from '../../together';
 import { socialcontentAddon } from '../manifest';
@@ -52,12 +53,9 @@ export const socialcontentBrief = defineAddonQuery(socialcontentAddon, {
     const newIdeas = ideas[0]?.total ?? 0;
     if (drafts + ready + posted + failed + newIdeas === 0)
       return briefLines(['No posts on the calendar and no new post ideas.']);
+    // "Thu, Dec 6", the business's own day, worked out the way the calendar does.
     const next = posts?.next_at
-      ? new Intl.DateTimeFormat('en-US', {
-          month: 'short',
-          day: 'numeric',
-          timeZone: await timeZoneOf(ctx),
-        }).format(new Date(posts.next_at))
+      ? fmtDateShort(localDayOf(new Date(posts.next_at).getTime(), await timeZoneOf(ctx)))
       : null;
     return briefLines([
       ready > 0 &&
