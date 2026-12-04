@@ -185,7 +185,7 @@ describe('private.push_on', () => {
       )
     )[0]!.on;
 
-  it('is on unless turned off, except payments, which are off until turned on', async () => {
+  it('is on unless turned off, except payments and news, which are off until turned on', async () => {
     for (const key of [
       'customerWaiting',
       'urgent',
@@ -198,6 +198,9 @@ describe('private.push_on', () => {
     ])
       expect(await on({}, key), key).toBe(true);
     expect(await on({}, 'payment')).toBe(false);
+    // HandsFreeOS news (the owner, 4 Dec 2026): off until they say yes, as Apple wants for promotional pushes.
+    expect(await on({}, 'news')).toBe(false);
+    expect(await on({ push: { news: true } }, 'news')).toBe(true);
     const chosen = { push: { payment: true, urgent: false } };
     expect(await on(chosen, 'payment')).toBe(true);
     expect(await on(chosen, 'urgent')).toBe(false);
@@ -223,6 +226,48 @@ describe('private.push_on', () => {
         ).detail,
         key,
       ).toBe('push_switch_unknown');
+  });
+});
+
+describe('private.own_push_devices, under a switch', () => {
+  it('finds a person’s own phones whose switch for the kind is on, for the worker alone', async () => {
+    const reader = await createTestUser('mobile-news');
+    const [phone] = await rows<{ id: string }>(
+      admin$,
+      sql`insert into app.push_devices (user_id, platform, expo_push_token, app_version)
+          values (${reader.id}, 'ios', ${token()}, '1.0.0') returning id`,
+    );
+    const own = async (key: string) =>
+      (
+        await asService({})((tx) =>
+          rows<{ device_id: string }>(
+            tx,
+            sql`select device_id from private.own_push_devices(${key}, array[${reader.id}::uuid])`,
+          ),
+        )
+      ).map((r) => r.device_id);
+    // An important notice's switch is always on; HandsFreeOS news only once they say yes.
+    expect(await own('safety')).toEqual([phone!.id]);
+    expect(await own('news')).toEqual([]);
+    await admin$.execute(
+      sql`update app.users set settings = settings || '{"push": {"news": true}}'::jsonb
+          where id = ${reader.id}`,
+    );
+    expect(await own('news')).toEqual([phone!.id]);
+    // A switch it doesn't know is an error; and nobody signed in may ask it.
+    expect((await expectPgError(() => own('newsletter'))).detail).toBe('push_switch_unknown');
+    expect(
+      (
+        await expectPgError(() =>
+          as(reader)((tx) =>
+            rows(
+              tx,
+              sql`select * from private.own_push_devices('safety', array[${reader.id}::uuid])`,
+            ),
+          ),
+        )
+      ).code,
+    ).toBe('42501');
   });
 });
 

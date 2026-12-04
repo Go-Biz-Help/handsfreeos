@@ -77,6 +77,8 @@ export const PUSH_TTL_SECONDS: Readonly<Record<PushCategory, number>> = {
   assistant_alert: 24 * HOUR_S,
   // An important notice from HandsFreeOS (Admin → Broadcasts): still worth reading tomorrow, and the bell has it.
   announcement: 24 * HOUR_S,
+  // HandsFreeOS news: a day late is still news, and the bell has it either way.
+  news: 24 * HOUR_S,
 };
 
 /**

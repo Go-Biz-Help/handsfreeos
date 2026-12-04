@@ -6,7 +6,7 @@
     "apps/mobile/src/app/app/announcements/[broadcastId].tsx": "141bd2022a9e",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/get-help.tsx": "a1fa8bee58ff",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/view-as.tsx": "242f970f8798",
-    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/index.tsx": "4994d7e95370",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/index.tsx": "360bfb28ad18",
     "apps/mobile/src/app/app/w/[workspaceId]/ask.tsx": "ec9a588d56b7",
     "apps/mobile/src/app/app/w/[workspaceId]/changes.tsx": "b0639b60a073",
     "apps/mobile/src/app/app/w/[workspaceId]/search.tsx": "1a959c92bf8a",
@@ -32,6 +32,7 @@
     "apps/mobile/src/components/home/home-header.tsx": "919ae0a3a30b",
     "apps/mobile/src/components/home/item-sheets.tsx": "f424abfda6d7",
     "apps/mobile/src/components/home/let-handle-sheet.tsx": "aec9005368fb",
+    "apps/mobile/src/components/home/news-ask-card.tsx": "6e71e39c34ee",
     "apps/mobile/src/components/home/waiting-changes.tsx": "5969f5a3aff5",
     "apps/mobile/src/components/onboarding/getting-started-card.tsx": "6accf886ade3",
     "apps/mobile/src/home/actions.ts": "9cfb332ccfc1",
@@ -2669,6 +2670,13 @@
       "file": "apps/web/src/components/home/email-setup-card.tsx:66",
       "covered": "yes",
       "by": "read_email_setup_get: the website name with something left, its records found or waiting, and its mail records"
+    },
+    {
+      "path": "Home (phone) → Get HandsFreeOS news on your phone? card, once, with Yes, tell me and Not now",
+      "kind": "do",
+      "file": "apps/mobile/src/components/home/news-ask-card.tsx:57",
+      "covered": "yes",
+      "by": "update_my_alerts news (turnOn or turnOff); the card itself only asks once, on a phone that gets notifications"
     },
     {
       "path": "Home → email card → Set it up / Open the steps",

@@ -930,6 +930,7 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
     { tool: 'update_my_alerts', field: 'turnOn', value: 'addons' },
     { tool: 'update_my_account', field: 'emailWhenAddonNeedsYou' },
   ],
+  'notifications.news': [{ tool: 'update_my_alerts', field: 'turnOn', value: 'news' }],
   'notifications.support_tickets': [
     { tool: 'update_my_support_alerts', field: 'turnOn', value: 'supportTickets' },
   ],

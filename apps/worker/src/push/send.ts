@@ -19,8 +19,9 @@
  * A push to HandsFreeOS's own support people (`support_ticket`) runs the same way with no business in scope: its
  * phones, and turning off the ones the app is gone from, go through the two database functions made for it
  * (`private.staff_push_devices`, `private.turn_off_staff_push_devices`), since no business's scope can see them.
- * A push about the person themselves (`extension_sign_in`) does the same through `private.own_push_devices` and
- * `private.turn_off_own_push_devices`.
+ * A push about the person themselves (`extension_sign_in`, an important notice, HandsFreeOS news) does the same
+ * through `private.own_push_devices` and `private.turn_off_own_push_devices`, with its kind's switch: none for a sign-in
+ * prompt or a notice, which always go, and `news` for HandsFreeOS news, which goes only to people who turned it on.
  */
 import {
   isPersonalPush,
@@ -207,17 +208,20 @@ async function turnOffStaffGone(
   return Number(r?.off ?? 0);
 }
 
-/** A person's own phones that are on, for a push about them alone (a sign-in prompt): no switch applies. */
+/**
+ * A person's own phones that are on, for a push about them alone, whose switch for the kind is on: a sign-in prompt's
+ * and a notice's are always on, HandsFreeOS news only once they turned it on.
+ */
 async function ownDevices(
   tx: Tx,
-  _category: PushCategory,
+  category: PushCategory,
   userIds: readonly string[],
 ): Promise<Device[]> {
   if (userIds.length === 0) return [];
   return rows<Device & Record<string, unknown>>(
     tx,
     sql`select device_id as id, user_id as "userId", platform, token
-        from private.own_push_devices(array[${sql.join(
+        from private.own_push_devices(${PUSH_CATEGORIES[category].switch}, array[${sql.join(
           userIds.map((id) => sql`${id}::uuid`),
           sql`, `,
         )}])`,

@@ -273,6 +273,8 @@ describe('pushSwitchOn', () => {
       {},
       { push: {} },
       { push: { payment: true, urgent: false } },
+      { push: { news: true } },
+      { push: { news: 'yes' }, newsAsked: true },
       { push: { booking: 'no', assigned: null, approval: false } },
       { push: 'off' },
       { notifications: { bookingEmail: false, payment: true } },
@@ -320,6 +322,8 @@ describe('pushSwitchOn', () => {
       // 20261027036600: a task's time, and what the person asked the Assistant for.
       tasks: true,
       assistant: true,
+      // HandsFreeOS news (the owner, 4 Dec 2026): off until they say yes, as Apple wants for promotional pushes.
+      news: false,
     });
   });
 });

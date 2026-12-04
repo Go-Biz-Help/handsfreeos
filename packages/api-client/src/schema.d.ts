@@ -12827,7 +12827,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Admin → Broadcasts → Send me a test: the broadcast to you alone, as it will look: the email to your own address, and the notification under your bell (on your phones too, for an important notice). Nobody else gets anything.
+         * Admin → Broadcasts → Send me a test: the broadcast to you alone, as it will look: the email to your own address, and the notification under your bell and on your phones, news too. Nobody else gets anything.
          * @description Risk level 1. Requires platform.broadcasts.manage. Emits platform.broadcast_test_requested.
          */
         post: operations["command_platform_broadcast_test"];
