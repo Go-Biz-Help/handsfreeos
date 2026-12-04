@@ -820,6 +820,12 @@ describe('the business’s own posts', () => {
     const okd = await as(member, 'socialcontent.content.approve', { postId: linkedinId });
     expect(okd).toMatchObject({ state: 'ready' });
     expect(okd.approvedAt).not.toBeNull();
+    // Other add-ons read it in Content Creator's brief, with the day the next one goes.
+    expect((await as(member, 'socialcontent.brief')).lines).toContainEqual(
+      expect.stringMatching(
+        /^\d+ posts? (is|are) ready to go, the next on \w{3}, \w{3} \d{1,2}\.$/,
+      ),
+    );
     const changed = await as(member, 'socialcontent.content.save', {
       postId: linkedinId,
       title: 'Drip or leak?',

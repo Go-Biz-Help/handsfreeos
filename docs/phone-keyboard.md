@@ -484,6 +484,11 @@ It's native code, so it ships in a store build, never an over-the-air update. Wi
   New emoji and search words go in core's list, never in native code.
 - **A choice the person makes goes in `KeyboardPrefs`, with its default in core.** Both keyboards carry the same
   default for the time before the app has saved anything; change all three together.
+- **The app's screens follow every change of the keyboard's frame, not only the first.** An iPhone keyboard from an
+  app comes up at one height and settles at its own a moment later, said only as a change of frame (the owner, 4
+  December 2026: Ask HandsFreeOS left its box and Confirm card under this keyboard). Measure the keyboard with
+  `useKeyboardHeight` or `listenToKeyboard` (`apps/mobile/src/components/shell/keyboard.ts`), never a lone
+  `keyboardWillShow`; a sheet needs neither, as the kit's `Sheet` does it.
 - **The App Group is shared with the widgets.** Keys are theirs or ours, never both: `keyboard*` here, `widgets*` there.
 - **Keep it small.** The limits (`KEYBOARD_LIMITS`: 200 templates of up to 4,000 characters, 80 links, 10 businesses)
   keep an iPhone keyboard well under its memory limit, which iOS enforces by closing it. The emoji add about 20 KB

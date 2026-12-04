@@ -82,6 +82,13 @@ export const designAddon = defineAddon({
     covers: ['design_design'],
     permission: 'design.use',
   },
+  // What it shares with other add-ons (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md): its brief, read first.
+  shares: [
+    {
+      name: 'design.brief',
+      what: 'What’s going on in Design Studio now: designs made and edited lately, and pictures the AI is making.',
+    },
+  ],
   events: {
     emits: [
       'design.design.created',

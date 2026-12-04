@@ -256,6 +256,12 @@ export interface RequestMeta {
    * is read as the teammate while the view holds, and a change there is refused. Anywhere else it changes nothing.
    */
   readonly viewAs?: string | null;
+  /**
+   * The add-on that asked another add-on for this change (add-on teamwork, HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md):
+   * set by `askAddonCommand`, written on every event it causes as `_askedBy`, beside `_addon` (the add-on whose
+   * command ran). Never from a request: only code asking another add-on sets it.
+   */
+  readonly askedBy?: AddonRef | null;
 }
 
 export type ScopeRef =

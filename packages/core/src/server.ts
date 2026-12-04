@@ -64,6 +64,8 @@ export * from './assistant/screen-reads';
 // Everything a person can do, the Assistant can do: each screen's command as a tool (assistant/screen-actions).
 export * from './assistant/screen-actions';
 export * from './addons/teammate';
+// Add-ons working together (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md): briefs, reading and asking each other.
+export * from './addons/together';
 export * from './addons/roadmap-load';
 export { loadActiveAddons, loadAddonOffers, loadOverrides } from './addons/load';
 // Search everything, server side: running a search, its budgets, the searchers' shape, and an error's SQLSTATE alone
