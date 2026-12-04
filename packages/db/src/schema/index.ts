@@ -3429,6 +3429,8 @@ export const aiUsageSource = app.enum('ai_usage_source', [
   'irs_letter',
   // An add-on's AI looking around and leaving ideas (20261027040700), with the add-on in addon_id.
   'ideas',
+  // Drafting an answer to a review in the business's voice (20261027041040).
+  'reviews',
 ]);
 export const knowledgeItemKind = app.enum('knowledge_item_kind', [
   'faq',
@@ -7690,6 +7692,9 @@ export const reviews = app.table('reviews', {
   replyBody: text('reply_body'),
   replyPostedAt: ts('reply_posted_at'),
   replyBy: userRef('reply_by'),
+  /** An answer the AI drafted in the business's voice, waiting for a person to post it (20261027041040). */
+  replyDraft: text('reply_draft'),
+  replyDraftedAt: ts('reply_drafted_at'),
   /** False: told privately on the business's own page, for the business alone. */
   shared: boolean('shared').notNull().default(true),
   /** How to get back to them, as given on the business's own page. No website shows these. */
@@ -7785,6 +7790,8 @@ export const reviewAskSettings = app.table('review_ask_settings', {
     .$type<ReviewAskMoment[]>(),
   delayMinutes: integer('delay_minutes').notNull().default(120),
   reminder: boolean('reminder').notNull().default(true),
+  /** New public reviews get an answer drafted for a person to OK (20261027041040); on to start. */
+  draftAnswers: boolean('draft_answers').notNull().default(true),
   updatedBy: userRef('updated_by'),
   ...timestamps(),
 });

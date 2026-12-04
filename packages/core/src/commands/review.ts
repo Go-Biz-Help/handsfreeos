@@ -8,7 +8,7 @@
  */
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
-import { people, reviewAsks, reviewConnections, reviews } from '@hfos/db/schema';
+import { people, reviewAskSettings, reviewAsks, reviewConnections, reviews } from '@hfos/db/schema';
 import { normalizePhone } from '../crm/phone';
 import { HfosError } from '../errors';
 import { requireHuman } from '../kernel/actor';
@@ -20,10 +20,15 @@ import {
   ReviewConnectOutput,
   ReviewConnectionOutput,
   ReviewDisconnectInput,
+  ReviewDismissDraftInput,
+  ReviewDraftOutput,
   ReviewFailInput,
   ReviewHideInput,
   ReviewReplyInput,
   ReviewReplyOutput,
+  ReviewSaveDraftInput,
+  ReviewSetAnswerDraftsInput,
+  ReviewSetAnswerDraftsOutput,
   ReviewShowInput,
   ReviewSubmitOwnInput,
   ReviewSubmitOwnOutput,
@@ -344,7 +349,14 @@ export const reviewReply = defineCommand({
       );
     const [row] = await ctx.tx
       .update(reviews)
-      .set({ replyBody: input.body, replyPostedAt: new Date(), replyBy: requireHuman(ctx).userId })
+      .set({
+        replyBody: input.body,
+        replyPostedAt: new Date(),
+        replyBy: requireHuman(ctx).userId,
+        // A drafted answer has done its job once there's an answer, the draft's words or the person's own.
+        replyDraft: null,
+        replyDraftedAt: null,
+      })
       .where(and(eq(reviews.id, input.reviewId), eq(reviews.workspaceId, workspaceId)))
       .returning({ id: reviews.id, provider: reviews.provider });
     if (!row)
@@ -535,6 +547,106 @@ export const reviewShow = defineCommand({
   },
 });
 
+/** Where an answer can go up from here: Google's, and a review on the business's own page told for everyone. */
+const answerable = and(
+  isNull(reviews.replyBody),
+  eq(reviews.shared, true),
+  or(eq(reviews.provider, 'google'), eq(reviews.provider, 'own')),
+);
+
+export const reviewSaveDraft = defineCommand({
+  name: 'review.save_draft',
+  description:
+    'Worker: an answer the AI drafted in the business’s voice for a new public review, kept beside it on Reviews until a person posts it, changes it or dismisses it. Never posted from here. Kept only while the review has no answer and no draft.',
+  risk: 0,
+  input: ReviewSaveDraftInput,
+  output: ReviewDraftOutput,
+  permission: 'reviews.manage',
+  scope: inWorkspace,
+  emits: ['review.drafted'],
+  actors: ['system'],
+  async handler(ctx, input) {
+    const [row] = await ctx.tx
+      .update(reviews)
+      .set({ replyDraft: input.body, replyDraftedAt: new Date() })
+      .where(
+        and(
+          eq(reviews.id, input.reviewId),
+          eq(reviews.workspaceId, ctx.scope.workspaceId!),
+          isNull(reviews.replyDraft),
+          answerable,
+        ),
+      )
+      .returning({ id: reviews.id });
+    // Answered, or drafted, while the AI wrote: whatever is there stands.
+    if (!row) return { reviewId: input.reviewId, saved: false };
+    await ctx.emit({
+      type: 'review.drafted',
+      entityType: 'review',
+      entityId: row.id,
+      payload: {},
+    });
+    return { reviewId: row.id, saved: true };
+  },
+});
+
+export const reviewDismissDraft = defineCommand({
+  name: 'review.dismiss_draft',
+  description:
+    'Throw away the answer the AI drafted for a review. The review waits for an answer as before; nothing was ever posted.',
+  risk: 1,
+  input: ReviewDismissDraftInput,
+  output: ReviewDraftOutput,
+  permission: 'reviews.manage',
+  scope: inWorkspace,
+  emits: ['review.draft_dismissed'],
+  async handler(ctx, input) {
+    const [row] = await ctx.tx
+      .update(reviews)
+      .set({ replyDraft: null, replyDraftedAt: null })
+      .where(and(eq(reviews.id, input.reviewId), eq(reviews.workspaceId, ctx.scope.workspaceId!)))
+      .returning({ id: reviews.id });
+    if (!row)
+      throw HfosError.notFound(
+        'That review isn’t there anymore. It may have been taken down where it was posted. Refresh Reviews and try again.',
+      );
+    await ctx.emit({
+      type: 'review.draft_dismissed',
+      entityType: 'review',
+      entityId: row.id,
+      payload: {},
+    });
+    return { reviewId: row.id, saved: false };
+  },
+});
+
+export const reviewSetAnswerDrafts = defineCommand({
+  name: 'review.set_answer_drafts',
+  description:
+    'Turn answer drafts on or off: whether each new Google review, and each review left on the business’s own page, gets an answer drafted in the business’s voice for a person to post. On to start. Drafts already waiting stay.',
+  risk: 1,
+  input: ReviewSetAnswerDraftsInput,
+  output: ReviewSetAnswerDraftsOutput,
+  permission: 'reviews.manage',
+  scope: inWorkspace,
+  emits: ['review.answer_drafts_set'],
+  async handler(ctx, input) {
+    const workspaceId = ctx.scope.workspaceId!;
+    const values = { draftAnswers: input.on, updatedBy: requireHuman(ctx).userId };
+    await ctx.tx
+      .insert(reviewAskSettings)
+      .values({ workspaceId, ...values })
+      .onConflictDoUpdate({ target: reviewAskSettings.workspaceId, set: values });
+    await ctx.emit({
+      type: 'review.answer_drafts_set',
+      entityType: 'workspace',
+      entityId: workspaceId,
+      payload: { on: input.on },
+    });
+    return { on: input.on };
+  },
+});
+
 export const reviewCommands = [
   reviewConnectionConnect,
   reviewConnectionActivate,
@@ -545,4 +657,7 @@ export const reviewCommands = [
   reviewSubmitOwn,
   reviewHide,
   reviewShow,
+  reviewSaveDraft,
+  reviewDismissDraft,
+  reviewSetAnswerDrafts,
 ] as const;

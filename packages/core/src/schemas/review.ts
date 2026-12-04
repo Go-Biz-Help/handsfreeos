@@ -62,6 +62,19 @@ export const ReviewReplyInput = z.object({
 });
 export const ReviewReplyOutput = z.object({ reviewId: uuid });
 
+/** Dismiss: the drafted answer goes, and the review waits for an answer as before. */
+export const ReviewDismissDraftInput = z.object({ workspaceId: uuid, reviewId: uuid });
+/** The worker: an answer the AI drafted, kept beside the review for a person to post, change or dismiss. */
+export const ReviewSaveDraftInput = z.object({
+  workspaceId: uuid,
+  reviewId: uuid,
+  body: z.string().trim().min(1).max(4000),
+});
+export const ReviewDraftOutput = z.object({ reviewId: uuid, saved: z.boolean() });
+/** Reviews → Answer drafts: whether new public reviews get an answer drafted. */
+export const ReviewSetAnswerDraftsInput = z.object({ workspaceId: uuid, on: z.boolean() });
+export const ReviewSetAnswerDraftsOutput = z.object({ on: z.boolean() });
+
 /**
  * What a customer said on the business's own review page (/r/<site>), as the worker hands it over. Their stars,
  * their words, the name to show, and whether it's for everyone (`shared`) or told privately.
@@ -125,6 +138,8 @@ export const ReviewRow = z.object({
   /** Kept off the business's website, with why. */
   hiddenAt: isoDateTime.nullable(),
   hiddenReason: reviewHiddenReason.nullable(),
+  /** An answer the AI drafted in the business's voice, waiting for a person to post it; null when there's none. */
+  replyDraft: z.string().nullable(),
 });
 
 export const ReviewConnectionRow = z.object({
@@ -149,7 +164,11 @@ export const ReviewListOutput = z.object({
     unanswered: z.number().int(),
     /** What customers told the business privately on its own page. */
     privateFeedback: z.number().int(),
+    /** Unanswered public ones with an answer drafted, waiting for a person's OK. */
+    drafted: z.number().int(),
   }),
+  /** Whether new public reviews get an answer drafted (on to start). */
+  answerDrafts: z.boolean(),
   /** The business's own review page, /r/<site>, on its pages' address; null until it has a name for its pages. */
   page: z
     .object({

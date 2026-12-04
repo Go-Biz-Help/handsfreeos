@@ -3669,6 +3669,27 @@ export const OWN_MAIL_RULES: readonly ScriptRule[] = [
   },
 ];
 
+/**
+ * An answer to a review (reviews/drafts.ts): thanks by first name for 4 or 5 stars, sorry and a way back for fewer. A
+ * review that asks for "a blank" gets one, as a careless model might leave, for the draft that can't be kept.
+ */
+function scriptedReviewAnswer(message: string): { answer: string } {
+  if (/a blank/i.test(message)) return { answer: 'Thanks so much, [Customer Name]!' };
+  const name = /, from ([^.\n]+)\./.exec(message)?.[1] ?? null;
+  const stars = Number(/, (\d) out of 5 stars/.exec(message)?.[1] ?? 0);
+  if (stars && stars <= 3)
+    return {
+      answer: `${name ? `${name}, w` : 'W'}e’re sorry it wasn’t what you hoped for. Please call us so we can put it right.`,
+    };
+  return {
+    answer: `${name ? `Thank you, ${name}!` : 'Thank you!'} We’re so glad you had a good experience.`,
+  };
+}
+
+export const REVIEW_RULES: readonly ScriptRule[] = [
+  { when: /Write the business’s answer\.$/, json: (message) => scriptedReviewAnswer(message) },
+];
+
 export const BUSINESS_CARD_RULES: readonly ScriptRule[] = [
   {
     when: /Read this side of the business card\. The picture is \d+ pixels wide and \d+ pixels high\.$/,
@@ -3909,6 +3930,7 @@ export const SCRIPTED_RULES: readonly ScriptRule[] = [
   ...DOCUMENT_RULES,
   ...BUSINESS_CARD_RULES,
   ...OWN_MAIL_RULES,
+  ...REVIEW_RULES,
 ];
 
 /** The stand-in model; tests may put their own rules first (and their own teammate rules). */

@@ -1112,6 +1112,8 @@ interface Review {
   /** Kept off the business's website (its own page's reviews only), with why: the screen's Hidden from your website. */
   hiddenAt: string | null;
   hiddenReason: ReviewHiddenReasonName | null;
+  /** An answer the AI drafted in the business's voice, waiting for an OK: the screen's drafted answer box. */
+  replyDraft: string | null;
 }
 interface ReviewList {
   reviews: Review[];
@@ -1130,7 +1132,10 @@ interface ReviewList {
     notRecommended: number;
     unanswered: number;
     privateFeedback: number;
+    drafted: number;
   };
+  /** Reviews → Answer drafts. */
+  answerDrafts: boolean;
   page: { site: string; googleLink: string | null } | null;
 }
 const PROVIDER = { google: 'Google', facebook: 'Facebook', own: 'your review page' } as const;
@@ -1186,7 +1191,10 @@ async function listReviews(db: Db, ctx: ToolContext, args: Args): Promise<ToolOu
         doNotRecommend: s.notRecommended,
         unanswered: s.unanswered,
         toldPrivately: s.privateFeedback,
+        answersDrafted: s.drafted,
       },
+      // New public reviews get an answer drafted for the person to OK (do_review_set_answer_drafts turns it off).
+      answerDrafts: open.answerDrafts ? 'on' : 'off',
       ...(open.page
         ? {
             reviewPage: {
@@ -1213,6 +1221,9 @@ async function listReviews(db: Db, ctx: ToolContext, args: Args): Promise<ToolOu
         wrote: quoted(r.body),
         answer: r.replyBody,
         canAnswerHere: r.canReply && !r.replyBody,
+        // Drafted in the business's voice, waiting for an OK: post it (or a better one) with answer_review, or throw
+        // it away with do_review_dismiss_draft.
+        ...(r.replyDraft ? { draftedAnswer: r.replyDraft } : {}),
         ...(!r.canReply && r.url ? { answerOnFacebook: r.url } : {}),
         // Hidden from the website (do_review_show puts it back), with why.
         ...(r.hiddenAt

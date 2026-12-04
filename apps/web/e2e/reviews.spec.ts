@@ -15,6 +15,9 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *
  * Asking for reviews on their own (part 2) is turned on from Reviews, and stays on.
  *
+ * Answer drafts: a new review gets an answer drafted for the owner to change and post, and Draft it for me writes one
+ * into the box when they're turned off.
+ *
  * The embedding extras: a pop-up of recent reviews, only ones naming a team member, pasted once on the stand-in site at
  * 127.0.0.1:4191 (e2e/fixtures/chat-site.mjs). It sits in the corner it was given, in a frame just its size, closes for
  * the visit, and its view is counted.
@@ -83,6 +86,61 @@ test('the review page offers the public ways to everyone, and keeps what was tol
   await expect(page.getByText('Nobody showed up on Tuesday.')).toBeVisible();
   await expect(page.getByTestId('review-private')).toBeVisible();
   await expect(page.getByTestId('review-contact')).toContainText('+15125550142');
+});
+
+test('drafts an answer to a new review for the owner to OK, and one more on request', async ({
+  page,
+}) => {
+  const owner = await ownerWithSite(page, 'reviewdrafts', 'Review Drafts HVAC');
+  const leave = async (rating: number, body: string, name: string) => {
+    const res = await fetch(`${WORKER}/public/review/${owner.site}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        rating,
+        body,
+        name,
+        shared: true,
+        turnstileToken: TURNSTILE_TEST_TOKEN,
+      }),
+    });
+    expect(res.status).toBe(200);
+  };
+  await leave(5, 'Quick and tidy work.', 'Lena Ortiz');
+
+  // The worker drafts it in the business's voice (the scripted stand-in model here), waiting for an OK.
+  await page.goto(`/app/w/${owner.workspaceId}/reviews`);
+  const lena = page
+    .locator('[data-testid^="review-"]', { hasText: 'Quick and tidy work.' })
+    .first();
+  await expect(async () => {
+    await page.reload();
+    await expect(lena.getByTestId('review-draft')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(lena.getByTestId('review-draft-text')).toHaveValue(
+    'Thank you, Lena! We’re so glad you had a good experience.',
+  );
+  await expect(page.getByTestId('reviews-drafted-filter')).toContainText('1 answer drafted');
+  // Changed, then posted: only now is it an answer.
+  await lena.getByTestId('review-draft-text').fill('Thank you, Lena! See you next spring.');
+  await lena.getByTestId('review-draft-post').click();
+  await expect(lena.getByTestId('review-answer')).toContainText('See you next spring.');
+
+  // Off: the next review waits for a person, and Draft it for me writes one into the box when asked.
+  const drafts = page.getByTestId('review-drafts-switch');
+  await drafts.click();
+  await expect(drafts).toHaveAttribute('aria-checked', 'false');
+  await leave(2, 'The van was late.', 'Omar');
+  await page.reload();
+  const omar = page.locator('[data-testid^="review-"]', { hasText: 'The van was late.' }).first();
+  await expect(omar.getByTestId('review-draft')).toHaveCount(0);
+  // Pressed again if the page was still waking up when it was first pressed.
+  await expect(async () => {
+    await omar.getByRole('button', { name: 'Answer' }).click({ timeout: 2_000 });
+    await expect(omar.getByTestId('review-draft-ai')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  await omar.getByTestId('review-draft-ai').click();
+  await expect(omar.getByTestId('review-answer-text')).toHaveValue(/^Omar, we’re sorry/);
 });
 
 test('turns on asking for reviews, and it stays on', async ({ page }) => {

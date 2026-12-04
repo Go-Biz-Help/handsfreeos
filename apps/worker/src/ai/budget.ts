@@ -44,7 +44,9 @@ export type AiUsageSource =
   // Reading the IRS letter a business added for its texting registration.
   | 'irs_letter'
   // An add-on's AI looking around the business and leaving ideas (the add-on teamwork plan): under its own cap.
-  | 'ideas';
+  | 'ideas'
+  // Drafting an answer to a review in the business's voice, for a person to OK.
+  | 'reviews';
 
 /** What an AI call was for, for app.ai_usage. */
 export interface AiUsageRef {
@@ -115,6 +117,7 @@ const AI_SUBJECTS: Readonly<Record<AiUsageSource, string>> = {
   about_you: 'AI writing your About you',
   irs_letter: 'AI reading your IRS letter',
   ideas: 'An add-on’s AI looking for ideas',
+  reviews: 'AI drafting an answer to a review',
 };
 
 /**

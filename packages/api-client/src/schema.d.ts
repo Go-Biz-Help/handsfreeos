@@ -17437,6 +17437,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/review.dismiss_draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Throw away the answer the AI drafted for a review. The review waits for an answer as before; nothing was ever posted.
+         * @description Risk level 1. Requires reviews.manage. Emits review.draft_dismissed.
+         */
+        post: operations["command_review_dismiss_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/review.hide": {
         parameters: {
             query?: never;
@@ -17471,6 +17491,26 @@ export interface paths {
          * @description Risk level 2. Requires reviews.manage. Emits review.replied.
          */
         post: operations["command_review_reply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/review.set_answer_drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn answer drafts on or off: whether each new Google review, and each review left on the business’s own page, gets an answer drafted in the business’s voice for a person to post. On to start. Drafts already waiting stay.
+         * @description Risk level 1. Requires reviews.manage. Emits review.answer_drafts_set.
+         */
+        post: operations["command_review_set_answer_drafts"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28587,7 +28627,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reviews from the connected Google Business Profile and Facebook Page and from the business’s own review page, newest first, with what the whole of it looks like, which ones nobody has answered, and what customers told the business privately.
+         * Reviews from the connected Google Business Profile and Facebook Page and from the business’s own review page, newest first, with what the whole of it looks like, which ones nobody has answered, the answers the AI drafted waiting for an OK, and what customers told the business privately.
          * @description Requires records.read.
          */
         post: operations["query_review_list"];
@@ -73998,6 +74038,39 @@ export interface operations {
             };
         };
     };
+    command_review_dismiss_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    reviewId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reviewId: string;
+                        saved: boolean;
+                    };
+                };
+            };
+        };
+    };
     command_review_hide: {
         parameters: {
             query?: never;
@@ -74060,6 +74133,36 @@ export interface operations {
                     "application/json": {
                         /** Format: uuid */
                         reviewId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_review_set_answer_drafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        on: boolean;
                     };
                 };
             };
@@ -117102,6 +117205,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        answerDrafts: boolean;
                         connections: {
                             displayName: string | null;
                             /** Format: uuid */
@@ -117136,6 +117240,7 @@ export interface operations {
                             provider: "google" | "facebook" | "own";
                             rating: number | null;
                             replyBody: string | null;
+                            replyDraft: string | null;
                             replyPostedAt: string | null;
                             sentiment: ("positive" | "negative") | null;
                             shared: boolean;
@@ -117143,6 +117248,7 @@ export interface operations {
                         }[];
                         summary: {
                             averageRating: number | null;
+                            drafted: number;
                             notRecommended: number;
                             privateFeedback: number;
                             recommended: number;

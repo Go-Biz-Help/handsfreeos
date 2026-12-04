@@ -1,5 +1,6 @@
 'use client';
 import {
+  REVIEW_DRAFT_WORDS,
   REVIEW_HIDDEN_REASON_WORDS,
   REVIEW_SOURCE_LABEL,
   reviewHiddenReason,
@@ -11,19 +12,21 @@ import {
   Mail,
   Phone,
   RefreshCw,
+  Sparkles,
   Star,
   ThumbsDown,
   ThumbsUp,
   Unplug,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import { AI_SOFT, AI_TEXT } from '@/components/workflows/chips';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { publicEnv } from '@/lib/env';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
@@ -34,6 +37,8 @@ import type {
   ReviewWidgetRowOut,
 } from '@/lib/api/types';
 import { useRingItem } from '@/lib/ring-item';
+import { cn } from '@/lib/utils';
+import { ReviewAnswer } from './review-answer';
 import { ReviewAskCard } from './review-ask-card';
 import { ReviewPageCard } from './review-page-card';
 import { ReviewWebsiteCard } from './review-website-card';
@@ -65,6 +70,7 @@ export function ReviewsBoard({
   reviews,
   connections,
   summary,
+  answerDrafts = true,
   page,
   asks = null,
   widgets = null,
@@ -83,7 +89,11 @@ export function ReviewsBoard({
     notRecommended: number;
     unanswered: number;
     privateFeedback: number;
+    /** Unanswered public ones with an answer drafted, waiting for an OK. */
+    drafted: number;
   };
+  /** Whether new public reviews get an answer drafted (Reviews → Answer drafts). */
+  answerDrafts?: boolean;
   /** The business's own review page: its pages' name and the Google link it offers; null with no name yet. */
   page: { site: string; googleLink: string | null } | null;
   /** Ask for reviews: its settings, the last 30 days and the newest asks. Null where it isn't loaded (the demo). */
@@ -103,10 +113,9 @@ export function ReviewsBoard({
   // An answer posted from another screen (a teammate's, or the Assistant's) shows here without a reload.
   useLiveRefresh(['review', 'review_connection']);
   const [busy, setBusy] = useState<string | null>(null);
-  const [answering, setAnswering] = useState<string | null>(null);
   const [hiding, setHiding] = useState<string | null>(null);
   const [why, setWhy] = useState<ReviewHiddenReasonName>('spam');
-  const [show, setShow] = useState<'all' | 'unanswered' | 'private'>('all');
+  const [show, setShow] = useState<'all' | 'unanswered' | 'drafted' | 'private'>('all');
 
   async function call(key: string, fn: () => Promise<unknown>, ok: string) {
     setBusy(key);
@@ -141,30 +150,28 @@ export function ReviewsBoard({
     }
   }
 
-  async function reply(event: FormEvent<HTMLFormElement>, review: ReviewRow) {
-    event.preventDefault();
-    const body = String(new FormData(event.currentTarget).get('body') ?? '').trim();
-    if (!body) return;
+  async function setDrafts(on: boolean) {
     await call(
-      `reply-${review.id}`,
+      'drafts',
       async () =>
         unwrap(
-          await apiBrowser().POST('/v1/commands/review.reply', {
-            body: { workspaceId, reviewId: review.id, body },
+          await apiBrowser().POST('/v1/commands/review.set_answer_drafts', {
+            body: { workspaceId, on },
           }),
         ),
-      review.provider === 'own' ? 'Answered.' : 'Answered. It goes out to where people read it.',
+      on ? 'New reviews get an answer drafted for you.' : 'Answer drafts are off.',
     );
-    setAnswering(null);
   }
 
   const live = connections.filter((c) => c.status !== 'disconnected');
   const shown =
     show === 'unanswered'
       ? reviews.filter((r) => !r.replyBody && r.shared)
-      : show === 'private'
-        ? reviews.filter((r) => !r.shared)
-        : reviews;
+      : show === 'drafted'
+        ? reviews.filter((r) => r.replyDraft && !r.replyBody)
+        : show === 'private'
+          ? reviews.filter((r) => !r.shared)
+          : reviews;
 
   return (
     <div className="space-y-4">
@@ -270,6 +277,33 @@ export function ReviewsBoard({
         })}
       </div>
 
+      {canManage ? (
+        <Card className="flex items-start gap-3 p-3" data-testid="review-drafts-card">
+          <span
+            className={cn(
+              'mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded',
+              AI_SOFT,
+              AI_TEXT,
+            )}
+          >
+            <Sparkles className="size-3.5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13.5px] font-medium">{REVIEW_DRAFT_WORDS.switchTitle}</p>
+            <p className="text-[12.5px] text-text-3">
+              {answerDrafts ? REVIEW_DRAFT_WORDS.switchOn : REVIEW_DRAFT_WORDS.switchOff}
+            </p>
+          </div>
+          <Switch
+            checked={answerDrafts}
+            onChange={(on) => void setDrafts(on)}
+            label="Draft answers to new reviews"
+            busy={busy === 'drafts'}
+            testId="review-drafts-switch"
+          />
+        </Card>
+      ) : null}
+
       {summary.total + summary.privateFeedback > 0 && (
         <Card className="flex flex-wrap items-center gap-x-6 gap-y-2 p-3 text-[13px]">
           {summary.averageRating !== null && (
@@ -294,6 +328,17 @@ export function ReviewsBoard({
               {summary.unanswered} unanswered
             </Button>
           )}
+          {canManage && summary.drafted > 0 && (
+            <Button
+              size="sm"
+              variant={show === 'drafted' ? 'secondary' : 'ghost'}
+              onClick={() => setShow((v) => (v === 'drafted' ? 'all' : 'drafted'))}
+              data-testid="reviews-drafted-filter"
+            >
+              <Sparkles className="size-3.5" aria-hidden />
+              {summary.drafted} {summary.drafted === 1 ? 'answer' : 'answers'} drafted
+            </Button>
+          )}
           {summary.privateFeedback > 0 && (
             <Button
               size="sm"
@@ -312,11 +357,13 @@ export function ReviewsBoard({
         <Card className="p-6 text-center text-[13px] text-text-2">
           {show === 'unanswered'
             ? 'Every one of them has an answer.'
-            : show === 'private'
-              ? 'Nobody has told you anything privately.'
-              : live.length === 0
-                ? 'Send your review page to customers, or connect Google or Facebook, and what customers said shows up here.'
-                : 'Nothing yet. New Google and Facebook reviews arrive within the hour.'}
+            : show === 'drafted'
+              ? 'No drafted answers are waiting.'
+              : show === 'private'
+                ? 'Nobody has told you anything privately.'
+                : live.length === 0
+                  ? 'Send your review page to customers, or connect Google or Facebook, and what customers said shows up here.'
+                  : 'Nothing yet. New Google and Facebook reviews arrive within the hour.'}
         </Card>
       )}
 
@@ -391,28 +438,12 @@ export function ReviewsBoard({
               <p className="text-[13px]">{review.replyBody}</p>
             </div>
           ) : canManage && review.canReply ? (
-            answering === review.id ? (
-              <form onSubmit={(e) => void reply(e, review)} className="space-y-2">
-                <Textarea name="body" rows={3} required placeholder="Write an answer…" />
-                <div className="flex gap-2">
-                  <Button type="submit" size="sm" disabled={busy === `reply-${review.id}`}>
-                    Answer
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setAnswering(null)}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <Button size="sm" variant="secondary" onClick={() => setAnswering(review.id)}>
-                Answer
-              </Button>
-            )
+            // The drafted answer waiting for an OK, or Answer with Draft it for me. Remounted when a draft arrives.
+            <ReviewAnswer
+              key={`${review.id}:${review.replyDraft ?? ''}`}
+              workspaceId={workspaceId}
+              review={review}
+            />
           ) : (
             !review.canReply &&
             review.shared &&
