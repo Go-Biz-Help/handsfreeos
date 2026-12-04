@@ -1093,7 +1093,7 @@ const editCampaign: SettingsConfirmTool = {
 
 interface Review {
   id: string;
-  provider: 'google' | 'facebook';
+  provider: 'google' | 'facebook' | 'own';
   authorName: string | null;
   rating: number | null;
   sentiment: 'positive' | 'negative' | null;
@@ -1103,6 +1103,10 @@ interface Review {
   canReply: boolean;
   /** The review on Facebook or Google: the screen's Answer on Facebook link. */
   url: string | null;
+  /** False: told privately on the business's own review page. */
+  shared: boolean;
+  contactEmail: string | null;
+  contactPhone: string | null;
 }
 interface ReviewList {
   reviews: Review[];
@@ -1120,9 +1124,11 @@ interface ReviewList {
     recommended: number;
     notRecommended: number;
     unanswered: number;
+    privateFeedback: number;
   };
+  page: { site: string; googleLink: string | null } | null;
 }
-const PROVIDER = { google: 'Google', facebook: 'Facebook' } as const;
+const PROVIDER = { google: 'Google', facebook: 'Facebook', own: 'your review page' } as const;
 /** A connection's state, as its card on Reviews shows it, with the way back when it needs one. */
 const CONNECTION_WORDS: Record<ReviewList['connections'][number]['status'], string> = {
   connected: 'connected',
@@ -1135,25 +1141,31 @@ const CONNECTION_WORDS: Record<ReviewList['connections'][number]['status'], stri
 const SIGN_IN_AGAIN = (place: string) =>
   `On Reviews, press Disconnect (the unplug button) on ${place}’s card, then Connect, and sign in.`;
 const verdict = (r: Review) =>
-  r.rating !== null
-    ? `${plural(r.rating, 'star')} on ${PROVIDER[r.provider]}`
-    : r.sentiment === 'negative'
-      ? `Doesn’t recommend you on ${PROVIDER[r.provider]}`
-      : `Recommends you on ${PROVIDER[r.provider]}`;
+  !r.shared
+    ? `${plural(r.rating ?? 0, 'star')}, told privately on your review page`
+    : r.rating !== null
+      ? `${plural(r.rating, 'star')} on ${PROVIDER[r.provider]}`
+      : r.sentiment === 'negative'
+        ? `Doesn’t recommend you on ${PROVIDER[r.provider]}`
+        : `Recommends you on ${PROVIDER[r.provider]}`;
 
 async function listReviews(db: Db, ctx: ToolContext, args: Args): Promise<ToolOutcome> {
   const lim = Number(args['limit'] ?? 10);
   const provider = str(args['provider']);
   const only = provider ? { provider } : {};
+  // Only what customers told privately, as the screen's "N told you privately" shows.
+  const privateOnly = args['privateOnly'] === true;
   const open = await query<ReviewList>(db, ctx, 'review.list', {
-    unansweredOnly: true,
+    ...(privateOnly ? { privateOnly: true } : { unansweredOnly: true }),
     limit: lim,
     ...only,
   });
   let list = open.reviews;
-  if (args['unansweredOnly'] !== true && list.length < lim) {
+  if (!privateOnly && args['unansweredOnly'] !== true && list.length < lim) {
     const all = await query<ReviewList>(db, ctx, 'review.list', { limit: 100, ...only });
-    list = [...list, ...all.reviews.filter((r) => r.replyBody !== null)].slice(0, lim);
+    // The rest after the unanswered ones: answered ones, and what was told privately (never "unanswered").
+    const seen = new Set(list.map((r) => r.id));
+    list = [...list, ...all.reviews.filter((r) => !seen.has(r.id))].slice(0, lim);
   }
   const s = open.summary;
   const aside =
@@ -1168,7 +1180,18 @@ async function listReviews(db: Db, ctx: ToolContext, args: Args): Promise<ToolOu
         recommend: s.recommended,
         doNotRecommend: s.notRecommended,
         unanswered: s.unanswered,
+        toldPrivately: s.privateFeedback,
       },
+      ...(open.page
+        ? {
+            reviewPage: {
+              path: `/r/${open.page.site}`,
+              about:
+                'The business’s own review page, on its pages’ address: customers pick stars and post a review there, or go to Google (offered to everyone when the review link is set), and 1 to 3 stars can also tell the business privately.',
+              googleLink: open.page.googleLink,
+            },
+          }
+        : {}),
       connected: open.connections.map((c) => ({
         connectionId: c.id,
         place: PROVIDER[c.provider],
@@ -1186,11 +1209,18 @@ async function listReviews(db: Db, ctx: ToolContext, args: Args): Promise<ToolOu
         answer: r.replyBody,
         canAnswerHere: r.canReply && !r.replyBody,
         ...(!r.canReply && r.url ? { answerOnFacebook: r.url } : {}),
+        // Told privately: nothing public to answer; the way back is their own email or phone.
+        ...(!r.shared
+          ? {
+              toldPrivately: true,
+              getBackTo: [r.contactPhone, r.contactEmail].filter(Boolean).join(' or ') || null,
+            }
+          : {}),
       })),
       ...(open.connections.length
         ? {}
         : {
-            note: 'No Google Business Profile or Facebook Page is connected. Connecting one is the person’s to do, on Reviews.',
+            note: 'No Google Business Profile or Facebook Page is connected, so only reviews from the business’s own review page show. Connecting one is the person’s to do, on Reviews.',
           }),
     },
     card: list.length
@@ -1234,13 +1264,15 @@ const answerReview: SettingsConfirmTool = {
       (c) =>
         c.provider === r.provider && (c.status === 'connected' || c.status === 'needs_attention'),
     );
-    const blocked = !r.canReply
-      ? `${place} doesn’t let apps answer reviews, so this one is answered on ${place} itself.`
-      : r.replyBody
-        ? 'It already has an answer.'
-        : !connection
-          ? `${place} isn’t connected, so an answer wouldn’t reach ${place}. Connecting it is the person’s to do: Connect on ${place}’s card on Reviews.`
-          : null;
+    const blocked = !r.shared
+      ? 'This was told privately, so there’s nothing public to answer. Get back to them by their email or phone instead.'
+      : !r.canReply
+        ? `${place} doesn’t let apps answer reviews, so this one is answered on ${place} itself.`
+        : r.replyBody
+          ? 'It already has an answer.'
+          : r.provider !== 'own' && !connection
+            ? `${place} isn’t connected, so an answer wouldn’t reach ${place}. Connecting it is the person’s to do: Connect on ${place}’s card on Reviews.`
+            : null;
     const signIn: Warning[] =
       connection?.status === 'needs_attention'
         ? [
@@ -1262,10 +1294,15 @@ const answerReview: SettingsConfirmTool = {
         ],
         body: String(args['answer']),
         ...orBlocked(blocked, 'Post the answer', [
-          {
-            kind: 'caution',
-            text: `Public: anyone who looks the business up on ${place} reads it, under the business’s name.`,
-          },
+          r.provider === 'own'
+            ? {
+                kind: 'caution',
+                text: 'Public: it shows under their review wherever the business shows its reviews, under the business’s name.',
+              }
+            : {
+                kind: 'caution',
+                text: `Public: anyone who looks the business up on ${place} reads it, under the business’s name.`,
+              },
           { kind: 'note', text: 'There’s no changing it from HandsFreeOS once it’s up.' },
           ...signIn,
         ]),

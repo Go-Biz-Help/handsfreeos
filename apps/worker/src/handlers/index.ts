@@ -92,7 +92,7 @@ import { onMessageTasks } from '../automations/conversation-tasks';
 import { onPhoneCallTranscribed } from '../meetings/review';
 import { onEngaged, onPipelineEvidence } from '../automations/pipeline';
 import { onHelpKeyword } from './help-reply';
-import { onReviewReplied, onReviewSyncWanted } from './reviews';
+import { onReviewReceived, onReviewReplied, onReviewSyncWanted } from './reviews';
 import {
   onEmailDomainAdded,
   onEmailDomainChecked,
@@ -348,6 +348,8 @@ const ownTeammateAndWorkflows: HandlerMap = withWorkflows(
       'review_connection.connected': onReviewSyncWanted,
       'review_connection.sync_requested': onReviewSyncWanted,
       'review.replied': onReviewReplied,
+      // A review on the business's own page, or something told privately there (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md).
+      'review.received': onReviewReceived,
       'calendar_connection.sync_requested': onCalendarRefreshWanted,
       'calendar_connection.reauth_required': [onCalendarReauthRequired, onConnectionBroke],
       'calendar_connection.failed': onConnectionBroke,

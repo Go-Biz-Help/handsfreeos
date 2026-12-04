@@ -65453,7 +65453,7 @@
     "/v1/commands/review.reply": {
       "post": {
         "operationId": "command_review_reply",
-        "summary": "Answer a review where people will read it. The words are kept here first and posted after, so a provider having a bad morning delays the answer rather than losing it.",
+        "summary": "Answer a review where people will read it. The words are kept here first and posted after, so a provider having a bad morning delays the answer rather than losing it. An answer to a review on the business’s own page is kept here and shows under it on the business’s website.",
         "tags": [
           "commands"
         ],
@@ -65485,6 +65485,135 @@
                   "workspaceId",
                   "reviewId",
                   "body"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reviewId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "required": [
+                    "reviewId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/review.hide": {
+      "post": {
+        "operationId": "command_review_hide",
+        "summary": "Keep a review written on the business’s own review page off its website, with why: spam, rude, not about the business, someone’s private details, or not a real customer. The review stays here for the team, and Show puts it back. Honest bad reviews stay up: hiding them breaks the FTC’s rules.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 2. Requires reviews.manage. Emits review.hidden.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "reviewId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "spam",
+                      "rude",
+                      "not_about_us",
+                      "private_info",
+                      "not_a_customer"
+                    ]
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "reviewId",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reviewId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "required": [
+                    "reviewId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/review.show": {
+      "post": {
+        "operationId": "command_review_show",
+        "summary": "Put a hidden review from the business’s own review page back on its website.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires reviews.manage. Emits review.shown.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "reviewId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "reviewId"
                 ]
               }
             }
@@ -235487,7 +235616,7 @@
     "/v1/queries/review.list": {
       "post": {
         "operationId": "query_review_list",
-        "summary": "Reviews from the connected Google Business Profile and Facebook Page, newest first, with what the whole of it looks like and which ones nobody has answered.",
+        "summary": "Reviews from the connected Google Business Profile and Facebook Page and from the business’s own review page, newest first, with what the whole of it looks like, which ones nobody has answered, and what customers told the business privately.",
         "tags": [
           "queries"
         ],
@@ -235508,11 +235637,16 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "privateOnly": {
+                    "default": false,
+                    "type": "boolean"
+                  },
                   "provider": {
                     "type": "string",
                     "enum": [
                       "google",
-                      "facebook"
+                      "facebook",
+                      "own"
                     ]
                   },
                   "limit": {
@@ -235556,7 +235690,8 @@
                             "type": "string",
                             "enum": [
                               "google",
-                              "facebook"
+                              "facebook",
+                              "own"
                             ]
                           },
                           "authorName": {
@@ -235646,6 +235781,50 @@
                           },
                           "canReply": {
                             "type": "boolean"
+                          },
+                          "shared": {
+                            "type": "boolean"
+                          },
+                          "contactEmail": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "contactPhone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "hiddenAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "hiddenReason": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "spam",
+                                  "rude",
+                                  "not_about_us",
+                                  "private_info",
+                                  "not_a_customer"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -235661,7 +235840,12 @@
                           "personId",
                           "replyBody",
                           "replyPostedAt",
-                          "canReply"
+                          "canReply",
+                          "shared",
+                          "contactEmail",
+                          "contactPhone",
+                          "hiddenAt",
+                          "hiddenReason"
                         ],
                         "additionalProperties": false
                       }
@@ -235763,6 +235947,11 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "privateFeedback": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -235770,15 +235959,43 @@
                         "averageRating",
                         "recommended",
                         "notRecommended",
-                        "unanswered"
+                        "unanswered",
+                        "privateFeedback"
                       ],
                       "additionalProperties": false
+                    },
+                    "page": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "site": {
+                              "type": "string"
+                            },
+                            "googleLink": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "site",
+                            "googleLink"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "reviews",
                     "connections",
-                    "summary"
+                    "summary",
+                    "page"
                   ],
                   "additionalProperties": false
                 }

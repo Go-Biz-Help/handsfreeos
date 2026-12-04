@@ -7579,7 +7579,11 @@ export const documentSteps = app.table('document_steps', {
 
 // ---------- what customers said in public (M16) ----------
 
-export const reviewProvider = app.enum('review_provider', ['google', 'facebook']);
+/** Where a review lives: Google, Facebook, or the business's own review page (`own`, 20261027040800). */
+export const reviewProvider = app.enum('review_provider', ['google', 'facebook', 'own']);
+/** Why a review on the business's own page is kept off its website (20261027040810). */
+export type ReviewHiddenReason =
+  'spam' | 'rude' | 'not_about_us' | 'private_info' | 'not_a_customer';
 export const reviewConnectionStatus = app.enum('review_connection_status', [
   'pending',
   'connected',
@@ -7593,7 +7597,8 @@ export const reviewSentiment = app.enum('review_sentiment', ['positive', 'negati
 export const reviewConnections = app.table('review_connections', {
   id: id(),
   workspaceId: workspaceRef(),
-  provider: reviewProvider('provider').notNull(),
+  /** A place reviews are read from: never the business's own page (review_connections_not_own). */
+  provider: reviewProvider('provider').$type<'google' | 'facebook'>().notNull(),
   status: reviewConnectionStatus('status').notNull().default('pending'),
   /** The provider's own id for the place: a Google location, a Facebook page. */
   externalAccountId: text('external_account_id'),
@@ -7628,9 +7633,10 @@ export const reviewConnections = app.table('review_connections', {
 export const reviews = app.table('reviews', {
   id: id(),
   workspaceId: workspaceRef(),
-  connectionId: uuid('connection_id')
-    .notNull()
-    .references(() => reviewConnections.id, { onDelete: 'cascade' }),
+  /** Null for a review written on the business's own page: nothing is read from anywhere. */
+  connectionId: uuid('connection_id').references(() => reviewConnections.id, {
+    onDelete: 'cascade',
+  }),
   provider: reviewProvider('provider').notNull(),
   externalId: text('external_id').notNull(),
   authorName: text('author_name'),
@@ -7648,6 +7654,15 @@ export const reviews = app.table('reviews', {
   replyBody: text('reply_body'),
   replyPostedAt: ts('reply_posted_at'),
   replyBy: userRef('reply_by'),
+  /** False: told privately on the business's own page, for the business alone. */
+  shared: boolean('shared').notNull().default(true),
+  /** How to get back to them, as given on the business's own page. No website shows these. */
+  contactEmail: text('contact_email'),
+  contactPhone: text('contact_phone'),
+  /** Kept off the business's website (own reviews only), with why; the team still sees it. */
+  hiddenAt: ts('hidden_at'),
+  hiddenReason: text('hidden_reason').$type<ReviewHiddenReason>(),
+  hiddenBy: userRef('hidden_by'),
   ...timestamps(),
 });
 

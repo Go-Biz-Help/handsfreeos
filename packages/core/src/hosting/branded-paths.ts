@@ -36,6 +36,8 @@ const PUBLIC_PREFIXES = [
   '/a/',
   // The business's privacy policy and terms, which its simple page and its agreement boxes link to.
   '/legal/',
+  // The business's own review page (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md).
+  '/r/',
 ] as const;
 
 /**

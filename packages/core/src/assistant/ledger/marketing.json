@@ -1,7 +1,7 @@
 {
   "area": "marketing",
   "title": "Campaigns, Reviews, Forms, surveys, quizzes and website chats",
-  "checkedOn": "2026-12-02",
+  "checkedOn": "2026-12-04",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/forms.tsx": "ec0ccb8ac910",
     "apps/mobile/src/app/app/w/[workspaceId]/forms/[formId]/answers/[responseId].tsx": "ee23933f5989",
@@ -22,7 +22,9 @@
     "apps/web/src/app/app/w/[workspaceId]/forms/chats/[widgetId]/page.tsx": "a65c88548632",
     "apps/web/src/app/app/w/[workspaceId]/forms/chats/new/page.tsx": "91514aae21d7",
     "apps/web/src/app/app/w/[workspaceId]/forms/page.tsx": "53e21d6e66d4",
-    "apps/web/src/app/app/w/[workspaceId]/reviews/page.tsx": "c08c62d9d605",
+    "apps/web/src/app/app/w/[workspaceId]/reviews/page.tsx": "95064ca72439",
+    "apps/web/src/app/r/[site]/error.tsx": "10427eb8e5f6",
+    "apps/web/src/app/r/[site]/page.tsx": "c0b2ab1e563c",
     "apps/web/src/components/campaigns/campaign-list.tsx": "7765dfed84ec",
     "apps/web/src/components/campaigns/campaign-view.tsx": "2e002bc322b4",
     "apps/web/src/components/campaigns/email-blocks-editor.tsx": "64e4aaff404e",
@@ -66,7 +68,9 @@
     "apps/web/src/components/look/look-editor.tsx": "dea820065614",
     "apps/web/src/components/look/picture-picker.tsx": "da5decb00ff4",
     "apps/web/src/components/look/popup-embed.tsx": "fd00c665e31f",
-    "apps/web/src/components/reviews/reviews-board.tsx": "9f72f341c8f6",
+    "apps/web/src/components/reviews/public-review.tsx": "18f4a7dfe6f1",
+    "apps/web/src/components/reviews/review-page-card.tsx": "9b758f78c412",
+    "apps/web/src/components/reviews/reviews-board.tsx": "bafb4cb55e02",
     "apps/web/src/components/settings/chat-design.tsx": "10730dd0988d",
     "apps/web/src/components/settings/chat-install.tsx": "000b8ddf3f39",
     "apps/web/src/components/settings/chat-look-parts.tsx": "dbb4fe6a8659",
@@ -683,109 +687,207 @@
       "by": "the customer’s own signed-out page"
     },
     {
+      "path": "Reviews → Your review page: the link, Copy the link",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-page-card.tsx:64",
+      "covered": "yes",
+      "by": "list_reviews reviewPage path (on the business’s pages address)"
+    },
+    {
+      "path": "Reviews → Your review page: Open it",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-page-card.tsx:70",
+      "covered": "yes",
+      "by": "list_reviews reviewPage path"
+    },
+    {
+      "path": "Reviews → Your review page: QR code, Download",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-page-card.tsx:82",
+      "covered": "partly",
+      "by": "list_reviews reviewPage path; the picture itself is the person’s to download"
+    },
+    {
+      "path": "Reviews → Your review page: no web address yet → Settings → Calendars → Booking site",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-page-card.tsx:97",
+      "covered": "yes",
+      "by": "list_reviews (no reviewPage); the booking site’s name is set with the booking site tools"
+    },
+    {
+      "path": "Reviews → Your review page: no Google review link → Settings → Workspace",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-page-card.tsx:108",
+      "covered": "yes",
+      "by": "list_reviews reviewPage googleLink null; update_business reviewLink"
+    },
+    {
       "path": "Reviews → Google / Facebook card: the Profile or Page name, or what it reads",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:133",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:163",
       "covered": "yes",
       "by": "list_reviews connected place, name"
     },
     {
       "path": "Reviews → Google / Facebook card: Connected or Sign in again",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:129",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:159",
       "covered": "yes",
       "by": "list_reviews connected status"
     },
     {
       "path": "Reviews → Google / Facebook card: what went wrong (last error)",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:138",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:168",
       "covered": "yes",
       "by": "list_reviews connected problem"
     },
     {
       "path": "Reviews → Google / Facebook card: Connect",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:199",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:227",
       "covered": "person",
       "by": "review_connection.connect: signing in to Google or Facebook (NEVER list)"
     },
     {
       "path": "Reviews → Google / Facebook card: Read again now",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:147",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:177",
       "covered": "yes",
       "by": "list_reviews connectionId, then do_review_connection_sync_now"
     },
     {
       "path": "Reviews → Google / Facebook card: Disconnect, and its confirm",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:167",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:197",
       "covered": "yes",
       "by": "list_reviews connectionId, then do_review_connection_disconnect on a Confirm card"
     },
     {
-      "path": "Reviews → summary: average stars on Google",
+      "path": "Reviews → summary: average stars (public reviews; private feedback left out)",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:211",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:244",
       "covered": "yes",
       "by": "list_reviews summary averageStars"
     },
     {
       "path": "Reviews → summary: N recommend you, M do not",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:219",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:249",
       "covered": "yes",
       "by": "list_reviews summary recommend, doNotRecommend"
     },
     {
       "path": "Reviews → summary: N in total",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:223",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:253",
       "covered": "yes",
       "by": "list_reviews summary reviews"
     },
     {
       "path": "Reviews → N unanswered (show only those)",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:230",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:260",
       "covered": "yes",
       "by": "list_reviews unansweredOnly; summary unanswered"
     },
     {
+      "path": "Reviews → N told you privately (show only those)",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:268",
+      "covered": "yes",
+      "by": "list_reviews privateOnly; summary toldPrivately"
+    },
+    {
       "path": "Reviews → empty: connect first / every one has an answer / nothing yet",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:236",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:280",
       "covered": "yes",
       "by": "list_reviews note, summary"
     },
     {
-      "path": "Reviews → each review: who, stars or recommends / does not, Google or Facebook, date, what they wrote",
+      "path": "Reviews → each review: who, stars or recommends / does not, Google, Facebook or Your page, date, what they wrote",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:249",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:297",
       "covered": "yes",
       "by": "list_reviews by, verdict, on, posted, wrote"
     },
     {
+      "path": "Reviews → each review told privately: Told you privately",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:311",
+      "covered": "yes",
+      "by": "list_reviews toldPrivately, verdict"
+    },
+    {
+      "path": "Reviews → each review told privately: their phone and email",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:324",
+      "covered": "yes",
+      "by": "list_reviews getBackTo"
+    },
+    {
       "path": "Reviews → each review: Your answer",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:273",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:350",
       "covered": "yes",
       "by": "list_reviews answer"
     },
     {
-      "path": "Reviews → each Google review: Answer → write an answer → Answer / Cancel",
+      "path": "Reviews → each Google or own-page review: Answer → write an answer → Answer / Cancel",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:295",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:372",
       "covered": "yes",
-      "by": "answer_review reviewId, answer"
+      "by": "answer_review reviewId, answer (refused for one told privately)"
     },
     {
       "path": "Reviews → each Facebook review: Answer on Facebook (link)",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:310",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:388",
       "covered": "yes",
       "by": "list_reviews answerOnFacebook (the review’s link)"
+    },
+    {
+      "path": "Review page (/r/<site>) → stars",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/public-review.tsx:42",
+      "covered": "person",
+      "by": "the customer’s own signed-out page"
+    },
+    {
+      "path": "Review page → 4 or 5 stars: Post on Google, Write it here instead",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/public-review.tsx:192",
+      "covered": "person",
+      "by": "the customer’s own signed-out page"
+    },
+    {
+      "path": "Review page → Write it here: words, name, email, Post (and Post on Google under it)",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/public-review.tsx:211",
+      "covered": "person",
+      "by": "the customer’s own signed-out page"
+    },
+    {
+      "path": "Review page → 1 to 3 stars: tell them privately, name, phone, email, Send privately",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/public-review.tsx:268",
+      "covered": "person",
+      "by": "the customer’s own signed-out page"
+    },
+    {
+      "path": "Review page → 1 to 3 stars: Post a public review here, Post on Google",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/public-review.tsx:321",
+      "covered": "person",
+      "by": "the customer’s own signed-out page"
+    },
+    {
+      "path": "Review page → Thanks",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/public-review.tsx:367",
+      "covered": "person",
+      "by": "the customer’s own signed-out page"
     },
     {
       "path": "Forms → New form",
