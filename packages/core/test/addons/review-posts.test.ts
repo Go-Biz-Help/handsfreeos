@@ -65,6 +65,11 @@ describe('how a review is shown', () => {
     expect(cut.endsWith('…')).toBe(true);
     expect(cut.length).toBeLessThanOrEqual(40);
     expect(WORDS.startsWith(cut.slice(0, -1))).toBe(true);
+    expect(reviewQuoteShown('Great work, really,,,, truly fast', 26)).toBe('Great work, really…');
+    // A long run of commas is cut at once, not slowly.
+    const started = Date.now();
+    expect(reviewQuoteShown(`${','.repeat(50_000)}xy z`, 50_003)).toHaveLength(50_003);
+    expect(Date.now() - started).toBeLessThan(200);
   });
   it('shortens the reviewer to a first name and an initial', () => {
     expect(reviewerShown('Maria Gonzalez')).toBe('Maria G.');

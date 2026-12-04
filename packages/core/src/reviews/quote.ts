@@ -6,6 +6,9 @@
  */
 import { reviewerFirstName } from './answer-draft';
 
+/** What's taken off the end of words cut short, before the ellipsis. */
+const TRAILING = new Set([' ', ',', ';', ':', '.', '!', '?', '-']);
+
 /** The most of a review's words a picture of it shows. */
 export const REVIEW_QUOTE_MOST = 220;
 
@@ -20,7 +23,11 @@ export function reviewQuoteShown(body: string, most: number = REVIEW_QUOTE_MOST)
   const sentence = Math.max(room.lastIndexOf('. '), room.lastIndexOf('! '), room.lastIndexOf('? '));
   if (sentence >= most * 0.4) return text.slice(0, sentence + 1);
   const word = room.lastIndexOf(' ');
-  return `${(word > 0 ? room.slice(0, word) : room).replace(/[\s,;:.!?-]+$/, '')}…`;
+  const kept = word > 0 ? room.slice(0, word) : room;
+  // Trailing spaces and punctuation off, by hand: a pattern for it is slow on a long run of them.
+  let end = kept.length;
+  while (end > 0 && TRAILING.has(kept[end - 1]!)) end--;
+  return `${kept.slice(0, end)}…`;
 }
 
 /** "Maria G." from "Maria Gonzalez", "maria g." or "MARIA GONZALEZ"; "Sam" from "sam"; null for a name that's no name. */
