@@ -223,6 +223,15 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'form.use_design_everywhere': {},
   'review_connection.disconnect': {},
   'review_connection.sync_now': {},
+  // Reviews → Ask for reviews, and Ask for a review in a customer's ⋯ menu (the reviews plan, part 2).
+  'review_ask.save_settings': {
+    about:
+      'Read read_review_ask_get first and pass all four settings as it gives them, with only what was asked changed. on turns asking on or off. moments are what to ask after: appointment_completed (a job or appointment marked done), invoice_paid, order_done and lead_won (a deal won); at least one. delayMinutes is how long after, 15 to 10080 (the screen offers 60, 120, 240, 1440 and 4320). reminder is one reminder 3 days later to someone who hasn’t opened their link.',
+  },
+  'review_ask.send': {
+    about:
+      'Asks one customer for a review now, as Ask for a review on their page does: a text, or an email when they can’t get texts, with their own link to the business’s review page. Refused while one is waiting for them, or when one went in the last 3 days.',
+  },
   // ---- Ideas ----
   'idea.edit': {
     offeredTo: 'assistant.use',

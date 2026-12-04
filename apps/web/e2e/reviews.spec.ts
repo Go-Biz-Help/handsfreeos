@@ -11,6 +11,8 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *
  * And the business's own review page (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 1): low stars get a private box
  * with the public ways still under it, never instead of them (the owner's pick, 2026-12-04).
+ *
+ * Asking for reviews on their own (part 2) is turned on from Reviews, and stays on.
  */
 test('connects Google through the sign-in and shows what people said', async ({ page }) => {
   await signUpAndConfirm(page, 'reviews');
@@ -76,4 +78,27 @@ test('the review page offers the public ways to everyone, and keeps what was tol
   await expect(page.getByText('Nobody showed up on Tuesday.')).toBeVisible();
   await expect(page.getByTestId('review-private')).toBeVisible();
   await expect(page.getByTestId('review-contact')).toContainText('+15125550142');
+});
+
+test('turns on asking for reviews, and it stays on', async ({ page }) => {
+  const owner = await ownerWithSite(page, 'reviewasks', 'Review Asks HVAC');
+  await page.goto(`/app/w/${owner.workspaceId}/reviews`);
+  const card = page.getByTestId('review-ask-card');
+  await expect(card.getByRole('heading', { name: 'Ask for reviews' })).toBeVisible();
+  const on = card.getByTestId('review-ask-on');
+  await expect(on).toHaveAttribute('aria-checked', 'false');
+
+  await on.click();
+  await expect(on).toHaveAttribute('aria-checked', 'true');
+  // A job marked done is ticked to start; add an invoice paid.
+  await expect(card.getByTestId('review-ask-moment-appointment_completed')).toBeChecked();
+  await card.getByTestId('review-ask-moment-invoice_paid').check();
+  await card.getByTestId('review-ask-delay').selectOption({ label: 'The next day' });
+  await expect(card.getByTestId('review-ask-delay')).toBeEnabled();
+
+  await page.reload();
+  const again = page.getByTestId('review-ask-card');
+  await expect(again.getByTestId('review-ask-on')).toHaveAttribute('aria-checked', 'true');
+  await expect(again.getByTestId('review-ask-moment-invoice_paid')).toBeChecked();
+  await expect(again.getByTestId('review-ask-delay')).toHaveValue('1440');
 });

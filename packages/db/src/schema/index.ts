@@ -7697,6 +7697,57 @@ export const reviews = app.table('reviews', {
   hiddenAt: ts('hidden_at'),
   hiddenReason: text('hidden_reason').$type<ReviewHiddenReason>(),
   hiddenBy: userRef('hidden_by'),
+  /** The ask it came through (its personal link): a real customer's review. */
+  askId: uuid('ask_id').references((): AnyPgColumn => reviewAsks.id, { onDelete: 'set null' }),
+  ...timestamps(),
+});
+
+// Asking for reviews on their own (20261027041000, HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 2).
+
+export type ReviewAskMoment = 'appointment_completed' | 'invoice_paid' | 'order_done' | 'lead_won';
+
+/** Reviews → Ask for reviews: one row per business, off to start. */
+export const reviewAskSettings = app.table('review_ask_settings', {
+  workspaceId: uuid('workspace_id')
+    .primaryKey()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  turnedOn: boolean('turned_on').notNull().default(false),
+  moments: text('moments')
+    .array()
+    .notNull()
+    .default(sql`array['appointment_completed']`)
+    .$type<ReviewAskMoment[]>(),
+  delayMinutes: integer('delay_minutes').notNull().default(120),
+  reminder: boolean('reminder').notNull().default(true),
+  updatedBy: userRef('updated_by'),
+  ...timestamps(),
+});
+
+/** One ask: who, what it came after, its link's public half, how it went and what came of it. */
+export const reviewAsks = app.table('review_asks', {
+  id: id(),
+  workspaceId: workspaceRef(),
+  personId: uuid('person_id')
+    .notNull()
+    .references(() => people.id, { onDelete: 'cascade' }),
+  moment: text('moment').notNull().$type<ReviewAskMoment | 'by_hand'>(),
+  /** The appointment, invoice, order or lead; null when asked by hand. */
+  sourceId: uuid('source_id'),
+  /** The link's public half (random, not secret); the worker signs the code after it. */
+  publicRef: text('public_ref').notNull().unique(),
+  status: text('status').notNull().default('waiting').$type<'waiting' | 'sent' | 'skipped'>(),
+  dueAt: ts('due_at').notNull(),
+  channel: text('channel').$type<'sms' | 'email'>(),
+  skipReason: text('skip_reason'),
+  messageId: uuid('message_id').references((): AnyPgColumn => messages.id, {
+    onDelete: 'set null',
+  }),
+  sentAt: ts('sent_at'),
+  openedAt: ts('opened_at'),
+  remindedAt: ts('reminded_at'),
+  outcome: text('outcome').$type<'posted' | 'google' | 'private'>(),
+  outcomeAt: ts('outcome_at'),
+  createdBy: userRef('created_by'),
   ...timestamps(),
 });
 
@@ -9658,6 +9709,8 @@ export const tables = {
   affiliateReferrals,
   reviewConnections,
   reviews,
+  reviewAskSettings,
+  reviewAsks,
   metaConnections,
   metaAccounts,
   metaContacts,

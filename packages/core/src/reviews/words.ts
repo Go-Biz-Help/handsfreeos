@@ -30,6 +30,8 @@ export const isHappy = (rating: number): boolean => rating >= HAPPY_STARS;
 /** What the business's own review page says. The business's name is put in where it's a function. */
 export const REVIEW_PAGE_WORDS = {
   title: (business: string) => `How did ${business} do?`,
+  /** Over the title, for a customer who came through their own link. */
+  hello: (first: string) => `Hi ${first}!`,
   pickStars: 'Tap the stars',
   starLabel: (n: number) => (n === 1 ? '1 star' : `${n} stars`),
   // 4 and 5 stars.

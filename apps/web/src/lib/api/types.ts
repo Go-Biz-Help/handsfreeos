@@ -335,6 +335,8 @@ export type Template = TemplateList['templates'][number];
 export type ReviewListOut = Ok<'/v1/queries/review.list'>;
 export type ReviewRow = ReviewListOut['reviews'][number];
 export type ReviewConnectionRow = ReviewListOut['connections'][number];
+export type ReviewAskGetOut = Ok<'/v1/queries/review_ask.get'>;
+export type ReviewAskRow = ReviewAskGetOut['recent'][number];
 
 // Automations 5: outreach campaigns
 export type CampaignList = Ok<'/v1/queries/campaign.list'>;

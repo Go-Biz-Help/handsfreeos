@@ -30,6 +30,29 @@ and the parts still to come are in `HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md`.
 - The Reviews page has a **Your review page** card with the link, Copy, Open and a QR code to download, and points to
   Settings → Calendars → Booking site when there's no pages address yet.
 
+## Asking for reviews
+
+Reviews → **Ask for reviews** (`app.review_ask_settings`, off to start) sends customers their own link to the review
+page after the moments the business ticks: a job or appointment marked done, an invoice paid, an order done, a deal
+won. Each ask is a row in `app.review_asks`.
+
+- **Arming.** The worker hears the moment's event (`appointment.completed`, `invoice.paid`, `order.status_changed` to
+  done, `lead.won`) and runs `review_ask.arm`, which holds the rules: asking on, that moment ticked, the customer not
+  archived and reachable, not asked in the last 90 days, and not already reviewed (a shared own review, or an ask that
+  ended in a review or a trip to Google). One ask per moment per thing, whatever runs twice. After a job, with
+  Automations' Thank-you after the job on, it waits at least a day so the customer doesn't get two messages in a row.
+- **Sending.** When it's due, it goes like a reminder (booking/deliver.ts): a text when they've agreed to texts and
+  texting is ready, else an email; quiet hours wait; STOP is never overridden; a fixed clientId sends it once. What
+  stopped it is kept as `skip_reason` and shown on Reviews.
+- **The reminder.** Three days later, someone who hasn't opened it gets one reminder, the way the ask went, when the
+  reminder is on.
+- **The link.** `/r/<site>/<public_ref><code>`, signed like a booking's change-or-cancel link (booking/links.ts). The
+  page says hello by first name. It's counted as opened when the page, open in their browser, says so (a phone's link
+  preview loads the page but runs nothing), and a Google click is noted the same way. A review sent through it carries
+  `reviews.ask_id` and the ask's `outcome`. A link that doesn't check out still opens the plain page.
+- **By hand.** A customer's ⋯ menu has **Ask for a review** (`review_ask.send`): it goes now, but not while one is
+  waiting for them or within 3 days of the last.
+
 ## Private feedback
 
 `shared = false`: told to the business, never shown on a website. It has the reviewer's email and phone, for the team
@@ -54,3 +77,5 @@ come in part 4, and so does the button for it, so the screens don't offer it yet
 4. **No star snippets** (the owner, 2026-12-04). Google has ignored review markup a business puts on its own site about
    itself since September 2019, so the layouts don't add it.
 5. **Core, not an add-on.** Reviews are on every plan.
+6. **Every ask opens the business's own page** (the owner, 2026-12-04, with rule 1). Asks never go only to customers
+   who seem happy, and the page they open offers Google to everyone.

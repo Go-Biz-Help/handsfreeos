@@ -45,8 +45,9 @@ describe('brandedRoute', () => {
       // The privacy policy and terms the simple page and the agreement boxes link to.
       '/legal/lonestar/privacy',
       '/legal/lonestar/terms',
-      // The business's own review page.
+      // The business's own review page, and a customer's personal link to it.
       '/r/lonestar',
+      '/r/lonestar/AbCd1234EfGh567890',
     ])
       expect(brandedRoute(SITE, path), path).toEqual({ kind: 'serve' });
   });

@@ -72,6 +72,8 @@ export const ReviewSubmitOwnInput = z.object({
   shared: z.boolean().default(true),
   contactEmail: z.string().trim().max(320).nullable().default(null),
   contactPhone: z.string().trim().max(40).nullable().default(null),
+  /** The ask it came through (its personal link): a real customer, and the ask's outcome. */
+  askId: uuid.nullable().default(null),
 });
 export const ReviewSubmitOwnOutput = z.object({ reviewId: uuid });
 
@@ -154,3 +156,107 @@ export const ReviewListOutput = z.object({
     })
     .nullable(),
 });
+
+// ---------- asking for reviews (part 2) ----------
+
+/** The moments a business can have customers asked for a review after. */
+export const reviewAskMoment = z.enum([
+  'appointment_completed',
+  'invoice_paid',
+  'order_done',
+  'lead_won',
+]);
+export type ReviewAskMomentName = z.infer<typeof reviewAskMoment>;
+/** Where an ask came from: one of the moments, or a person pressing Ask for a review. */
+export const reviewAskSource = z.enum([...reviewAskMoment.options, 'by_hand']);
+export type ReviewAskSourceName = z.infer<typeof reviewAskSource>;
+/** What came of an ask: a review on the business's page, a trip to Google, or something told privately. */
+export const reviewAskOutcome = z.enum(['posted', 'google', 'private']);
+export type ReviewAskOutcomeName = z.infer<typeof reviewAskOutcome>;
+
+/** The shortest and longest wait after a moment before the ask goes. */
+export const REVIEW_ASK_DELAY_MIN = 15;
+export const REVIEW_ASK_DELAY_MAX = 7 * 24 * 60;
+
+/** Reviews → Ask for reviews. */
+export const ReviewAskSettings = z.object({
+  /** Off to start: nobody is asked until the business says so. */
+  on: z.boolean(),
+  moments: z.array(reviewAskMoment).max(4),
+  /** How long after the moment, in minutes. */
+  delayMinutes: z.int().min(REVIEW_ASK_DELAY_MIN).max(REVIEW_ASK_DELAY_MAX),
+  /** One reminder 3 days later to someone who hasn't opened it. */
+  reminder: z.boolean(),
+});
+export type ReviewAskSettingsShape = z.infer<typeof ReviewAskSettings>;
+
+export const ReviewAskSaveSettingsInput = z.object({
+  workspaceId: uuid,
+  settings: ReviewAskSettings,
+});
+export const ReviewAskSettingsOutput = z.object({ settings: ReviewAskSettings });
+
+export const ReviewAskGetInput = z.object({ workspaceId: uuid });
+export const ReviewAskRow = z.object({
+  id: uuid,
+  personId: uuid,
+  personName: z.string(),
+  moment: reviewAskSource,
+  status: z.enum(['waiting', 'sent', 'skipped']),
+  dueAt: isoDateTime,
+  channel: z.enum(['sms', 'email']).nullable(),
+  skipReason: z.string().nullable(),
+  sentAt: isoDateTime.nullable(),
+  openedAt: isoDateTime.nullable(),
+  remindedAt: isoDateTime.nullable(),
+  outcome: reviewAskOutcome.nullable(),
+});
+export const ReviewAskGetOutput = z.object({
+  settings: ReviewAskSettings,
+  /** The last 30 days: how many went out, were opened, and what came of them. */
+  last30: z.object({
+    sent: z.number().int(),
+    opened: z.number().int(),
+    reviewed: z.number().int(),
+  }),
+  /** The newest asks, waiting ones first. */
+  recent: z.array(ReviewAskRow),
+  /** Why none can go yet: no address for the review page. Null when they can. */
+  blocked: z.enum(['no_review_page']).nullable(),
+});
+
+/** Reviews → Ask for a review, on a customer's page: one now, by hand. */
+export const ReviewAskSendInput = z.object({ workspaceId: uuid, personId: uuid });
+export const ReviewAskSendOutput = z.object({ askId: uuid });
+
+/** The worker, from one of the moments: an ask armed for later, or why not. */
+export const ReviewAskArmInput = z.object({
+  workspaceId: uuid,
+  moment: reviewAskMoment,
+  sourceId: uuid,
+  personId: uuid,
+  /** When the moment happened: the wait counts from here. */
+  at: isoDateTime,
+});
+export const ReviewAskArmOutput = z.object({
+  askId: uuid.nullable(),
+  /** Why nobody was asked: asking is off, that moment is off, asked lately, already reviewed, no way to reach. */
+  skipped: z.string().nullable(),
+});
+
+/** The worker: what happened when it went, or its reminder did. */
+export const ReviewAskRecordInput = z.object({
+  workspaceId: uuid,
+  askId: uuid,
+  result: z.enum(['sent', 'skipped', 'reminded']),
+  channel: z.enum(['sms', 'email']).nullable().default(null),
+  messageId: uuid.nullable().default(null),
+  reason: z.string().max(200).nullable().default(null),
+});
+/** The worker, from the review page: its personal link was opened, or they went on to Google. */
+export const ReviewAskNoteInput = z.object({
+  workspaceId: uuid,
+  askId: uuid,
+  what: z.enum(['opened', 'google']),
+});
+export const ReviewAskOutput = z.object({ askId: uuid });

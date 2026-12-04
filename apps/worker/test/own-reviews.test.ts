@@ -156,6 +156,11 @@ describe('telling the business privately', () => {
     });
     expect(noWay.statusCode).toBe(400);
     expect(errorOf(noWay).rule).toBe('review_private_needs_contact');
+
+    // Something only a broken page sends: words a person can act on, not the boxes' own.
+    const garbled = await post(w, pageUrl(), { rating: 'five' });
+    expect(garbled.statusCode).toBe(400);
+    expect(errorOf(garbled).message).toContain('didn’t send right');
   });
 
   it('stays out of the average, and becomes a task to get back to them', async () => {
