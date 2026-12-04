@@ -164,6 +164,22 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
     },
   },
   /**
+   * A key only (2026-12-03): Keap's Personal Access Tokens and Service Account Keys read the whole app they were
+   * made in, need no developer app of ours, and do not expire. The key is the account, so nothing else is asked.
+   */
+  keap: {
+    blurb:
+      'Once called Infusionsoft. Customers, deals, appointments, orders and the rest, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'Keap key',
+      placeholder: 'KeapAK-…',
+      hint: 'In Keap: **Settings** → **API**. An admin can make a **Service Account Key**, which reads everything; or make a **Personal Access Token** while signed in as an admin. Copy it: it is shown once.',
+      account: null,
+      reach: 'A key reaches one Keap account. Moving several? Connect each one with its own key.',
+    },
+  },
+  /**
    * The key and the account's own API address, both on one screen in ActiveCampaign (2026-12-03). The key sees
    * what its user sees, so it is an admin's that brings everything.
    */

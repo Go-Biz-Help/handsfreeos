@@ -8,6 +8,7 @@ import { createFakeSourceAdapter, type FakeSource } from './fake';
 import { createFreshsalesAdapter } from './freshsales';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
 import { createHousecallProAdapter } from './housecall-pro';
+import { createKeapAdapter } from './keap';
 import { createPipedriveAdapter } from './pipedrive';
 import { createZohoAdapter, type ZohoConfig } from './zoho';
 
@@ -39,6 +40,8 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
     ['housecall_pro', createHousecallProAdapter()],
+    // Keap connects with a key the owner pastes, so it needs nothing from the worker's settings.
+    ['keap', createKeapAdapter()],
     ['pipedrive', createPipedriveAdapter()],
     // A pasted API URL and key, one account each: nothing to configure on the server.
     ['activecampaign', createActiveCampaignAdapter()],
