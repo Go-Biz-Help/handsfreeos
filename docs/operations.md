@@ -12015,6 +12015,53 @@ Locally and in tests, migrations read a stand-in agency instead of GoHighLevel: 
 - **A customer is waiting on a decision.** The engine never guesses between two people. Those sit in the review queue and the rest of the import carries on around them.
 - **The counts do not add up.** A source that is still being used while it is read is normal, and the check says so rather than failing. A _duplicate_ is not normal: the identity check would fail, and that is worth stopping for.
 
+### Jobber
+
+Jobber is read through its GraphQL API with a sign-in (OAuth): the business presses **Sign in to Jobber**, approves HandsFreeOS on Jobber's own page, and comes back. Jobber has no tokens to paste. One sign-in is one Jobber account, which is one business here. The adapter is `apps/worker/src/migrations/adapters/jobber.ts`.
+
+**What comes across, and where it lands:**
+
+| In Jobber                         | Here                                                                                                                                                                                                  |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Clients                           | Customers, with every email, phone and tag. A client's other service addresses go on a note beside them. A number with texts switched off in Jobber stays off.                                        |
+| Custom fields on clients          | Custom fields. Fields on jobs are written into each job's notes; fields on properties, quotes and invoices stay in Jobber, and the scan says so.                                                      |
+| Requests                          | Deals on one pipeline, **Jobber requests**, a column for each of Jobber's request stages. A request's assessment is an appointment.                                                                   |
+| Quotes                            | Estimates, with their lines. A quote archived after it became a job counts as accepted.                                                                                                               |
+| Jobs                              | Jobs (the ones Contractor Operations and the job buttons use), titled with their number ("#42 Water heater swap"), on the customer. What the crew was told goes on the customer's timeline as a note. |
+| Visits                            | Appointments on one calendar, **Jobber schedule**, each on the job it belongs to. Visits nobody has booked a time for stay in Jobber.                                                                 |
+| Invoices                          | Invoices, with their lines and what was already paid. Tips are kept beside the invoice.                                                                                                               |
+| Products and services             | Products.                                                                                                                                                                                             |
+| Notes on clients, requests, jobs… | Notes on the customer, each saying which request, quote, job or invoice it was written on.                                                                                                            |
+
+**Limits it lives within.** Jobber charges each question in points, from a bucket of 10,000 per app and account that refills at 500 a second, and allows 2,500 requests in five minutes. Pages are sized to cost a few thousand points at most, the adapter waits when the bucket runs low, and a "slow down" is waited out and asked again. Access tokens last an hour. Jobber turns a refresh token off the moment it hands out the next, so the engine refreshes one connection at a time (`engine/connection.ts`) and always keeps the newest.
+
+**Setting up the Jobber app (once, by an owner of HandsFreeOS):**
+
+1. Go to [developer.getjobber.com](https://developer.getjobber.com) and sign up for a Developer Center account. It is free and separate from any Jobber account a business has.
+2. **Apps** → **New**.
+3. **App name**: HandsFreeOS. **Developer name**: Go Biz Help. **App description**: something like "Moves your clients, jobs, visits, quotes and invoices into HandsFreeOS."
+4. **Scopes**: read access only, never write, for clients, requests, quotes, jobs, scheduled items (visits and assessments), invoices, users, products and services, and custom fields. Jobber rejects a published app that asks for more than it needs, and anything left out comes back from the scan as "Jobber wouldn't let us read this", never as an empty account.
+5. **OAuth Callback URL**: `https://hooks.handsfreeos.com/migrations/callback` (the worker's `WORKER_PUBLIC_URL` plus `/migrations/callback`).
+6. Leave **Refresh token rotation** on. Jobber requires it for published apps, and the engine handles it.
+7. Save, then copy the **Client ID** and the **Client secret** from **Manage Apps**.
+8. Set both on the worker together (it refuses to start with only one):
+
+   ```bash
+   fly secrets set --app handsfreeos-worker JOBBER_CLIENT_ID="…" JOBBER_CLIENT_SECRET="…"
+   ```
+
+Scopes added later mean every business already connected has to sign in again, so tick them all at the start.
+
+**Before the first business.** A new Jobber app is a draft. A draft app works for any Jobber account that signs in to it, but Jobber stops it once it is connected to more than five paying Jobber accounts. Before then, submit it for Jobber's **App Review** from the same page. Jobber also asks a published app to listen for its `APP_DISCONNECT` webhook; HandsFreeOS doesn't have a webhook route for Jobber yet, so that is a small follow-up to build before submitting. Until then, the first five businesses can move.
+
+**Try it first** on a Jobber developer test account (Jobber's "developer testing signup" in its Getting Started guide gives one for 90 days), into a throwaway business here, the same way as "Before the first real migration" above, then take it back with **Take it back**.
+
+**When it goes wrong:**
+
+- **"Jobber didn't accept the sign-in."** The business disconnected HandsFreeOS in Jobber's App Marketplace, or the refresh token was used twice. Pressing **Test in GraphiQL** in the Developer Center does that too, for the account it signs in to. Sign in to Jobber again from **Migrations**.
+- **"Jobber wouldn't let us read …"** The app's scopes in the Developer Center are missing that box. Tick it there, then the business signs in again and scans again.
+- **"Jobber refused the way we asked for …"** Jobber changed its API. The adapter asks Jobber which fields exist before reading and leaves out any that are gone, so this means something bigger changed. The pinned version is `JOBBER_API_VERSION` in the adapter; Jobber supports each version for at least 12 months.
+
 ## Our own books: Admin → Money
 
 **Admin** → **Money** (`/admin/money`, migration 20261027039800) is HandsFreeOS's own money, for staff admins

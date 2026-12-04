@@ -112,19 +112,47 @@ export async function openConnection(
     connection.expiresAt &&
     connection.expiresAt.getTime() - Date.now() < REFRESH_MARGIN_MS;
   if (expiring && connection.refreshToken) {
+    const stale = connection;
     try {
-      connection = await adapter.refresh(connection);
-      await asWorker(deps.db, { workspaceId: null, organizationId: row.organization_id }, (tx) =>
-        tx.execute(sql`
-          update app.migration_connections
-             set token_enc = ${sealTokens(deps.sealer, {
-               accessToken: connection.accessToken,
-               refreshToken: connection.refreshToken ?? null,
-             })},
-                 token_key_id = ${deps.sealer.keyId},
-                 token_expires_at = ${connection.expiresAt?.toISOString() ?? null},
-                 failures = 0, last_error = null
-           where id = ${row.id}`),
+      // One refresh at a time for a connection. Jobber and GoHighLevel retire the old refresh token the moment
+      // they hand out a new one, so two jobs refreshing together would leave the slower one holding a dead
+      // token and the business signed out. The row lock queues the second job, which then finds the token the
+      // first one stored and uses it.
+      connection = await asWorker(
+        deps.db,
+        { workspaceId: null, organizationId: row.organization_id },
+        async (tx) => {
+          const [now] = await rows<Pick<ConnectionRow, 'token_enc' | 'token_expires_at'>>(
+            tx,
+            sql`select token_enc, token_expires_at from app.migration_connections
+                 where id = ${row.id} for update`,
+          );
+          let current = stale;
+          if (now?.token_enc && now.token_enc !== row.token_enc) {
+            const stored = openTokens(deps.sealer, now.token_enc);
+            current = {
+              ...stale,
+              accessToken: stored.accessToken,
+              refreshToken: stored.refreshToken,
+              expiresAt: now.token_expires_at ? new Date(now.token_expires_at) : null,
+            };
+            const fresh =
+              !current.expiresAt || current.expiresAt.getTime() - Date.now() >= REFRESH_MARGIN_MS;
+            if (fresh || !current.refreshToken) return current;
+          }
+          const next = await adapter.refresh(current);
+          await tx.execute(sql`
+            update app.migration_connections
+               set token_enc = ${sealTokens(deps.sealer, {
+                 accessToken: next.accessToken,
+                 refreshToken: next.refreshToken ?? null,
+               })},
+                   token_key_id = ${deps.sealer.keyId},
+                   token_expires_at = ${next.expiresAt?.toISOString() ?? null},
+                   failures = 0, last_error = null
+             where id = ${row.id}`);
+          return next;
+        },
       );
     } catch (e) {
       const message = (e as Error).message;
