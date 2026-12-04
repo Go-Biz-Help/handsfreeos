@@ -1729,8 +1729,15 @@ lays it out. Nobody drags anything.
   so the Assistant tells the person. A page read in the hand (paper up to nine inches across) may be half its
   usual size before it counts as small; anything else, seven tenths.
 - **A picture must be ready and the business's own** (`design_picture_gone` says which page's isn't).
-- **It waits on a Confirm card** that says the size, the look, what goes with it and what each page says. The new
-  design opens in the editor, to finish by eye. `design.design.made` is the event.
+- **It waits on a Confirm card** that says where it's kept (Design Studio, under Designs), the size, the look, what
+  goes with it and what each page says. A "post" there is a size, so the card names the place: it isn't a post on
+  Content Creator's calendar. The new design opens in the editor, to finish by eye.
+- **Asked while a design is open in the editor, it's made on that one** (the owner's ask, 3 Dec 2026), not on a new
+  one. The Assistant passes the open design's `designId`; the made pages take the place of its pages, in its own
+  size and with its own name, and any size asked for is left aside. What was on it is kept in Earlier versions first
+  (a blank one isn't worth keeping), so the card's title is "Make it on <name>?" and it warns when something is
+  there now (`replaced`). It's told as `design.design.changed`, not `made`, and the open editor shows it at once, as
+  it does any change the Assistant makes. `design.design.made` is the event.
 
 ## The Assistant changes a design
 
