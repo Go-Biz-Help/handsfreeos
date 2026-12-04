@@ -216,6 +216,16 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
       reach: 'One key reaches one Freshsales account.',
     },
   },
+  /**
+   * A sign-in only: Zoho has no token a business pastes. One sign-in reaches one Zoho organization, in whichever of
+   * Zoho's data centers it lives (`apps/worker/src/migrations/adapters/zoho.ts`).
+   */
+  zoho: {
+    blurb:
+      'Leads, contacts, accounts, deals, tasks, notes, calls, meetings and files, counted before anything moves.',
+    signIn: { agency: false },
+    token: null,
+  },
 };
 
 /** The adapters that actually work today: the ones with a way in. The rest are named so the seam is the same. */

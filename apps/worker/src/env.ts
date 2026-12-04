@@ -284,6 +284,9 @@ export interface WorkerEnv {
   /** The GoHighLevel marketplace app: its client id and secret. Both, or neither. */
   readonly goHighLevelClientId: string | null;
   readonly goHighLevelClientSecret: string | null;
+  /** Zoho CRM's server-based OAuth client, from api-console.zoho.com: its client id and secret. Both, or neither. */
+  readonly zohoClientId: string | null;
+  readonly zohoClientSecret: string | null;
   /** How long the stand-in takes to settle a bank transfer; null (the default) means only when asked. */
   readonly paymentsFakeSettleMs: number | null;
   /** The Assistant: Claude, a scripted stand-in for tests, or none (the panel says it isn't set up). */
@@ -643,6 +646,10 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     throw new Error('MIGRATION_SOURCE=fake is for development and tests only');
   if (goHighLevelClientId && !goHighLevelClientSecret)
     throw new Error('GOHIGHLEVEL_CLIENT_SECRET is required with GOHIGHLEVEL_CLIENT_ID');
+  const zohoClientId = env.ZOHO_CLIENT_ID || null;
+  const zohoClientSecret = env.ZOHO_CLIENT_SECRET || null;
+  if (!!zohoClientId !== !!zohoClientSecret)
+    throw new Error('ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET go together: set both, or neither');
 
   const anthropicApiKey = env.ANTHROPIC_API_KEY || null;
   const assistantProvider = (env.ASSISTANT_PROVIDER ??
@@ -799,6 +806,8 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     migrationSource: migrationSource as 'real' | 'fake',
     goHighLevelClientId,
     goHighLevelClientSecret,
+    zohoClientId,
+    zohoClientSecret,
     telephonyProvider,
     transcriber: transcriber as 'deepgram' | 'twilio' | 'fake',
     siteHost: siteHost as 'vercel' | 'fake' | 'off',
