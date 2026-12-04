@@ -1518,17 +1518,12 @@ describe('made and changed in words', () => {
     const was = await as(owner, 'design.version.get', { designId, versionId: versions[0].id });
     expect(wordsIn(was.doc)).toContain('Most owners don’t use their CRM');
 
-    // Another business's design is never found, and a new one still needs a size.
-    const { designId: theirs } = await as(stranger, 'design.design.create', {
-      workspaceId: otherWs,
-      sizeKey: 'post',
-    });
+    // A design that isn't there is refused, and nothing new is made in its place.
     expect(
       await refused(
-        as(owner, 'design.design.make', { designId: theirs, pages: [{ headline: 'Hi' }] }),
+        as(owner, 'design.design.make', { designId: randomUUID(), pages: [{ headline: 'Hi' }] }),
       ),
-    ).not.toBe('went through');
-    expect((await stored(theirs)).revision).toBe(1);
+    ).toBe('not_found');
   });
 
   it('changes a design in steps, keeping what it was first', async () => {
@@ -1668,6 +1663,16 @@ describe('another business', () => {
         as(stranger, 'design.template.use', { workspaceId: otherWs, templateId: designId }),
       ),
     ).toBe('not_found');
+    expect(
+      await refused(
+        as(stranger, 'design.design.make', {
+          workspaceId: otherWs,
+          designId,
+          pages: [{ headline: 'Not yours' }],
+        }),
+      ),
+    ).toBe('not_found');
+    expect((await stored(designId)).revision).toBe(1);
     expect((await as(stranger, 'design.design.list', { workspaceId: otherWs })).designs).toEqual(
       [],
     );
