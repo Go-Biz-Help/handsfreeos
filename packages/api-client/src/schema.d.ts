@@ -257,6 +257,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/addon_idea.not_now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set aside an idea an add-on’s AI left. Nothing runs, and its AI won’t suggest the same again for a month.
+         * @description Risk level 1. Requires workspace.read. Emits addon_idea.answered.
+         */
+        post: operations["command_addon_idea_not_now"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/addon_idea.yes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say Yes to an idea an add-on’s AI left: what it suggests runs as you, then it’s done. An idea with nothing to run is just marked Got it. If what it runs is refused, nothing changes and you’re told why.
+         * @description Risk level 2. Requires workspace.read. Emits addon_idea.answered.
+         */
+        post: operations["command_addon_idea_yes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/addon_offer.arrange": {
         parameters: {
             query?: never;
@@ -511,6 +551,26 @@ export interface paths {
          * @description Risk level 2. Emits addon.settings_saved.
          */
         post: operations["command_addon_save_settings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/addon.set_ideas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn an add-on’s ideas on or off here: whether its AI looks around the business and leaves ideas on Home and in its Ideas list.
+         * @description Risk level 1. Requires addons.manage. Emits addon.ideas_switched.
+         */
+        post: operations["command_addon_set_ideas"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20277,6 +20337,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/wallet.set_ai_ideas_cap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set what the add-ons’ AIs may spend in a day looking around and leaving ideas. It’s part of the daily AI limit; zero pauses ideas.
+         * @description Risk level 2. Requires money.manage. Emits wallet.ai_ideas_cap_changed.
+         */
+        post: operations["command_wallet_set_ai_ideas_cap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/wallet.set_ai_limit": {
         parameters: {
             query?: never;
@@ -21151,6 +21231,26 @@ export interface paths {
          * @description Requires workspace.read.
          */
         post: operations["query_addon_connection_list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/addon_idea.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ideas your add-ons’ AIs left: every add-on’s new ones (Home), or one add-on’s, new first, then the last 30 days answered (its Ideas list). Each says what Yes would do, if anything. Also today’s ideas money, and whether ideas are paused.
+         * @description Requires workspace.read.
+         */
+        post: operations["query_addon_idea_list"];
         delete?: never;
         options?: never;
         head?: never;
@@ -30105,6 +30205,76 @@ export interface operations {
             };
         };
     };
+    command_addon_idea_not_now: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    ideaId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        ideaId: string;
+                        outcome: string | null;
+                        /** @enum {string} */
+                        state: "new" | "done" | "not_now" | "expired" | "failed";
+                    };
+                };
+            };
+        };
+    };
+    command_addon_idea_yes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    ideaId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        ideaId: string;
+                        outcome: string | null;
+                        /** @enum {string} */
+                        state: "new" | "done" | "not_now" | "expired" | "failed";
+                    };
+                };
+            };
+        };
+    };
     command_addon_offer_arrange: {
         parameters: {
             query?: never;
@@ -30573,6 +30743,38 @@ export interface operations {
                         addonId: string;
                         /** @enum {boolean} */
                         saved: true;
+                    };
+                };
+            };
+        };
+    };
+    command_addon_set_ideas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    addonId: string;
+                    on: boolean;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        addonId: string;
+                        on: boolean;
                     };
                 };
             };
@@ -80166,6 +80368,38 @@ export interface operations {
             };
         };
     };
+    command_wallet_set_ai_ideas_cap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    aiIdeasDailyCapCents: number;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        aiIdeasDailyCapCents: number;
+                        /** Format: uuid */
+                        workspaceId: string;
+                    };
+                };
+            };
+        };
+    };
     command_wallet_set_ai_limit: {
         parameters: {
             query?: never;
@@ -82543,6 +82777,67 @@ export interface operations {
             };
         };
     };
+    query_addon_idea_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    addonId?: string;
+                    /** @default 50 */
+                    limit?: number;
+                    /**
+                     * @default all
+                     * @enum {string}
+                     */
+                    only?: "new" | "all";
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        capCents: number;
+                        ideas: {
+                            addonId: string;
+                            addonName: string;
+                            answeredAt: string | null;
+                            answeredBy: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            outcome: string | null;
+                            /** @enum {string} */
+                            state: "new" | "done" | "not_now" | "expired" | "failed";
+                            steps: {
+                                addonId: string;
+                                did: string;
+                            }[];
+                            title: string;
+                            urgent: boolean;
+                            words: string;
+                            yesWhat: string | null;
+                        }[];
+                        on: boolean | null;
+                        paused: boolean;
+                        spentTodayCents: number;
+                    };
+                };
+            };
+        };
+    };
     query_addon_offer_list: {
         parameters: {
             query?: never;
@@ -83080,6 +83375,7 @@ export interface operations {
                         flags: {
                             [key: string]: boolean;
                         } | null;
+                        ideasOn: boolean | null;
                         mySettings: {
                             [key: string]: unknown;
                         };
@@ -120498,6 +120794,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         aiDailyLimitCents: number;
+                        aiIdeasDailyCapCents: number;
+                        aiIdeasSpentTodayCents: number;
                         aiSpentTodayCents: number;
                         autoTopup: boolean;
                         balanceCents: number;

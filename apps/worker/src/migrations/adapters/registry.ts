@@ -4,10 +4,12 @@
  */
 import type { CrmSourceAdapter } from '@hfos/core/server';
 import { createActiveCampaignAdapter } from './activecampaign';
+import { createCloseAdapter } from './close';
 import { createCopperAdapter } from './copper';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
 import { createFreshsalesAdapter } from './freshsales';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
+import { createHubSpotAdapter } from './hubspot';
 import { createHousecallProAdapter } from './housecall-pro';
 import { createJobberAdapter, type JobberConfig } from './jobber';
 import { createKeapAdapter } from './keap';
@@ -43,6 +45,7 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   }
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
+    ['hubspot', createHubSpotAdapter()],
     [
       'jobber',
       createJobberAdapter(config.jobber ?? { clientId: '', clientSecret: '', configured: false }),
@@ -61,6 +64,8 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
       'zoho',
       createZohoAdapter(config.zoho ?? { clientId: '', clientSecret: '', configured: false }),
     ],
+    // A pasted API key, one Close organization each: nothing to configure on the server.
+    ['close', createCloseAdapter()],
   ]);
   return { get: (s) => byName.get(s), systems: [...byName.keys()], fake: null };
 }

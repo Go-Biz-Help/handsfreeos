@@ -138,6 +138,23 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
     token: null,
   },
   /**
+   * A key only (2026-12-03): HubSpot's sign-in needs a public app listed with HubSpot, and a key needs nothing. A
+   * key knows its own account, so nothing is asked beside it. A legacy private app's token works the same way.
+   */
+  hubspot: {
+    blurb:
+      'Contacts, companies, deals, notes, tasks, emails, calls and meetings, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'Service key',
+      placeholder: 'pat-…',
+      hint: 'In HubSpot: **Development** → **Keys** → **Service keys** → **Create service key**. Add the **read** access for what you want brought across (contacts, companies, deals, owners, their schemas, and files), create it, then **Show** and **Copy**. A legacy private app’s access token works too.',
+      account: null,
+      reach:
+        'A key reaches one HubSpot account. Moving several? Connect each one with its own key, then choose where each one lands.',
+    },
+  },
+  /**
    * An API key and the email of the Copper user it belongs to: Copper wants both on every request, and has no
    * sign-in for an app like ours. One Copper account is one business.
    */
@@ -250,6 +267,23 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
       'Leads, contacts, accounts, deals, tasks, notes, calls, meetings and files, counted before anything moves.',
     signIn: { agency: false },
     token: null,
+  },
+  /**
+   * An API key only: Close's sign-in is for apps listed with Close, and a key reaches the whole organization it
+   * was made in, which Close names when asked (2026-12-03).
+   */
+  close: {
+    blurb:
+      'Leads and the people on them, deals, calls, emails, texts, notes, tasks and files, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      placeholder: 'api_…',
+      hint: 'In Close: **Settings** → **Developer** → **API Keys** → **New API Key**, then copy the key.',
+      account: null,
+      reach:
+        'A key reaches the one Close organization it was made in. Moving several? Connect each one with its own key.',
+    },
   },
 };
 

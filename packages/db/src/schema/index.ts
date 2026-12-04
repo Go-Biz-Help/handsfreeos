@@ -3427,6 +3427,8 @@ export const aiUsageSource = app.enum('ai_usage_source', [
   'about_you',
   // The AI reading the IRS letter a business added for its texting registration (20261027039100).
   'irs_letter',
+  // An add-on's AI looking around and leaving ideas (20261027040700), with the add-on in addon_id.
+  'ideas',
 ]);
 export const knowledgeItemKind = app.enum('knowledge_item_kind', [
   'faq',
@@ -6529,6 +6531,8 @@ export const addonInstallations = app.table(
     /** An owner asked for it to start fresh: the worker deletes its data and installs it again, then clears these. */
     freshBy: userRef('fresh_by'),
     freshAt: ts('fresh_at'),
+    /** Whether its AI looks around and leaves ideas here (20261027040700). On until someone turns it off. */
+    ideasOn: boolean('ideas_on').notNull().default(true),
     ...timestamps(),
   },
   (t) => [primaryKey({ columns: [t.workspaceId, t.addonId] })],
@@ -6635,6 +6639,52 @@ export const addonAlerts = app.table('addon_alerts', {
   raisedAt: ts('raised_at').notNull().defaultNow(),
   clearedAt: ts('cleared_at'),
   clearReason: text('clear_reason'),
+  ...timestamps(),
+});
+
+/**
+ * An idea an add-on's AI left for the team (20261027040700): a Home card and a row in the add-on's Ideas list. Only
+ * the worker writes one; a person who holds its permission and sees all its sources answers it.
+ */
+export const addonIdeas = app.table('addon_ideas', {
+  id: id(),
+  workspaceId: workspaceRef(),
+  addonId: text('addon_id').notNull(),
+  /** The add-on permission it takes to see it. */
+  permission: text('permission').notNull(),
+  title: text('title').notNull(),
+  words: text('words').notNull(),
+  /** What the AI read to have it: a person sees it only if they see every one of these. */
+  sourceRecordIds: uuid('source_record_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  sourcePersonIds: uuid('source_person_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  sourceConversationIds: uuid('source_conversation_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  /** How it came about, once AIs hand work to each other. */
+  steps: jsonb('steps').$type<Json[]>().notNull().default([]),
+  /** What Yes runs as the person who presses it, and the button's words; none is Got it. */
+  actionName: text('action_name'),
+  actionInput: jsonb('action_input').$type<Json | null>(),
+  actionWhat: text('action_what'),
+  urgent: boolean('urgent').notNull().default(false),
+  /** The AI's own name for what it's about, so it never suggests the same thing twice in a month. */
+  likeKey: text('like_key'),
+  /** new, done, not_now, expired or failed. */
+  state: text('state').notNull().default('new'),
+  answeredBy: userRef('answered_by'),
+  answeredAt: ts('answered_at'),
+  outcome: text('outcome'),
+  costCents: numeric('cost_cents', { precision: 12, scale: 4 }).notNull().default('0'),
+  expiresAt: ts('expires_at')
+    .notNull()
+    .default(sql`now() + interval '14 days'`),
   ...timestamps(),
 });
 
@@ -7097,6 +7147,10 @@ export const usageWallets = app.table('usage_wallets', {
   stage: walletStage('stage').notNull().default('enforce'),
   /** The most its AI may be charged in a day, in cents. The business's own to set; $10 until it does. */
   aiDailyLimitCents: bigint('ai_daily_limit_cents', { mode: 'number' }).notNull().default(1000),
+  /** Of that, the most the add-ons' AIs may spend on ideas in a day (20261027040700). $1 until it changes it. */
+  aiIdeasDailyCapCents: bigint('ai_ideas_daily_cap_cents', { mode: 'number' })
+    .notNull()
+    .default(100),
   ...timestamps(),
 });
 

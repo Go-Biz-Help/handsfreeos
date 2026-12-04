@@ -1,8 +1,10 @@
 'use client';
 import {
+  AI_IDEAS_CAP_WORDS,
   AI_LIMIT_WORDS,
   BALANCE_WORDS,
   balanceHeadline,
+  MAX_AI_IDEAS_DAILY_CAP_CENTS,
   MIN_AI_DAILY_LIMIT_CENTS,
   MIN_TOPUP_CENTS,
   money,
@@ -128,6 +130,7 @@ export function UsagePage({
   const [floor, setFloor] = useState(String(wallet.floorCents / 100));
   const [topup, setTopup] = useState(String(wallet.topupCents / 100));
   const [aiLimit, setAiLimit] = useState(String(wallet.aiDailyLimitCents / 100));
+  const [ideasCap, setIdeasCap] = useState(String(wallet.aiIdeasDailyCapCents / 100));
   const words = balanceHeadline(wallet);
 
   /** The daily AI limit, saved when the box is left: any amount from a dollar up, the business's own to set. */
@@ -148,6 +151,32 @@ export function UsagePage({
           }),
         );
         toast.success(AI_LIMIT_WORDS.saved(cents));
+        router.refresh();
+      } catch (e) {
+        refuse(errorMessage(e));
+      }
+    });
+  };
+
+  /** What ideas may spend in a day, saved when the box is left: zero pauses them; it's part of the daily limit. */
+  const saveIdeasCap = () => {
+    // An empty box isn't a zero: pausing ideas takes typing 0.
+    const cents = ideasCap.trim() === '' ? null : parseMoney(ideasCap);
+    const refuse = (why: string) => {
+      toast.error(why);
+      setIdeasCap(String(wallet.aiIdeasDailyCapCents / 100));
+    };
+    if (cents === null || cents > MAX_AI_IDEAS_DAILY_CAP_CENTS)
+      return refuse(AI_IDEAS_CAP_WORDS.refused);
+    if (cents === wallet.aiIdeasDailyCapCents) return;
+    startSaving(async () => {
+      try {
+        unwrap(
+          await apiBrowser().POST('/v1/commands/wallet.set_ai_ideas_cap', {
+            body: { workspaceId, aiIdeasDailyCapCents: cents },
+          }),
+        );
+        toast.success(AI_IDEAS_CAP_WORDS.saved(cents));
         router.refresh();
       } catch (e) {
         refuse(errorMessage(e));
@@ -330,6 +359,33 @@ export function UsagePage({
         </div>
         <p className="mt-3 text-[13px] text-text-3" data-testid="usage-ai-today">
           {AI_LIMIT_WORDS.today(wallet.aiSpentTodayCents, wallet.aiDailyLimitCents)}
+        </p>
+      </Section>
+
+      <Section
+        title={AI_IDEAS_CAP_WORDS.title}
+        description={AI_IDEAS_CAP_WORDS.detail}
+        testId="usage-ai-ideas-cap"
+        setting="usage.ai_ideas_cap"
+      >
+        <div className="mt-4 flex flex-wrap items-end gap-4">
+          <label className="flex flex-col gap-1.5 text-[13px]">
+            <span className="text-text-2">{AI_IDEAS_CAP_WORDS.label}</span>
+            <span className="flex items-center gap-2">
+              <Input
+                value={ideasCap}
+                inputMode="decimal"
+                className="w-[120px]"
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setIdeasCap(e.target.value)}
+                onBlur={saveIdeasCap}
+                data-testid="usage-ai-ideas-cap-input"
+              />
+              <span className="text-text-3">{AI_IDEAS_CAP_WORDS.perDay}</span>
+            </span>
+          </label>
+        </div>
+        <p className="mt-3 text-[13px] text-text-3" data-testid="usage-ai-ideas-today">
+          {AI_IDEAS_CAP_WORDS.today(wallet.aiIdeasSpentTodayCents, wallet.aiIdeasDailyCapCents)}
         </p>
       </Section>
 

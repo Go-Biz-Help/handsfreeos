@@ -167,6 +167,14 @@ import { adminMoneyCommands } from './admin-money';
 import { adminBroadcastCommands } from './admin-broadcasts';
 import { addonAlertCommands } from './addon-alert';
 export { addonAlertAcknowledge } from './addon-alert';
+import { addonIdeaCommands } from './addon-idea';
+export {
+  addonIdeaKeep,
+  addonIdeaNotNow,
+  addonIdeaYes,
+  addonSetIdeas,
+  ideaActionCommand,
+} from './addon-idea';
 export {
   supportAccessDecline,
   supportAccessEnd,
@@ -1376,6 +1384,8 @@ export const commands: readonly CommandDef[] = [
   ...adminBroadcastCommands,
   // Saying you've seen an add-on's alert, from its Home card (Real Estate step 5).
   ...addonAlertCommands,
+  // Ideas an add-on's AI left, answered with Yes or Not now, and each add-on's switch (the add-on teamwork plan, round 2).
+  ...addonIdeaCommands,
   ...relationshipCommands,
   // Ideas, the roadmap and What's new (0102).
   ...ideaCommands,

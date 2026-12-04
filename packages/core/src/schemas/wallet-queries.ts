@@ -49,6 +49,9 @@ export const WalletGetOutput = z.strictObject({
    */
   aiDailyLimitCents: z.int(),
   aiSpentTodayCents: z.int(),
+  /** Of that, what the add-ons' AIs may spend on ideas in a day, and what they have since midnight. */
+  aiIdeasDailyCapCents: z.int(),
+  aiIdeasSpentTodayCents: z.int(),
 });
 
 export const UsageStatementInput = z.strictObject({

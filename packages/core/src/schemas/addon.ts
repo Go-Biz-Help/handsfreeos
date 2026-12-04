@@ -256,6 +256,8 @@ export const AddonSettingsOutput = z.object({
   settings: z.record(z.string(), z.unknown()).nullable(),
   flags: z.record(z.string(), z.boolean()).nullable(),
   mySettings: z.record(z.string(), z.unknown()),
+  /** Whether its AI leaves ideas here (`addon.set_ideas`), for people who manage add-ons; null for everyone else. */
+  ideasOn: z.boolean().nullable(),
 });
 
 /** The one add-on Home may suggest to this person now (packages/core/src/addons/suggest.ts), or none. */

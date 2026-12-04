@@ -322,6 +322,9 @@ export const {
 } = addonRoadmapQueries(ADDON_CATALOG);
 export { addonRoadmapQueries, ADDON_NEWS_DAYS } from './addon-roadmap';
 
+import { addonIdeaList } from './addon-idea';
+export { addonIdeaList } from './addon-idea';
+
 export const queries: readonly QueryDef[] = [
   ...migrationQueries,
   portalAccessGet,
@@ -541,6 +544,8 @@ export const queries: readonly QueryDef[] = [
   addonPickOverview,
   // Admin → Add-on prices (20261027040200).
   addonOfferList,
+  // Ideas from add-ons' AIs: Home's card and each add-on's Ideas list (the add-on teamwork plan, round 2).
+  addonIdeaList,
   // Getting started.
   onboardingStatus,
   onboardingClients,

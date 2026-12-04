@@ -59,6 +59,9 @@ export const ADDON_OWNED_EVENTS: ReadonlySet<string> = new Set([
   'addon_connection.platform_changed',
   // One of its sealed values shown again (round seven).
   'addon_sealed.viewed',
+  // An idea its AI left, answered, and its ideas switched on or off here (the add-on teamwork plan, round 2).
+  'addon_idea.answered',
+  'addon.ideas_switched',
 ]);
 export { addonActor, addonScope } from './context';
 export type * from './types';

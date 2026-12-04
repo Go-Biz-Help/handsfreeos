@@ -40,6 +40,7 @@ test('staff hand Real Estate Agent to a business; a duty won’t finish without 
     'Coordinate',
     'Vendors',
     'Deal settings',
+    'AI ideas',
   ]);
   await page.keyboard.press('Escape');
   await openPage('Deals');

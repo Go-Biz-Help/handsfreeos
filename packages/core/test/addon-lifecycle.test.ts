@@ -740,6 +740,7 @@ describe('settings', () => {
       settings: { currency: 'eur', closeDay: 5 },
       flags: { beta_reports: true },
       mySettings: {},
+      ideasOn: null,
     });
   });
 
