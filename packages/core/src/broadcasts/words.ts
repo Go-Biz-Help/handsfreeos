@@ -40,6 +40,8 @@ export const BROADCAST_LIMITS = {
   fromName: 60,
   /** A phone's lock screen cuts a title off about here (push.ts PUSH_TEXT_MAX). */
   title: 64,
+  /** What fits in the bell's three lines and on a lock screen under the title (the owner, 4 Dec 2026). */
+  notificationText: 120,
   body: 10_000,
   buttonLabel: 40,
   buttonUrl: 2000,
@@ -136,6 +138,10 @@ export const BROADCAST_WORDS = {
     `Sent from ${address}. Replies go to ${replyTo} and land on the support desk.`,
   notificationTitle: 'Notification title',
   notificationTitleAbout: 'What the bell and a phone show first. Left empty, the subject.',
+  notificationText: 'Notification text',
+  notificationTextAbout:
+    'A short line under the title, on the bell and on phones. Left empty, the start of the message, cut short. The email has the whole message.',
+  notificationTextCount: (n: number, max: number) => `${n} of ${max}`,
   body: 'Message',
   bodyAbout:
     'Plain words. Leave an empty line between paragraphs. Links you type become clickable. The email starts with “Hi” and their first name.',
@@ -285,10 +291,19 @@ export function broadcastNotificationTitle(b: { title: string; subject: string }
   return b.title.trim() || b.subject.trim() || BROADCAST_WORDS.pageFrom;
 }
 
-/** The start of the message for the bell's line: one line, about 180 characters (the push's body). */
-export function broadcastNotificationBody(body: string): string {
-  const flat = body.replace(/\s+/g, ' ').trim();
-  return flat.length <= 180 ? flat : `${flat.slice(0, 179).trimEnd()}…`;
+/**
+ * The words under the notification's title, on the bell and on phones: its own notification text, else the start of
+ * the message, cut at a word to what fits (the owner, 4 Dec 2026: "the notification should be shorter so it fits").
+ */
+export function broadcastNotificationBody(b: { notificationText: string; body: string }): string {
+  const own = b.notificationText.replace(/\s+/g, ' ').trim();
+  if (own) return own;
+  const flat = b.body.replace(/\s+/g, ' ').trim();
+  const max = BROADCAST_LIMITS.notificationText;
+  if (flat.length <= max) return flat;
+  const cut = flat.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.]+$/, '')}…`;
 }
 
 /**

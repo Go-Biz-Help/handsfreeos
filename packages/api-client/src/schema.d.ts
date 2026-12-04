@@ -63982,6 +63982,7 @@ export interface operations {
                             id: string;
                             /** @enum {string} */
                             kind: "news" | "notice";
+                            notificationText: string;
                             pausedReason: string | null;
                             sendApp: boolean;
                             sendAt: string | null;
@@ -64055,6 +64056,8 @@ export interface operations {
                     fromName: string;
                     /** @enum {string} */
                     kind: "news" | "notice";
+                    /** @default  */
+                    notificationText?: string;
                     sendApp: boolean;
                     sendEmail: boolean;
                     subject: string;
@@ -64095,6 +64098,7 @@ export interface operations {
                             id: string;
                             /** @enum {string} */
                             kind: "news" | "notice";
+                            notificationText: string;
                             pausedReason: string | null;
                             sendApp: boolean;
                             sendAt: string | null;
@@ -64163,6 +64167,7 @@ export interface operations {
                             id: string;
                             /** @enum {string} */
                             kind: "news" | "notice";
+                            notificationText: string;
                             pausedReason: string | null;
                             sendApp: boolean;
                             sendAt: string | null;
@@ -110375,6 +110380,7 @@ export interface operations {
                             id: string;
                             /** @enum {string} */
                             kind: "news" | "notice";
+                            notificationText: string;
                             pausedReason: string | null;
                             sendApp: boolean;
                             sendAt: string | null;
@@ -110538,6 +110544,7 @@ export interface operations {
                             id: string;
                             /** @enum {string} */
                             kind: "news" | "notice";
+                            notificationText: string;
                             pausedReason: string | null;
                             sendApp: boolean;
                             sendAt: string | null;

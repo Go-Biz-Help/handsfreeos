@@ -736,7 +736,7 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   // to anyone else; Send does, and can't be taken back once it starts.
   'platform.broadcast.save': {
     about:
-      'Leave broadcastId out for a new draft. audience.workspaceIds only counts with businesses "picked" (ids from read_platform_broadcast_businesses). kind "notice" is for something everyone must know (an outage, a change to prices or terms), never an offer.',
+      'Leave broadcastId out for a new draft. audience.workspaceIds only counts with businesses "picked" (ids from read_platform_broadcast_businesses). kind "notice" is for something everyone must know (an outage, a change to prices or terms), never an offer. notificationText is the short line under the notification title on the bell and phones (up to 120 characters, ideally about 100); left empty, the start of body is used, cut short.',
   },
   'platform.broadcast.test': {
     about: 'The test goes to the person asking alone: their own email, and their own bell.',

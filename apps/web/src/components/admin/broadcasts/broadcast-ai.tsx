@@ -37,6 +37,7 @@ export interface BroadcastAiFields {
   readonly sendApp: boolean;
   readonly subject: string;
   readonly title: string;
+  readonly notificationText: string;
   readonly body: string;
   readonly buttonLabel: string;
   readonly buttonUrl: string;
@@ -78,9 +79,31 @@ export function BroadcastAi({
     const said = quick ? BROADCAST_WRITE_QUICK[quick] : ask.trim();
     if (mode === 'write' && !said) return setError(W.ai.needAsk);
     if (mode === 'improve' && !hasText) return setError(W.ai.needText);
-    const { kind, sendEmail, sendApp, subject, title, body, buttonLabel, buttonUrl } = fields;
+    const {
+      kind,
+      sendEmail,
+      sendApp,
+      subject,
+      title,
+      notificationText,
+      body,
+      buttonLabel,
+      buttonUrl,
+    } = fields;
     void run(
-      { mode, ask: said, kind, sendEmail, sendApp, subject, title, body, buttonLabel, buttonUrl },
+      {
+        mode,
+        ask: said,
+        kind,
+        sendEmail,
+        sendApp,
+        subject,
+        title,
+        notificationText,
+        body,
+        buttonLabel,
+        buttonUrl,
+      },
       quick ?? mode,
     );
   };
@@ -174,6 +197,11 @@ export function BroadcastAi({
             {fields.sendApp && version.title ? (
               <Part label={W.notificationTitle} testId="broadcast-ai-version-title">
                 {version.title}
+              </Part>
+            ) : null}
+            {fields.sendApp && version.notificationText ? (
+              <Part label={W.notificationText} testId="broadcast-ai-version-notification-text">
+                {version.notificationText}
               </Part>
             ) : null}
             <Part label={W.body} testId="broadcast-ai-version-body">

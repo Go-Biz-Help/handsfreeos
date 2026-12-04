@@ -1,7 +1,7 @@
 /**
  * Write with AI, on Admin → Broadcasts (the owner's ask, 3 Dec 2026: "add ai to the broadcast fields so it can help
  * me write what i want or improve it"). Staff say what they want to tell people, or how to change what's there, and
- * the AI gives back the subject, the notification title, the message and the button's words. Nothing is saved: the
+ * the AI gives back the subject, the notification title and its short text, the message and the button's words. Nothing is saved: the
  * editor shows the AI's version, and Use this puts it in the boxes, where it's saved like anything typed.
  *
  * Core holds what the model is told and asked, and checks what it answers; the worker asks it
@@ -39,6 +39,7 @@ export const BroadcastWriteInput = z
     /** What's in the boxes now. */
     subject: z.string().max(L.subject).default(''),
     title: z.string().max(L.title).default(''),
+    notificationText: z.string().max(L.notificationText).default(''),
     body: z.string().max(L.body).default(''),
     buttonLabel: z.string().max(L.buttonLabel).default(''),
     buttonUrl: z.string().max(L.buttonUrl).default(''),
@@ -58,6 +59,8 @@ export type BroadcastWriteRequest = z.output<typeof BroadcastWriteInput>;
 export interface BroadcastWriteOutput {
   readonly subject: string;
   readonly title: string;
+  /** The notification's short words under its title (empty when it goes only as an email). */
+  readonly notificationText: string;
   readonly body: string;
   /** Only when the broadcast has a button link; empty otherwise. */
   readonly buttonLabel: string;
@@ -70,6 +73,7 @@ export const BROADCAST_WRITE_SYSTEM = [
   'A message can go out as an email, as a notification under the bell in the HandsFreeOS app on the web and the phone, or both. You write its parts:',
   `- subject: the email’s subject line. Short and specific, ideally under 60 characters, never over ${L.subject}. No clickbait, no ALL CAPS, at most one exclamation mark.`,
   `- title: what the bell and a phone’s lock screen show first. Under ${L.title} characters, so it isn’t cut off.`,
+  `- notificationText: one or two short sentences under the title on the bell and a phone, the heart of the message, so it fits without being cut off. Under ${L.notificationText} characters, ideally about 100. No greeting, no sign-off and no web address. Leave it empty when it doesn’t go as a notification.`,
   '- body: the message itself, in plain text. The email already starts with “Hi” and their first name, so never write a greeting line. Short paragraphs with an empty line between them. A short list can put “- ” at the start of each line. No Markdown: no **, no #, no [text](link). Write a web address out in full, starting https://, and only one you were given. End with a short sign-off from “The HandsFreeOS team” unless you’re told who it’s from or the message already has one.',
   `- buttonLabel: two to five words for the button, like “See what’s new”, under ${L.buttonLabel} characters. Leave it empty when there is no button link.`,
   'There are two kinds of message. News is for offers and what’s new: friendly and to the point, and it may sell gently. An important notice is for something everyone must know, like an outage or a change to prices or terms: calm, clear and plain, saying what is changing, when, and what they need to do, if anything. Never sell in an important notice.',
@@ -109,6 +113,7 @@ export function broadcastWritePrompt(input: BroadcastWriteRequest): string {
   const current = [
     `Subject: ${said(input.subject)}`,
     `Notification title: ${said(input.title)}`,
+    `Notification text: ${said(input.notificationText)}`,
     `Button words: ${said(input.buttonLabel)}`,
     `Message:\n${said(input.body)}`,
   ].join('\n');
@@ -126,6 +131,7 @@ export function broadcastWritePrompt(input: BroadcastWriteRequest): string {
 export const BroadcastWriteAnswer = z.object({
   subject: z.string().catch(''),
   title: z.string().catch(''),
+  notificationText: z.string().catch(''),
   body: z.string().catch(''),
   buttonLabel: z.string().catch(''),
 });
@@ -134,10 +140,11 @@ export type BroadcastWriteAnswer = z.infer<typeof BroadcastWriteAnswer>;
 export const BROADCAST_WRITE_SCHEMA: Record<string, unknown> = {
   type: 'object',
   additionalProperties: false,
-  required: ['subject', 'title', 'body', 'buttonLabel'],
+  required: ['subject', 'title', 'notificationText', 'body', 'buttonLabel'],
   properties: {
     subject: { type: 'string' },
     title: { type: 'string' },
+    notificationText: { type: 'string' },
     body: { type: 'string' },
     buttonLabel: { type: 'string' },
   },
@@ -172,7 +179,8 @@ function cleanBody(s: string): string {
 
 /**
  * The AI's answer, checked: each part within its box's limit, no long dashes or Markdown, button words only with a
- * button link, and the title within what a lock screen shows. Null when it wrote no message at all.
+ * button link, and the title and notification text within what a lock screen shows. Null when it wrote no message at
+ * all.
  */
 export function checkedBroadcastWrite(
   answer: BroadcastWriteAnswer,
@@ -183,6 +191,7 @@ export function checkedBroadcastWrite(
   return {
     subject: oneLine(answer.subject, L.subject),
     title: oneLine(answer.title, L.title),
+    notificationText: oneLine(answer.notificationText, L.notificationText),
     body,
     buttonLabel: input.buttonUrl.trim() ? oneLine(answer.buttonLabel, L.buttonLabel) : '',
   };
