@@ -146,6 +146,27 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
         'A token reaches one Pipedrive company. Moving several? Connect each one with its own token, then choose where each one lands.',
     },
   },
+  /**
+   * The key and the account's own API address, both on one screen in ActiveCampaign (2026-12-03). The key sees
+   * what its user sees, so it is an admin's that brings everything.
+   */
+  activecampaign: {
+    blurb:
+      'Contacts, accounts, deals, tags, lists, tasks, notes and custom fields, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      hint: 'In ActiveCampaign: **Settings** → **Developer**, and copy the **Key** under API Access. It sees what its user sees, so copy it while signed in as an admin.',
+      account: {
+        label: 'API URL',
+        hint: 'On the same screen, just above the key. It looks like https://youraccount.api-us1.com.',
+        placeholder: 'https://youraccount.api-us1.com',
+        type: 'url',
+      },
+      reach:
+        'A key reaches one ActiveCampaign account. Moving several? Connect each with its own key.',
+    },
+  },
 };
 
 /** The adapters that actually work today: the ones with a way in. The rest are named so the seam is the same. */
