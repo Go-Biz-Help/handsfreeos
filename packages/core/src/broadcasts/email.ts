@@ -2,14 +2,17 @@
  * A broadcast's email (Admin → Broadcasts, 20261027039900): its subject, plain text and HTML, the same whether the
  * worker sends it or the admin page previews it. HandsFreeOS's own look, as every email it sends its customers
  * (apps/worker/src/emails/templates.ts): the wordmark, "Hi" and their first name, the message in paragraphs with its
- * links made clickable, the button, and the footer. A news email's footer has the unsubscribe link and the company's
- * postal address (CAN-SPAM); an important notice's says why it came to everyone. Browser-safe.
+ * links made clickable, the button, and the footer. Every footer starts by asking anyone who found it in spam to mark
+ * it Not spam (the owner's ask, 4 Dec 2026). A news email's footer has the unsubscribe link and, last, the
+ * company's postal address on one small line (CAN-SPAM); an important notice's says why it came to everyone, with no
+ * address, since a notice about their account isn't marketing (the owner asked for less of it, 4 Dec 2026).
+ * Browser-safe.
  */
 import {
   BROADCAST_LINK,
   BROADCAST_WORDS,
   broadcastParagraphs,
-  HANDSFREEOS_POSTAL_ADDRESS,
+  HANDSFREEOS_POSTAL_LINE,
   type BroadcastKind,
 } from './words';
 
@@ -57,6 +60,8 @@ function paragraphHtml(text: string): string {
 }
 
 export const BROADCAST_FOOTER = {
+  /** First in every broadcast's footer (the owner's ask, 4 Dec 2026). */
+  spam: 'If this landed in your spam folder, please mark it “Not spam” and move it to your inbox, so you don’t miss future news and updates.',
   news: 'You get these as someone who uses HandsFreeOS.',
   unsubscribe: 'Unsubscribe',
   notice:
@@ -72,10 +77,8 @@ export function broadcastEmail(input: BroadcastEmailInput): BroadcastEmail {
     input.buttonLabel.trim() && input.buttonUrl.trim()
       ? { label: input.buttonLabel.trim(), url: input.buttonUrl.trim() }
       : null;
-  const footer =
-    input.kind === 'news'
-      ? [BROADCAST_FOOTER.news, ...HANDSFREEOS_POSTAL_ADDRESS]
-      : [BROADCAST_FOOTER.notice, ...HANDSFREEOS_POSTAL_ADDRESS];
+  const news = input.kind === 'news';
+  const unsubscribe = news ? input.unsubscribeUrl : null;
 
   const text = [
     hello,
@@ -83,11 +86,12 @@ export function broadcastEmail(input: BroadcastEmailInput): BroadcastEmail {
     ...paragraphs.flatMap((p) => [p, '']),
     ...(button ? [`${button.label}: ${button.url}`, ''] : []),
     '--',
-    ...footer,
-    ...(input.kind === 'news' && input.unsubscribeUrl
-      ? ['', `${BROADCAST_FOOTER.unsubscribe}: ${input.unsubscribeUrl}`]
-      : []),
+    BROADCAST_FOOTER.spam,
+    '',
+    news ? BROADCAST_FOOTER.news : BROADCAST_FOOTER.notice,
+    ...(unsubscribe ? ['', `${BROADCAST_FOOTER.unsubscribe}: ${unsubscribe}`] : []),
     ...(input.test ? ['', BROADCAST_FOOTER.test] : []),
+    ...(news ? ['', HANDSFREEOS_POSTAL_LINE] : []),
   ].join('\n');
 
   const preheader = paragraphs[0]
@@ -97,6 +101,8 @@ export function broadcastEmail(input: BroadcastEmailInput): BroadcastEmail {
     : '';
   const small = (inner: string) =>
     `<p style="font-size: 12px; color: #5b616a; line-height: 1.5; margin: 0 0 6px;">${inner}</p>`;
+  const smallest = (inner: string) =>
+    `<p style="font-size: 11px; color: #8a9099; line-height: 1.5; margin: 10px 0 0;">${inner}</p>`;
   const html =
     `<div style="font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #191d25; background: #ffffff; max-width: 560px; padding: 32px 36px;">` +
     preheader +
@@ -107,14 +113,15 @@ export function broadcastEmail(input: BroadcastEmailInput): BroadcastEmail {
       ? `<p style="margin: 24px 0;"><a href="${escapeHtml(button.url)}" style="display: inline-block; background: ${BLUE}; color: #ffffff; text-decoration: none; padding: 12px 18px; border-radius: 8px; font-weight: 600;">${escapeHtml(button.label)}</a></p>`
       : '') +
     `<div style="border-top: 1px solid #e3e6eb; margin-top: 28px; padding-top: 14px;">` +
-    small(escapeHtml(footer[0]!)) +
-    small(footer.slice(1).map(escapeHtml).join('<br>')) +
-    (input.kind === 'news' && input.unsubscribeUrl
+    small(escapeHtml(BROADCAST_FOOTER.spam)) +
+    small(escapeHtml(news ? BROADCAST_FOOTER.news : BROADCAST_FOOTER.notice)) +
+    (unsubscribe
       ? small(
-          `<a href="${escapeHtml(input.unsubscribeUrl)}" style="color: #5b616a;">${BROADCAST_FOOTER.unsubscribe}</a>`,
+          `<a href="${escapeHtml(unsubscribe)}" style="color: #5b616a;">${BROADCAST_FOOTER.unsubscribe}</a>`,
         )
       : '') +
     (input.test ? small(escapeHtml(BROADCAST_FOOTER.test)) : '') +
+    (news ? smallest(escapeHtml(HANDSFREEOS_POSTAL_LINE)) : '') +
     `</div></div>`;
   return { subject, text, html };
 }
