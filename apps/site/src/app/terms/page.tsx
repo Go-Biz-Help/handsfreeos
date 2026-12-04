@@ -1,15 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Container, Prose } from '@/components/ui';
-import { company, freeTrial, moneyBack, urls } from '@/content/site';
+import { company, freeTrial, moneyBack, textingHelp, urls } from '@/content/site';
 
 /*
  * Reviewed by Chris before launch. The governing state and the address come from
  * `src/content/site.ts`; the governing-law section prints a visible placeholder if the state is
- * ever emptied, on purpose.
+ * ever emptied, on purpose. The wording is the owner's, replaced whole on 2026-12-04.
  */
 
-const LAST_UPDATED = 'November 29, 2026';
+const LAST_UPDATED = 'December 4, 2026';
 
 export const metadata: Metadata = {
   title: 'Terms of service',
@@ -157,66 +157,33 @@ export default function TermsPage() {
         </ul>
 
         {/*
-          Written to the person receiving the texts, not to the business sending them — which is why it sits
-          apart from section 5 and is lettered rather than numbered. A carrier's A2P review reads this
-          section, and it reads it looking for these: what the programme is and what it texts about, that
-          agreeing is not a condition of buying, STOP, HELP, "Message frequency varies", "Message and data
-          rates may apply", that carriers are not liable for delayed or undelivered messages, and a link to
-          the privacy policy. The quoted sentences are the industry's own words, kept so a reviewer can tick them.
-          Every claim here is something HandsFreeOS actually does — the keywords are in
-          packages/core/src/messaging/sms.ts and the opt-out is recorded by message.receive. Do not soften or
-          trim it without checking the requirement first.
+          The owner's texting terms (2026-12-04). A carrier's A2P review reads this part, looking for: what the
+          texts are about, that agreeing is not a condition of buying, "Message frequency varies", message and
+          data rates, STOP, START, HELP with a way to reach us, that carriers are not liable for delayed or
+          undelivered messages, and a link to the privacy policy. Do not soften or trim it without checking the
+          requirement first.
         */}
-        <h2 id="messaging">5A. If a business texts you through HandsFreeOS</h2>
+        <h3 id="messaging">Text messages</h3>
         <p>
-          This part is for you if you are a customer of a business that uses HandsFreeOS, and it has
-          texted you.
+          By giving HandsFreeOS permission to text you, you agree to receive recurring texts:
+          appointment reminders, quotes, invoices, updates about your job and replies to your
+          questions, and, if you also tick the separate box for them, about offers and services that
+          are due. Agreeing is not a condition of buying anything. Message frequency varies and your
+          carrier&rsquo;s message and data rates may apply.
         </p>
-        <ul>
-          <li>
-            <strong>Who is texting you.</strong> The business is. HandsFreeOS is the software it
-            uses to send the message, the way an email provider is not the person writing to you.
-            The business decided to text you, and it is the business you agreed to hear from.
-          </li>
-          <li>
-            <strong>What the texts are about.</strong> What you asked the business for: answers to
-            your questions, appointment confirmations and reminders, estimates, invoices and
-            receipts, and updates on the work. Offers and promotions come only if you separately
-            agreed to them. Agreeing to get texts is never a condition of buying anything.
-          </li>
-          <li>
-            <strong>Stopping.</strong> Reply <strong>STOP</strong> to any message and that business
-            stops texting you. STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, OPTOUT and REVOKE all work
-            the same way. You will get one message confirming it, and then nothing more. You can
-            also tell the business in any other reasonable way, and it has to stop. If you change
-            your mind, reply <strong>START</strong> (or UNSTOP, SUBSCRIBE or OPTIN) and the texts
-            start again.
-          </li>
-          <li>
-            <strong>Help.</strong> Reply <strong>HELP</strong> or INFO and you will get a message
-            saying who is texting you and how to reach them. You can also write to us at{' '}
-            <a href={`mailto:${company.supportEmail}`}>{company.supportEmail}</a>, though for
-            anything about the business itself — an appointment, a quote, a bill — that business is
-            who you want.
-          </li>
-          <li>
-            <strong>How often, and what it costs.</strong> Message frequency varies. Message and
-            data rates may apply. How many messages you get depends on the business and on what you
-            are talking to them about; there is no set number. Those rates can apply both to their
-            messages and to your replies. If you are not sure what your plan costs, your mobile
-            provider is who knows.
-          </li>
-          <li>
-            <strong>Delivery.</strong> Carriers are not liable for delayed or undelivered messages,
-            and neither are we. A text is not a reliable way to send something urgent.
-          </li>
-          <li>
-            <strong>Your number.</strong> Your phone number and the record of your agreeing to be
-            texted are used to deliver those messages and for nothing else. They are never sold, and
-            never shared with anyone else for marketing. Our{' '}
-            <Link href="/privacy#messaging">privacy policy</Link> says so in full.
-          </li>
-        </ul>
+        <p>
+          Reply <strong>STOP</strong> at any time to stop the messages; we will send one text to
+          confirm, and none after it. Reply <strong>START</strong> to get them again. Reply{' '}
+          <strong>HELP</strong> for help, or call us at{' '}
+          <a href={`tel:${textingHelp.phoneE164}`}>{textingHelp.phone}</a>, or email{' '}
+          <a href={`mailto:${textingHelp.email}`}>{textingHelp.email}</a>.
+        </p>
+        <p>
+          Mobile carriers are not liable for delayed or undelivered messages. How we handle your
+          number is set out in our privacy policy at{' '}
+          <Link href="/privacy#messaging">https://handsfreeos.com/privacy</Link>: we never share or
+          sell it for anyone else&rsquo;s marketing.
+        </p>
 
         <h2>6. The AI features</h2>
         <ul>
