@@ -1498,9 +1498,9 @@ exactly what it did before.
 ### Instagram asks HandsFreeOS what to do next (0.158.0)
 
 Step 2 of decision 195 (`docs/outreach.md`) for the next network: Instagram's runner asks as Alignable's (0.157.0) and
-Threads' and X's (0.156.0) do, below, and does the move it's sent. It's switched on in HandsFreeOS alone
-(`PLAN_DECIDES`), and isn't yet: until it is, the runner asks, is told to plan for itself, and does exactly what it did
-before.
+Threads' and X's (0.156.0) do, below, and does the move it's sent. HandsFreeOS decides for Instagram by itself
+(`PLAN_DECIDES` in core's `plan-next.ts`), with no new build: where it doesn't decide, the runner asks, is told to plan
+for itself, and does exactly what it did before.
 
 - **Its own checks come first, unchanged** (`go` in `src/auto/instagram.ts`): the computer that works, Instagram on
   and allowed by Chrome, Sending not Off, no warning today, noting on, Stop for today not pressed, and nothing the

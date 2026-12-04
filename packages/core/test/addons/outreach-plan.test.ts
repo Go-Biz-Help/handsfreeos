@@ -640,11 +640,11 @@ describe('the move as it’s sent to a runner (decision 195, step 2)', () => {
   /** HandsFreeOS's clock is 10 minutes ahead of the runner's. */
   const SKEW = 10 * MIN;
 
-  it('decides for Threads, X and Alignable, and answers only a build that asks', () => {
+  it('decides for Threads, X, Alignable and Instagram, and answers only a build that asks', () => {
     // Every network's runner asks now. Threads and X went in first, once a day's plan matched a real day (29 Nov
-    // 2026), and Alignable third, after a full day with those two decided. Instagram, LinkedIn and Facebook each go
-    // in by themselves, after a day with the ones before has gone well.
-    expect(PLAN_DECIDES).toEqual(['threads', 'x', 'alignable']);
+    // 2026), Alignable third, after a full day with those two decided, and Instagram fourth, after Alignable's
+    // first day. LinkedIn and Facebook each go in by themselves, after a day with the ones before has gone well.
+    expect(PLAN_DECIDES).toEqual(['threads', 'x', 'alignable', 'instagram']);
     expect(NEXT_SINCE).toBe('0.156.0');
   });
 
