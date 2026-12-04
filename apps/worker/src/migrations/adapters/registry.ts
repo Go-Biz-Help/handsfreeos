@@ -3,8 +3,10 @@
  * GoHighLevel's plus one line here — and a change anywhere else would mean the seam has leaked.
  */
 import type { CrmSourceAdapter } from '@hfos/core/server';
+import { createActiveCampaignAdapter } from './activecampaign';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
+import { createHousecallProAdapter } from './housecall-pro';
 import { createKeapAdapter } from './keap';
 import { createPipedriveAdapter } from './pipedrive';
 
@@ -33,9 +35,12 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   }
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
+    ['housecall_pro', createHousecallProAdapter()],
     // Keap connects with a key the owner pastes, so it needs nothing from the worker's settings.
     ['keap', createKeapAdapter()],
     ['pipedrive', createPipedriveAdapter()],
+    // A pasted API URL and key, one account each: nothing to configure on the server.
+    ['activecampaign', createActiveCampaignAdapter()],
   ]);
   return { get: (s) => byName.get(s), systems: [...byName.keys()], fake: null };
 }

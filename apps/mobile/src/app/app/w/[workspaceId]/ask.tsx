@@ -9,6 +9,7 @@ import { AssistantComposer } from '@/components/assistant/composer';
 import { ConsentStep } from '@/components/assistant/consent-step';
 import { EmptyChat, MessageRow } from '@/components/assistant/message-list';
 import { NotSetUp } from '@/components/assistant/notices';
+import { useStayAtNewest } from '@/components/assistant/stay-at-newest';
 import { ThreadList } from '@/components/assistant/thread-list';
 import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
@@ -126,11 +127,12 @@ export default function Ask() {
     });
   };
 
-  // A new answer scrolls into view, so what came back is what you see.
+  // The newest message and card stay in view above the box and the keyboard while they're being read.
+  const newest = useStayAtNewest(listRef);
+  // A new question or answer scrolls into view, so what came back is what you see.
   React.useEffect(() => {
-    if (chat.messages.length)
-      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
-  }, [chat.messages.length]);
+    if (chat.messages.length) setTimeout(newest.toEnd, 50);
+  }, [chat.messages.length, newest]);
 
   const isOff = setupIsOff(chat.setup);
   const offWords =
@@ -234,6 +236,7 @@ export default function Ask() {
             contentContainerClassName="px-3.5 pb-3 pt-2"
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
+            {...newest.list}
             initialNumToRender={10}
             windowSize={9}
             testID="assistant-chat"

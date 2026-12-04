@@ -1469,6 +1469,63 @@ describe('made and changed in words', () => {
     expect((await as(owner, 'design.design.list', { search: 'No size' })).designs).toEqual([]);
   });
 
+  it('makes it on the design open in the editor, in its size, keeping what was there', async () => {
+    // A blank one: the made pages are its pages now, in its own size and with its own name.
+    const { designId, name } = await as(owner, 'design.design.create', { sizeKey: 'post' });
+    const made = await as(member, 'design.design.make', {
+      designId,
+      sizeKey: 'flyer',
+      pages: [{ kicker: 'Here’s the truth', headline: 'Most owners don’t use their CRM' }],
+    });
+    expect(made).toMatchObject({
+      designId,
+      name,
+      revision: 2,
+      pages: 1,
+      look: 'bold',
+      onOpen: true,
+      replaced: false,
+    });
+    expect(made.size).toContain('1080 × 1350');
+    const now = await stored(designId);
+    expect(DesignDocSchema.safeParse(now.doc).success).toBe(true);
+    expect(now).toMatchObject({ revision: 2, preview: null, editedBy: member.id });
+    expect(wordsIn(now.doc)).toContain('Most owners don’t use their CRM');
+    expect(await as(owner, 'design.design.get', { designId })).toMatchObject({
+      name,
+      sizeKey: 'post',
+      pages: 1,
+    });
+    // Nothing new on Designs, and a blank page isn't worth an earlier version.
+    expect((await as(owner, 'design.design.list', { search: 'CRM' })).designs).toEqual([]);
+    expect((await as(owner, 'design.version.list', { designId })).versions).toEqual([]);
+    expect(await events(designId, 'design.design.changed')).toEqual([
+      expect.objectContaining({ designId, revision: 2, made: true, pages: 1 }),
+    ]);
+    expect(await events(designId, 'design.design.made')).toEqual([]);
+
+    // One with things on it: they're in Earlier versions, and the answer says they were replaced.
+    const again = await as(owner, 'design.design.make', {
+      designId,
+      pages: [{ headline: 'We do' }, { headline: 'Book a demo' }],
+    });
+    expect(again).toMatchObject({ revision: 3, pages: 2, onOpen: true, replaced: true });
+    expect(wordsIn((await stored(designId)).doc)).toEqual(
+      expect.arrayContaining(['We do', 'Book a demo']),
+    );
+    const { versions } = await as(owner, 'design.version.list', { designId });
+    expect(versions[0]).toMatchObject({ revision: 2, why: 'sitting' });
+    const was = await as(owner, 'design.version.get', { designId, versionId: versions[0].id });
+    expect(wordsIn(was.doc)).toContain('Most owners don’t use their CRM');
+
+    // A design that isn't there is refused, and nothing new is made in its place.
+    expect(
+      await refused(
+        as(owner, 'design.design.make', { designId: randomUUID(), pages: [{ headline: 'Hi' }] }),
+      ),
+    ).toBe('not_found');
+  });
+
   it('changes a design in steps, keeping what it was first', async () => {
     const { designId } = await as(owner, 'design.design.create', { sizeKey: 'square' });
     await as(owner, 'design.design.save', {
@@ -1606,6 +1663,16 @@ describe('another business', () => {
         as(stranger, 'design.template.use', { workspaceId: otherWs, templateId: designId }),
       ),
     ).toBe('not_found');
+    expect(
+      await refused(
+        as(stranger, 'design.design.make', {
+          workspaceId: otherWs,
+          designId,
+          pages: [{ headline: 'Not yours' }],
+        }),
+      ),
+    ).toBe('not_found');
+    expect((await stored(designId)).revision).toBe(1);
     expect((await as(stranger, 'design.design.list', { workspaceId: otherWs })).designs).toEqual(
       [],
     );
