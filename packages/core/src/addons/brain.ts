@@ -1,7 +1,7 @@
 /**
  * Each add-on's own AI (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md, round 3): what it may read and do, the
  * limits it works under, and the short list of what changed since its last look. Core's worker runs every one the same
- * way (apps/worker/src/addons/brain): an add-on writes words in its manifest (`brain`), never a loop.
+ * way (apps/worker/src/addons/brain.ts): an add-on writes words in its manifest (`brain`), never a loop.
  *
  * - **What it may use** is named in its `brain`, and `addonBrainIssues` holds each name to the plan's rules: look-ups
  *   the system may run; work alone only at risk 0–1 (a task, a note, a draft); Yes buttons only at risk 2–3, and only

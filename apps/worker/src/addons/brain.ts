@@ -53,15 +53,15 @@ import {
 } from '@hfos/core/server';
 import { asWorker, rows, sql, type Tx } from '@hfos/db/client';
 import { z } from 'zod';
-import { aiBudget, recordAndChargeAi } from '../../ai/budget';
-import { runToolLoop, toolErrorContent, type ToolLoopAnswer } from '../../ai/tool-loop';
-import type { BusinessPlanner } from '../../attention/jobs';
-import type { EventHandler } from '../../handlers/types';
-import type { JobContext, JobHandler } from '../../jobs';
-import { tenantOf, type TenantScope } from '../../services';
-import { addonActor } from '../context';
-import { scheduleAddonJob } from '../queue';
-import { brainContext, brainSystem, cut, type RecentIdea } from './prompt';
+import { aiBudget, recordAndChargeAi } from '../ai/budget';
+import { runToolLoop, toolErrorContent, type ToolLoopAnswer } from '../ai/tool-loop';
+import type { BusinessPlanner } from '../attention/jobs';
+import type { EventHandler } from '../handlers/types';
+import type { JobContext, JobHandler } from '../jobs';
+import { tenantOf, type TenantScope } from '../services';
+import { addonActor } from './context';
+import { scheduleAddonJob } from './queue';
+import { brainContext, brainSystem, cut, type RecentIdea } from './brain-prompt';
 
 const DAY_MS = 86_400_000;
 /** A morning the worker missed by more than this (it was down) is skipped: the next event or morning looks. */

@@ -30,7 +30,7 @@ Three rules shape the design:
 | The Add-ons page and Home's card        | web: `apps/web/src/components/settings/add-ons/`, `components/home/addon-suggestion.tsx`; phone: `apps/mobile/src/add-ons/`, `components/add-ons/`                                                                                       |
 | Add-ons working together                | `packages/core/src/addons/together.ts` (briefs, `askAddonQuery`, `askAddonCommand`, `addonTeamworkIssues`); each add-on's `ops/brief.ts`                                                                                                 |
 | Ideas from add-ons' AIs                 | `packages/core/src/addons/ideas.ts` (limits, words), `commands/addon-idea.ts`, `queries/addon-idea.ts`; web: `apps/web/src/components/addons/ideas.tsx`, the page `addons/[addonId]/ideas`                                               |
-| An add-on's own AI                      | `packages/core/src/addons/brain.ts` (what a `brain` may name, its limits, what changed); worker: `apps/worker/src/addons/brain/`                                                                                                         |
+| An add-on's own AI                      | `packages/core/src/addons/brain.ts` (what a `brain` may name, its limits, what changed); worker: `apps/worker/src/addons/brain.ts`                                                                                                       |
 | Answering Search everything             | `packages/core/src/search/addon.ts` (what its query takes and answers), `search/server/addons.ts` (running it); `executeQueryWithin` in `kernel/execute.ts`                                                                              |
 | AI tools and `find_capabilities`        | `packages/core/src/addons/ai.ts`, `assistant/tools-addons.ts`; `apps/worker/src/assistant/tools-addons.ts`                                                                                                                               |
 | Worker: reconcile, delivery, guards     | `apps/worker/src/addons/`; the guards in `jobs.ts` and `deliveries.ts`                                                                                                                                                                   |
@@ -309,7 +309,7 @@ Each is registered by one line in an explicit list (`ADDON_CATALOG`, `ADDON_SERV
     inside the daily AI limit, under its own cap (`ai_ideas_daily_cap_cents`, $1 a day, on Settings → Billing &
     Usage). Deleting an add-on's data deletes its ideas.
 - **An add-on's AI** (round 3 of the same plan): an add-on writes words in its manifest (`brain`), and core's worker
-  runs every one the same way (`apps/worker/src/addons/brain`). No real add-on has a `brain` yet (round 6 writes all
+  runs every one the same way (`apps/worker/src/addons/brain.ts`). No real add-on has a `brain` yet (round 6 writes all
   six at once), and staff hold every one until they turn it on.
   - **`brain`**: `job` (a paragraph on what it looks out for), `wakesOn` (events that start a look), `reads` (look-ups
     it may run: its own, what another add-on `shares`, or core's that the system runs; its own brief is always read
