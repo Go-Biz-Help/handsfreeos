@@ -1,5 +1,5 @@
 /**
- * Each add-on's own AI (20261027040800, the add-on teamwork plan, round 3): the read and write rules, asked of the
+ * Each add-on's own AI (20261027040900, the add-on teamwork plan, round 3): the read and write rules, asked of the
  * database rather than trusted.
  *   1. Only staff who manage add-ons turn an add-on's AI on or hold it; everyone signed in, and the worker, read it.
  *   2. An AI's looks are the worker's alone, in the business it's working in: no person sees or writes one.

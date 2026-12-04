@@ -6689,7 +6689,7 @@ export const addonIdeas = app.table('addon_ideas', {
 });
 
 /**
- * One look an add-on's AI took in a business (20261027040800, the add-on teamwork plan, round 3): why it ran, how it
+ * One look an add-on's AI took in a business (20261027040900, the add-on teamwork plan, round 3): why it ran, how it
  * went, what it used and cost. Only the worker reads and writes them.
  */
 export const addonAiLooks = app.table('addon_ai_looks', {
@@ -6789,7 +6789,7 @@ export const addonOverrides = platform.table('addon_overrides', {
   setAt: ts('set_at').notNull().defaultNow(),
 });
 
-/** Whether HandsFreeOS lets an add-on's AI look around and leave ideas (20261027040800). No row, or off: nowhere. */
+/** Whether HandsFreeOS lets an add-on's AI look around and leave ideas (20261027040900). No row, or off: nowhere. */
 export const addonAiSwitches = platform.table('addon_ai_switches', {
   addonId: text('addon_id').primaryKey(),
   aiOn: boolean('ai_on').notNull().default(false),
