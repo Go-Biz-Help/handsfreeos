@@ -91,12 +91,23 @@ beforeAll(async () => {
   ).then((r) => r.output as { workspaceId: string; organizationId: string });
   ws = made.workspaceId;
   org = made.organizationId;
-  for (const { manifest: m } of ADDON_SERVER_MODULES)
+  let position = 900;
+  for (const { manifest: m } of ADDON_SERVER_MODULES) {
     await rows(
       admin(),
       sql`insert into app.addon_installations (workspace_id, addon_id, state, installed_version)
           values (${ws}, ${m.id}, 'enabled', ${m.version})`,
     );
+    // Its kinds of records, as the worker makes them when it's installed.
+    for (const k of m.recordKinds ?? [])
+      await rows(
+        admin(),
+        sql`insert into app.custom_record_types (workspace_id, key, singular, plural, name_label, icon, position,
+              addon_id, write_permission)
+            values (${ws}, ${k.key}, ${k.singular}, ${k.plural}, ${k.nameLabel ?? 'Name'}, ${k.icon ?? 'box'},
+              ${position++}, ${m.id}, ${k.writePermission})`,
+      );
+  }
 }, 60_000);
 
 afterAll(closeTestDbs);
