@@ -17377,6 +17377,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/review_widget.archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a layout of reviews off the business’s website (it stops showing wherever its code was pasted), or put an archived one back.
+         * @description Risk level 2. Requires reviews.manage. Emits review_widget.archived, review_widget.restored.
+         */
+        post: operations["command_review_widget_archive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/review_widget.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a layout of reviews for the business’s own website (Reviews → On your website): a grid, a carousel, a list, a badge or a spotlight. It starts showing every public review, newest first, in the business’s own look, with a Leave a review button; nothing shows on a website until its code is pasted there.
+         * @description Risk level 1. Requires reviews.manage. Emits review_widget.created.
+         */
+        post: operations["command_review_widget_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/review_widget.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a layout of reviews on the business’s website, live at once: its name; its layout; which sources it shows (Google, Facebook, the business’s own page); only reviews with at least so many stars; only ones with words; how many; reviews picked to go first; the Leave a review button; its look (colours, font, corners, light or dark, like a form’s Design tab); and the sites allowed to show it. The average and count beside the reviews always stay the true ones.
+         * @description Risk level 2. Requires reviews.manage. Emits review_widget.updated.
+         */
+        post: operations["command_review_widget_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/review.hide": {
         parameters: {
             query?: never;
@@ -28471,6 +28531,46 @@ export interface paths {
          * @description Requires records.read.
          */
         post: operations["query_review_ask_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/review_widget.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One layout of reviews for the business’s website, with the newest public reviews it could show (hidden ones marked), each source’s true totals for its average and count, and the business’s pages’ name for its code.
+         * @description Requires records.read.
+         */
+        post: operations["query_review_widget_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/review_widget.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reviews → On your website: the layouts of reviews the business has for its own website, newest first, each with its layout, what it shows (sources, at least how many stars, words only, how many, picked ones), its look and the sites allowed to show it; archived ones carry when.
+         * @description Requires records.read.
+         */
+        post: operations["query_review_widget_list"];
         delete?: never;
         options?: never;
         head?: never;
@@ -73667,6 +73767,212 @@ export interface operations {
             };
         };
     };
+    command_review_widget_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default true */
+                    archived?: boolean;
+                    /** Format: uuid */
+                    widgetId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        widgetId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_review_widget_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @default grid
+                     * @enum {string}
+                     */
+                    layout?: "grid" | "carousel" | "list" | "badge" | "spotlight";
+                    /** @default Reviews on my website */
+                    name?: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        widgetId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_review_widget_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    /** @default {} */
+                    settings?: {
+                        design?: {
+                            /**
+                             * @default left
+                             * @enum {string}
+                             */
+                            align?: "left" | "center";
+                            /** @default null */
+                            backdrop?: {
+                                height: number;
+                                path: string;
+                                width: number;
+                            } | null;
+                            /** @default {} */
+                            button?: {
+                                /** @default true */
+                                fullWidth?: boolean;
+                                /**
+                                 * @default filled
+                                 * @enum {string}
+                                 */
+                                style?: "filled" | "outline";
+                            };
+                            /** @default {} */
+                            colors?: {
+                                /** @default null */
+                                background?: string | null;
+                                /** @default null */
+                                button?: string | null;
+                                /** @default null */
+                                buttonText?: string | null;
+                                /** @default null */
+                                error?: string | null;
+                                /** @default null */
+                                field?: string | null;
+                                /** @default null */
+                                fieldBorder?: string | null;
+                                /** @default null */
+                                text?: string | null;
+                            };
+                            /** @default null */
+                            corners?: ("square" | "slight" | "round") | null;
+                            /** @default null */
+                            cover?: {
+                                height: number;
+                                path: string;
+                                width: number;
+                            } | null;
+                            /**
+                             * @default boxed
+                             * @enum {string}
+                             */
+                            fields?: "boxed" | "filled" | "underline";
+                            /** @default null */
+                            font?: string | null;
+                            /**
+                             * @default above
+                             * @enum {string}
+                             */
+                            labels?: "above" | "inside";
+                            /** @default null */
+                            matched?: {
+                                /** Format: date-time */
+                                at: string;
+                                site: string;
+                            } | null;
+                            /**
+                             * @default light
+                             * @enum {string}
+                             */
+                            scheme?: "light" | "dark";
+                            /** @default false */
+                            showLogo?: boolean;
+                            /** @default true */
+                            showTitle?: boolean;
+                            /**
+                             * @default normal
+                             * @enum {string}
+                             */
+                            spacing?: "compact" | "normal" | "roomy";
+                            /**
+                             * @default medium
+                             * @enum {string}
+                             */
+                            textSize?: "small" | "medium" | "large";
+                            /**
+                             * @default medium
+                             * @enum {string}
+                             */
+                            width?: "narrow" | "medium" | "wide" | "full";
+                        } | null;
+                        embedOrigins?: string[];
+                        /** @enum {string} */
+                        layout?: "grid" | "carousel" | "list" | "badge" | "spotlight";
+                        leaveReview?: boolean;
+                        maxCount?: number;
+                        minStars?: number;
+                        pinned?: string[];
+                        sources?: ("google" | "facebook" | "own")[];
+                        wordsOnly?: boolean;
+                    };
+                    /** Format: uuid */
+                    widgetId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        widgetId: string;
+                    };
+                };
+            };
+        };
+    };
     command_review_hide: {
         parameters: {
             query?: never;
@@ -116426,6 +116732,299 @@ export interface operations {
                             on: boolean;
                             reminder: boolean;
                         };
+                    };
+                };
+            };
+        };
+    };
+    query_review_widget_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    widgetId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        candidates: {
+                            authorName: string | null;
+                            authorPhotoUrl: string | null;
+                            body: string | null;
+                            hidden: boolean;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            postedAt: string;
+                            /** @enum {string} */
+                            provider: "google" | "facebook" | "own";
+                            rating: number | null;
+                            replyBody: string | null;
+                            sentiment: ("positive" | "negative") | null;
+                            url: string | null;
+                        }[];
+                        site: string | null;
+                        totals: {
+                            [key: string]: {
+                                notRecommended: number;
+                                recommended: number;
+                                starred: number;
+                                starSum: number;
+                            };
+                        };
+                        widget: {
+                            archivedAt: string | null;
+                            design: {
+                                /**
+                                 * @default left
+                                 * @enum {string}
+                                 */
+                                align: "left" | "center";
+                                /** @default null */
+                                backdrop: {
+                                    height: number;
+                                    path: string;
+                                    width: number;
+                                } | null;
+                                button: {
+                                    /** @default true */
+                                    fullWidth: boolean;
+                                    /**
+                                     * @default filled
+                                     * @enum {string}
+                                     */
+                                    style: "filled" | "outline";
+                                };
+                                colors: {
+                                    /** @default null */
+                                    background: string | null;
+                                    /** @default null */
+                                    button: string | null;
+                                    /** @default null */
+                                    buttonText: string | null;
+                                    /** @default null */
+                                    error: string | null;
+                                    /** @default null */
+                                    field: string | null;
+                                    /** @default null */
+                                    fieldBorder: string | null;
+                                    /** @default null */
+                                    text: string | null;
+                                };
+                                /** @default null */
+                                corners: ("square" | "slight" | "round") | null;
+                                /** @default null */
+                                cover: {
+                                    height: number;
+                                    path: string;
+                                    width: number;
+                                } | null;
+                                /**
+                                 * @default boxed
+                                 * @enum {string}
+                                 */
+                                fields: "boxed" | "filled" | "underline";
+                                /** @default null */
+                                font: string | null;
+                                /**
+                                 * @default above
+                                 * @enum {string}
+                                 */
+                                labels: "above" | "inside";
+                                /** @default null */
+                                matched: {
+                                    /** Format: date-time */
+                                    at: string;
+                                    site: string;
+                                } | null;
+                                /**
+                                 * @default light
+                                 * @enum {string}
+                                 */
+                                scheme: "light" | "dark";
+                                /** @default false */
+                                showLogo: boolean;
+                                /** @default true */
+                                showTitle: boolean;
+                                /**
+                                 * @default normal
+                                 * @enum {string}
+                                 */
+                                spacing: "compact" | "normal" | "roomy";
+                                /**
+                                 * @default medium
+                                 * @enum {string}
+                                 */
+                                textSize: "small" | "medium" | "large";
+                                /**
+                                 * @default medium
+                                 * @enum {string}
+                                 */
+                                width: "narrow" | "medium" | "wide" | "full";
+                            } | null;
+                            embedOrigins: string[];
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            layout: "grid" | "carousel" | "list" | "badge" | "spotlight";
+                            leaveReview: boolean;
+                            maxCount: number;
+                            minStars: number;
+                            name: string;
+                            pinned: string[];
+                            sources: ("google" | "facebook" | "own")[];
+                            /** Format: date-time */
+                            updatedAt: string;
+                            wordsOnly: boolean;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    query_review_widget_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        widgets: {
+                            archivedAt: string | null;
+                            design: {
+                                /**
+                                 * @default left
+                                 * @enum {string}
+                                 */
+                                align: "left" | "center";
+                                /** @default null */
+                                backdrop: {
+                                    height: number;
+                                    path: string;
+                                    width: number;
+                                } | null;
+                                button: {
+                                    /** @default true */
+                                    fullWidth: boolean;
+                                    /**
+                                     * @default filled
+                                     * @enum {string}
+                                     */
+                                    style: "filled" | "outline";
+                                };
+                                colors: {
+                                    /** @default null */
+                                    background: string | null;
+                                    /** @default null */
+                                    button: string | null;
+                                    /** @default null */
+                                    buttonText: string | null;
+                                    /** @default null */
+                                    error: string | null;
+                                    /** @default null */
+                                    field: string | null;
+                                    /** @default null */
+                                    fieldBorder: string | null;
+                                    /** @default null */
+                                    text: string | null;
+                                };
+                                /** @default null */
+                                corners: ("square" | "slight" | "round") | null;
+                                /** @default null */
+                                cover: {
+                                    height: number;
+                                    path: string;
+                                    width: number;
+                                } | null;
+                                /**
+                                 * @default boxed
+                                 * @enum {string}
+                                 */
+                                fields: "boxed" | "filled" | "underline";
+                                /** @default null */
+                                font: string | null;
+                                /**
+                                 * @default above
+                                 * @enum {string}
+                                 */
+                                labels: "above" | "inside";
+                                /** @default null */
+                                matched: {
+                                    /** Format: date-time */
+                                    at: string;
+                                    site: string;
+                                } | null;
+                                /**
+                                 * @default light
+                                 * @enum {string}
+                                 */
+                                scheme: "light" | "dark";
+                                /** @default false */
+                                showLogo: boolean;
+                                /** @default true */
+                                showTitle: boolean;
+                                /**
+                                 * @default normal
+                                 * @enum {string}
+                                 */
+                                spacing: "compact" | "normal" | "roomy";
+                                /**
+                                 * @default medium
+                                 * @enum {string}
+                                 */
+                                textSize: "small" | "medium" | "large";
+                                /**
+                                 * @default medium
+                                 * @enum {string}
+                                 */
+                                width: "narrow" | "medium" | "wide" | "full";
+                            } | null;
+                            embedOrigins: string[];
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            layout: "grid" | "carousel" | "list" | "badge" | "spotlight";
+                            leaveReview: boolean;
+                            maxCount: number;
+                            minStars: number;
+                            name: string;
+                            pinned: string[];
+                            sources: ("google" | "facebook" | "own")[];
+                            /** Format: date-time */
+                            updatedAt: string;
+                            wordsOnly: boolean;
+                        }[];
                     };
                 };
             };

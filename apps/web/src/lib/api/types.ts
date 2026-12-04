@@ -337,6 +337,10 @@ export type ReviewRow = ReviewListOut['reviews'][number];
 export type ReviewConnectionRow = ReviewListOut['connections'][number];
 export type ReviewAskGetOut = Ok<'/v1/queries/review_ask.get'>;
 export type ReviewAskRow = ReviewAskGetOut['recent'][number];
+/** Reviews → On your website (the reviews plan, part 4). */
+export type ReviewWidgetRowOut = Ok<'/v1/queries/review_widget.list'>['widgets'][number];
+export type ReviewWidgetGetOut = Ok<'/v1/queries/review_widget.get'>;
+export type ReviewWidgetCandidate = ReviewWidgetGetOut['candidates'][number];
 
 // Automations 5: outreach campaigns
 export type CampaignList = Ok<'/v1/queries/campaign.list'>;

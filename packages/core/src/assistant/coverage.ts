@@ -232,6 +232,22 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
     about:
       'Asks one customer for a review now, as Ask for a review on their page does: a text, or an email when they can’t get texts, with their own link to the business’s review page. Refused while one is waiting for them, or when one went in the last 3 days.',
   },
+  // Hide from my website on a review on the business's own page (the reviews plan, part 4).
+  'review.hide': {
+    about:
+      'Only a review written on the business’s own review page (from read_review_list, provider own); Google’s and Facebook’s stay there. reason is spam, rude, not_about_us, private_info or not_a_customer. Never to hide an honest bad review: that breaks the FTC’s rules, so say so instead. A rude one, or one with private details, still counts in the average.',
+  },
+  'review.show': {},
+  // Reviews → On your website: layouts of reviews for the business's own site (the reviews plan, part 4).
+  'review_widget.create': {
+    about:
+      'Makes a layout that starts with every public review, newest first, in the business’s look, with a Leave a review button. layout is grid, carousel, list, spotlight or badge. Nothing shows on a website until its code is pasted there and the site is listed (review_widget.update’s embedOrigins).',
+  },
+  'review_widget.update': {
+    about:
+      'Read read_review_widget_get first. Pass only the settings to change. sources are google, facebook and own (at least one). minStars 1 to 5 shows only reviews with at least that many stars (a Facebook recommendation passes); the average and count shown always stay every review’s. maxCount 1 to 50. pinned are review ids to show first, in order. design is a form’s design (scheme, colors, font, textSize, corners, spacing, button), null for the business’s look; pass the whole design. embedOrigins are the sites allowed to show it, like acme.com. Live on the website at once.',
+  },
+  'review_widget.archive': {},
   // ---- Ideas ----
   'idea.edit': {
     offeredTo: 'assistant.use',

@@ -16,7 +16,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * leaves any system, this one included, takes none of them away. This screen reads them from where they live and
  * gives somewhere to answer. Reviews written on the business's own review page (/r/<site>) are kept here, beside
  * anything a customer told it privately (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 1). Ask for reviews sends
- * customers their own link to it after a job, a payment, an order or a deal (part 2).
+ * customers their own link to it after a job, a payment, an order or a deal (part 2). On your website puts them on the
+ * business's own site, in layouts it designs (part 4).
  */
 export default async function ReviewsPage({
   params,
@@ -33,13 +34,15 @@ export default async function ReviewsPage({
   const got = await getWorkspace(workspaceId);
   const canManage = can(got.workspace.permissions, 'reviews.manage');
   const canEditLink = can(got.workspace.permissions, 'workspace.update');
-  const [listed, askedFor, brandedOrigin] = await Promise.all([
+  const [listed, askedFor, widgetsRes, brandedOrigin] = await Promise.all([
     api.POST('/v1/queries/review.list', { body: { workspaceId } }),
     api.POST('/v1/queries/review_ask.get', { body: { workspaceId } }),
+    api.POST('/v1/queries/review_widget.list', { body: { workspaceId } }),
     brandedOriginFor(api, workspaceId),
   ]);
   const list = unwrapPage(listed);
   const asks = unwrapPage(askedFor);
+  const { widgets } = unwrapPage(widgetsRes);
   return (
     <>
       <PageHeader
@@ -55,6 +58,7 @@ export default async function ReviewsPage({
         opened={opened}
         page={list.page}
         asks={asks}
+        widgets={widgets}
         brandedOrigin={brandedOrigin}
         canEditLink={canEditLink}
       />

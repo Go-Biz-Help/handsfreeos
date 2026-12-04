@@ -22,7 +22,8 @@
     "apps/web/src/app/app/w/[workspaceId]/forms/chats/[widgetId]/page.tsx": "a65c88548632",
     "apps/web/src/app/app/w/[workspaceId]/forms/chats/new/page.tsx": "91514aae21d7",
     "apps/web/src/app/app/w/[workspaceId]/forms/page.tsx": "53e21d6e66d4",
-    "apps/web/src/app/app/w/[workspaceId]/reviews/page.tsx": "63006759ba28",
+    "apps/web/src/app/app/w/[workspaceId]/reviews/page.tsx": "f44f6cb4bed0",
+    "apps/web/src/app/app/w/[workspaceId]/reviews/website/[widgetId]/page.tsx": "0171ad8283b4",
     "apps/web/src/app/r/[site]/[key]/page.tsx": "83ae22a2e58b",
     "apps/web/src/app/r/[site]/error.tsx": "10427eb8e5f6",
     "apps/web/src/app/r/[site]/page.tsx": "366a0c021296",
@@ -71,9 +72,12 @@
     "apps/web/src/components/look/popup-embed.tsx": "fd00c665e31f",
     "apps/web/src/components/reviews/public-review-page.tsx": "1428e58db0ce",
     "apps/web/src/components/reviews/public-review.tsx": "cdff4a9d0e4e",
-    "apps/web/src/components/reviews/review-ask-card.tsx": "22144bc20062",
+    "apps/web/src/components/reviews/review-ask-card.tsx": "1197f28b090f",
     "apps/web/src/components/reviews/review-page-card.tsx": "8aa1d0859858",
-    "apps/web/src/components/reviews/reviews-board.tsx": "94c5f44b3552",
+    "apps/web/src/components/reviews/review-website-card.tsx": "8bf23c0ba9f8",
+    "apps/web/src/components/reviews/review-widget-editor.tsx": "4ea671feaf58",
+    "apps/web/src/components/reviews/review-widget-view.tsx": "61d290971bef",
+    "apps/web/src/components/reviews/reviews-board.tsx": "dadb28798380",
     "apps/web/src/components/settings/chat-design.tsx": "10730dd0988d",
     "apps/web/src/components/settings/chat-install.tsx": "000b8ddf3f39",
     "apps/web/src/components/settings/chat-look-parts.tsx": "dbb4fe6a8659",
@@ -790,126 +794,126 @@
     {
       "path": "Reviews → Google / Facebook card: the Profile or Page name, or what it reads",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:163",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:192",
       "covered": "yes",
       "by": "list_reviews connected place, name"
     },
     {
       "path": "Reviews → Google / Facebook card: Connected or Sign in again",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:159",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:188",
       "covered": "yes",
       "by": "list_reviews connected status"
     },
     {
       "path": "Reviews → Google / Facebook card: what went wrong (last error)",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:168",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:197",
       "covered": "yes",
       "by": "list_reviews connected problem"
     },
     {
       "path": "Reviews → Google / Facebook card: Connect",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:227",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:256",
       "covered": "person",
       "by": "review_connection.connect: signing in to Google or Facebook (NEVER list)"
     },
     {
       "path": "Reviews → Google / Facebook card: Read again now",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:177",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:206",
       "covered": "yes",
       "by": "list_reviews connectionId, then do_review_connection_sync_now"
     },
     {
       "path": "Reviews → Google / Facebook card: Disconnect, and its confirm",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:197",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:226",
       "covered": "yes",
       "by": "list_reviews connectionId, then do_review_connection_disconnect on a Confirm card"
     },
     {
       "path": "Reviews → summary: average stars (public reviews; private feedback left out)",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:244",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:273",
       "covered": "yes",
       "by": "list_reviews summary averageStars"
     },
     {
       "path": "Reviews → summary: N recommend you, M do not",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:249",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:278",
       "covered": "yes",
       "by": "list_reviews summary recommend, doNotRecommend"
     },
     {
       "path": "Reviews → summary: N in total",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:253",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:282",
       "covered": "yes",
       "by": "list_reviews summary reviews"
     },
     {
       "path": "Reviews → N unanswered (show only those)",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:260",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:289",
       "covered": "yes",
       "by": "list_reviews unansweredOnly; summary unanswered"
     },
     {
       "path": "Reviews → N told you privately (show only those)",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:268",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:297",
       "covered": "yes",
       "by": "list_reviews privateOnly; summary toldPrivately"
     },
     {
       "path": "Reviews → empty: connect first / every one has an answer / nothing yet",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:280",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:309",
       "covered": "yes",
       "by": "list_reviews note, summary"
     },
     {
       "path": "Reviews → each review: who, stars or recommends / does not, Google, Facebook or Your page, date, what they wrote",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:297",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:326",
       "covered": "yes",
       "by": "list_reviews by, verdict, on, posted, wrote"
     },
     {
       "path": "Reviews → each review told privately: Told you privately",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:311",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:340",
       "covered": "yes",
       "by": "list_reviews toldPrivately, verdict"
     },
     {
       "path": "Reviews → each review told privately: their phone and email",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:324",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:359",
       "covered": "yes",
       "by": "list_reviews getBackTo"
     },
     {
       "path": "Reviews → each review: Your answer",
       "kind": "see",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:350",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:385",
       "covered": "yes",
       "by": "list_reviews answer"
     },
     {
       "path": "Reviews → each Google or own-page review: Answer → write an answer → Answer / Cancel",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:372",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:407",
       "covered": "yes",
       "by": "answer_review reviewId, answer (refused for one told privately)"
     },
     {
       "path": "Reviews → each Facebook review: Answer on Facebook (link)",
       "kind": "do",
-      "file": "apps/web/src/components/reviews/reviews-board.tsx:388",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:423",
       "covered": "yes",
       "by": "list_reviews answerOnFacebook (the review’s link)"
     },
@@ -961,6 +965,216 @@
       "file": "apps/web/src/components/reviews/public-review.tsx:201",
       "covered": "person",
       "by": "the customer’s own signed-out page"
+    },
+    {
+      "path": "Reviews → On your website: each layout, its name, layout and site; opens it",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-website-card.tsx:119",
+      "covered": "yes",
+      "by": "read_review_widget_list widgets (name, layout, embedOrigins, archivedAt)"
+    },
+    {
+      "path": "Reviews → On your website: New layout",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-website-card.tsx:105",
+      "covered": "yes",
+      "by": "do_review_widget_create on a Confirm card"
+    },
+    {
+      "path": "Reviews → On your website: Show the ones taken down",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-website-card.tsx:141",
+      "covered": "yes",
+      "by": "read_review_widget_list archivedAt"
+    },
+    {
+      "path": "Reviews → On your website: Put back",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-website-card.tsx:155",
+      "covered": "yes",
+      "by": "do_review_widget_archive archived false"
+    },
+    {
+      "path": "Reviews → On your website → a layout: its name at the top, and Reviews to go back",
+      "kind": "see",
+      "file": "apps/web/src/app/app/w/[workspaceId]/reviews/website/[widgetId]/page.tsx:45",
+      "covered": "yes",
+      "by": "read_review_widget_get widget name"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Name",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:279",
+      "covered": "yes",
+      "by": "do_review_widget_update name"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Layout (Grid, Carousel, List, Spotlight, Badge)",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:295",
+      "covered": "yes",
+      "by": "do_review_widget_update settings.layout"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Which reviews, From Google, Facebook, Your review page",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:330",
+      "covered": "yes",
+      "by": "do_review_widget_update settings.sources"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Stars (any to 5 only)",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:343",
+      "covered": "yes",
+      "by": "do_review_widget_update settings.minStars"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Only reviews with words",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:357",
+      "covered": "yes",
+      "by": "do_review_widget_update settings.wordsOnly"
+    },
+    {
+      "path": "Reviews → On your website → a layout: How many at most",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:366",
+      "covered": "yes",
+      "by": "do_review_widget_update settings.maxCount"
+    },
+    {
+      "path": "Reviews → On your website → a layout: the average and count are always every review’s",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:376",
+      "covered": "yes",
+      "by": "places map Reviews notHere; read_review_widget_get totals"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Go first, Put first, Move up and the cross",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:382",
+      "covered": "yes",
+      "by": "do_review_widget_update settings.pinned; read_review_widget_get candidates"
+    },
+    {
+      "path": "Reviews → On your website → a layout: a review hidden from the website can’t go first",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:443",
+      "covered": "yes",
+      "by": "read_review_widget_get candidates hidden"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Button, Leave a review",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:470",
+      "covered": "yes",
+      "by": "do_review_widget_update settings.leaveReview"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Match my website",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:477",
+      "covered": "partly",
+      "by": "do_review_widget_update settings.design with colours and a font picked by hand; reading a site's look is the person's (the worker's /v1/reviews/website-style, as a form's Design tab)"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Colours (Light or Dark, Buttons, Words on buttons, Background, Words, Cards, Card edges)",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:485",
+      "covered": "yes",
+      "by": "do_review_widget_update settings.design scheme and colors"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Font and shape (Font, Text size, Corners, Space between parts, Button style)",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:510",
+      "covered": "yes",
+      "by": "do_review_widget_update settings.design font, textSize, corners, spacing, button"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Start over from your brand kit",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:575",
+      "covered": "yes",
+      "by": "do_review_widget_update settings.design null"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Add to your site, Sites allowed to show it",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:595",
+      "covered": "yes",
+      "by": "do_review_widget_update settings.embedOrigins"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Copy the code",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:599",
+      "covered": "yes",
+      "by": "read_review_widget_get site; the code is the layout’s page in an iframe with /embed/v1/reviews.js"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Open it on its own",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:612",
+      "covered": "yes",
+      "by": "read_review_widget_get site and widget id (/r/<site>/w/<id>)"
+    },
+    {
+      "path": "Reviews → On your website → a layout: no web address yet → Settings → Calendars → Booking site",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:617",
+      "covered": "yes",
+      "by": "read_review_widget_get site null; the booking site's name is set with the booking site tools"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Take it off my website",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:630",
+      "covered": "yes",
+      "by": "do_review_widget_archive on a Confirm card"
+    },
+    {
+      "path": "Reviews → On your website → a layout: the preview, On your website or On a white page, Computer or Phone",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:645",
+      "covered": "yes",
+      "by": "read_review_widget_get candidates and totals; nothing to change"
+    },
+    {
+      "path": "Reviews → On your website → a layout: the preview, drawn as the website shows it (the average and count, what it’s filtered to, the cards, the arrows, Leave a review)",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/review-widget-view.tsx:232",
+      "covered": "yes",
+      "by": "read_review_widget_get candidates and totals, worked out by core's pickWidgetReviews and widgetSummaryOf"
+    },
+    {
+      "path": "Reviews → On your website → a layout: Save",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/review-widget-editor.tsx:717",
+      "covered": "yes",
+      "by": "do_review_widget_update"
+    },
+    {
+      "path": "Reviews → a review on your own page: Hidden from your website, with why",
+      "kind": "see",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:350",
+      "covered": "yes",
+      "by": "list_reviews hiddenAt, hiddenReason"
+    },
+    {
+      "path": "Reviews → a review on your own page: Hide from my website, Why hide it?, Hide it",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:516",
+      "covered": "yes",
+      "by": "do_review_hide reason on a Confirm card"
+    },
+    {
+      "path": "Reviews → a hidden review: Show on my website",
+      "kind": "do",
+      "file": "apps/web/src/components/reviews/reviews-board.tsx:452",
+      "covered": "yes",
+      "by": "do_review_show"
     },
     {
       "path": "Forms → New form",

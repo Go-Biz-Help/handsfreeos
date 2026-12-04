@@ -4,7 +4,8 @@
  * (look/style.ts). Nothing is kept here: the editor puts it in the form's draft (or the calendar's unsaved
  * settings) as an edit, to check and change before publishing or saving.
  *
- * Signed in, with forms.manage in the business (calendars.manage for a calendar's, channels.manage for a website chat's). The site is the one asked for, else the business's own website
+ * Signed in, with forms.manage in the business (calendars.manage for a calendar's, reviews.manage for a layout of reviews,
+ * channels.manage for a website chat's). The site is the one asked for, else the business's own website
  * (Settings → Workspace). Every request goes through deps.fetchUrl: https only, never a private address.
  */
 import rateLimit from '@fastify/rate-limit';
@@ -71,6 +72,18 @@ export async function registerWebsiteStyleRoutes(
         await requirePermission(deps, actor.userId, body.workspaceId, 'calendars.manage');
         const url = await siteToRead(deps, body.workspaceId, body.site);
         return websiteDesign(deps, url, 'the calendar’s Design section');
+      },
+    );
+    // A layout of reviews for the business's website (Reviews → On your website): its look, like a calendar's.
+    scoped.post(
+      '/v1/reviews/website-style',
+      { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } },
+      async (req) => {
+        const actor = await authenticate(deps, req);
+        const body = parseBody(Body, req.body);
+        await requirePermission(deps, actor.userId, body.workspaceId, 'reviews.manage');
+        const url = await siteToRead(deps, body.workspaceId, body.site);
+        return websiteDesign(deps, url, 'the layout’s page');
       },
     );
     // The brand kit (Settings → Workspace): its colour, font and corners from the site, which the screen then keeps

@@ -1,6 +1,21 @@
 'use client';
-import { REVIEW_SOURCE_LABEL } from '@hfos/core';
-import { Lock, Mail, Phone, RefreshCw, Star, ThumbsDown, ThumbsUp, Unplug } from 'lucide-react';
+import {
+  REVIEW_HIDDEN_REASON_WORDS,
+  REVIEW_SOURCE_LABEL,
+  reviewHiddenReason,
+  type ReviewHiddenReasonName,
+} from '@hfos/core';
+import {
+  EyeOff,
+  Lock,
+  Mail,
+  Phone,
+  RefreshCw,
+  Star,
+  ThumbsDown,
+  ThumbsUp,
+  Unplug,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
@@ -12,10 +27,16 @@ import { Textarea } from '@/components/ui/textarea';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { publicEnv } from '@/lib/env';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
-import type { ReviewAskGetOut, ReviewConnectionRow, ReviewRow } from '@/lib/api/types';
+import type {
+  ReviewAskGetOut,
+  ReviewConnectionRow,
+  ReviewRow,
+  ReviewWidgetRowOut,
+} from '@/lib/api/types';
 import { useRingItem } from '@/lib/ring-item';
 import { ReviewAskCard } from './review-ask-card';
 import { ReviewPageCard } from './review-page-card';
+import { ReviewWebsiteCard } from './review-website-card';
 
 const PROVIDER_LABEL = REVIEW_SOURCE_LABEL;
 
@@ -46,6 +67,7 @@ export function ReviewsBoard({
   summary,
   page,
   asks = null,
+  widgets = null,
   brandedOrigin = null,
   canManage,
   canEditLink = false,
@@ -66,6 +88,8 @@ export function ReviewsBoard({
   page: { site: string; googleLink: string | null } | null;
   /** Ask for reviews: its settings, the last 30 days and the newest asks. Null where it isn't loaded (the demo). */
   asks?: ReviewAskGetOut | null;
+  /** On your website: the layouts of reviews for the business's site. Null where they aren't loaded (the demo). */
+  widgets?: readonly ReviewWidgetRowOut[] | null;
   /** Their own domain when one is serving (M17). */
   brandedOrigin?: string | null;
   canManage: boolean;
@@ -80,6 +104,8 @@ export function ReviewsBoard({
   useLiveRefresh(['review', 'review_connection']);
   const [busy, setBusy] = useState<string | null>(null);
   const [answering, setAnswering] = useState<string | null>(null);
+  const [hiding, setHiding] = useState<string | null>(null);
+  const [why, setWhy] = useState<ReviewHiddenReasonName>('spam');
   const [show, setShow] = useState<'all' | 'unanswered' | 'private'>('all');
 
   async function call(key: string, fn: () => Promise<unknown>, ok: string) {
@@ -150,6 +176,9 @@ export function ReviewsBoard({
         canEditLink={canEditLink}
       />
       {asks ? <ReviewAskCard workspaceId={workspaceId} asks={asks} canManage={canManage} /> : null}
+      {widgets ? (
+        <ReviewWebsiteCard workspaceId={workspaceId} widgets={widgets} canManage={canManage} />
+      ) : null}
       <div className="flex flex-wrap gap-3">
         {(['google', 'facebook'] as const).map((provider) => {
           const c = live.find((x) => x.provider === provider);
@@ -317,6 +346,12 @@ export function ReviewsBoard({
                 <Lock className="size-3" aria-hidden /> Told you privately
               </Badge>
             )}
+            {review.hiddenAt ? (
+              <Badge variant="gray" data-testid="review-hidden">
+                <EyeOff className="size-3" aria-hidden /> Hidden from your website
+                {review.hiddenReason ? ` · ${REVIEW_HIDDEN_REASON_WORDS[review.hiddenReason]}` : ''}
+              </Badge>
+            ) : null}
             <span className="text-[12px] text-text-2">
               {new Date(review.postedAt).toLocaleDateString()}
             </span>
@@ -394,6 +429,97 @@ export function ReviewsBoard({
               </a>
             )
           )}
+
+          {/* Only a review on the business's own page can be kept off its website, and only with a reason. */}
+          {canManage && review.provider === 'own' && review.shared ? (
+            review.hiddenAt ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy === `show-${review.id}`}
+                onClick={() =>
+                  void call(
+                    `show-${review.id}`,
+                    async () =>
+                      unwrap(
+                        await apiBrowser().POST('/v1/commands/review.show', {
+                          body: { workspaceId, reviewId: review.id },
+                        }),
+                      ),
+                    'It shows on your website again.',
+                  )
+                }
+                data-testid="review-show"
+              >
+                Show on my website
+              </Button>
+            ) : hiding === review.id ? (
+              <form
+                className="space-y-2 rounded-lg border border-border p-2.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void call(
+                    `hide-${review.id}`,
+                    async () =>
+                      unwrap(
+                        await apiBrowser().POST('/v1/commands/review.hide', {
+                          body: { workspaceId, reviewId: review.id, reason: why },
+                        }),
+                      ),
+                    'Hidden from your website. It stays here.',
+                  ).then(() => setHiding(null));
+                }}
+                data-testid="review-hide-form"
+              >
+                <label className="block text-[13px] font-medium" htmlFor={`why-${review.id}`}>
+                  Why hide it?
+                </label>
+                <select
+                  id={`why-${review.id}`}
+                  value={why}
+                  onChange={(e) => setWhy(e.target.value as ReviewHiddenReasonName)}
+                  className="h-9 w-full rounded-control border border-border-strong bg-card px-2.5 text-sm"
+                  data-testid="review-hide-reason"
+                >
+                  {reviewHiddenReason.options.map((r) => (
+                    <option key={r} value={r}>
+                      {REVIEW_HIDDEN_REASON_WORDS[r]}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[12px] text-text-3">
+                  An honest bad review stays up: hiding one for being bad breaks the FTC’s rules. A
+                  rude one still counts in your average.
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={busy === `hide-${review.id}`}
+                    data-testid="review-hide-confirm"
+                  >
+                    Hide it
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setHiding(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setWhy('spam');
+                  setHiding(review.id);
+                }}
+                data-testid="review-hide"
+              >
+                <EyeOff className="size-3.5" aria-hidden />
+                Hide from my website
+              </Button>
+            )
+          ) : null}
         </Card>
       ))}
     </div>

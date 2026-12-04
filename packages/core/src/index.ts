@@ -28,6 +28,7 @@ export * from './meetings/leads';
 export * from './reviews/words';
 export * from './reviews/asks';
 export * from './reviews/google-link';
+export * from './reviews/widgets';
 export * from './schemas/index';
 export { slugify } from './slug';
 export const CORE_VERSION = '0.1.0';

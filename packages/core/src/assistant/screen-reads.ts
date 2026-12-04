@@ -108,6 +108,9 @@ export const SCREEN_READS = [
   'registration.review.get',
   // Reviews → Ask for reviews: its settings, the last 30 days and the newest asks (the reviews plan, part 2).
   'review_ask.get',
+  // Reviews → On your website: the layouts, and one with the reviews it could show (the reviews plan, part 4).
+  'review_widget.list',
+  'review_widget.get',
   'safety.alert',
   'safety.mine',
   'schedule.team',

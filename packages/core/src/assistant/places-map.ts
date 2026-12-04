@@ -876,15 +876,18 @@ export const APP_PLACES: readonly AppPlace[] = [
   },
   {
     label: 'Reviews',
-    what: 'Reviews from the business’s own review page, Google and Facebook, what customers told it privately, answering them, and asking customers for reviews on their own',
+    what: 'Reviews from the business’s own review page, Google and Facebook, what customers told it privately, answering them, asking customers for reviews on their own, and showing reviews on the business’s own website',
     where: ['Reviews'],
     onScreen: [
       'Your review page: its link with Copy and Open, and a QR code to download (the link is set by the booking site’s name in Settings → Calendars → Booking site; Google shows on it once Google is connected here, or Review link is set in Settings → Workspace, which wins)',
       'Ask for reviews: a switch that turns it on; Ask after (a job or appointment marked done, an invoice paid, an order done, a deal won); When (1 hour to 3 days later); Remind them once, 3 days later; how many were sent, opened and turned into a review in the last 30 days; and the newest asks, each with who, what it came after and how it went',
+      'On your website: each layout of reviews for the business’s site (its name, Grid, Carousel, List, Spotlight or Badge, and which site it’s on), New layout, and Show the ones taken down with Put back',
+      'A layout opens its own page: Name; Layout; Which reviews (From Google, Facebook and Your review page; Stars, from any to 5 only; Only reviews with words; How many at most); Go first (Put first on a review, Move up, and the cross to take it off); Button (Leave a review); Colours (Light or Dark, Buttons, Words on buttons, Background, Words, Cards, Card edges); Font and shape (Font, Text size, Corners, Space between parts, Button style, Start over from your brand kit); Add to your site (Sites allowed to show it, Copy the code, Open it on its own); Take it off my website; and a preview beside, On your website or On a white page, Computer or Phone, with Save under it',
       'Google and Facebook: Connect; once connected, Read again (the refresh button) and Disconnect (the unplug button), and a red line when reviews stopped coming in',
       'Sign in again is a red badge, not a button: press Disconnect, then Connect',
       'Average stars, a filter for the unanswered ones, and one for what customers told you privately',
       'Each review: Answer (a Facebook review has Answer on Facebook instead); one told privately is marked Told you privately, with their phone and email to get back to them',
+      'A review on your own page: Hide from my website, with Why hide it? (Spam, Rude or offensive, Not about this business, Has someone’s private details, Not a real customer) and Hide it; a hidden one is marked Hidden from your website, with Show on my website',
     ],
     howTo: [
       'Get reviews on your own page: Reviews, Copy the link under Your review page (or download its QR code) and send it to customers',
@@ -893,6 +896,9 @@ export const APP_PLACES: readonly AppPlace[] = [
       'Ask customers for reviews on their own: Reviews, turn on the switch on Ask for reviews, then tick what to ask after and pick When',
       'Ask one customer now: open them in Customers, press ⋯, then Ask for a review',
       'A workflow can ask too: Workflows, New workflow, the recipe Appointment follow-up + review; the link it sends is Review link on Settings → Workspace',
+      'Put reviews on your website: Reviews, New layout under On your website, pick a layout and which reviews, type your site under Add to your site, Save, then Copy the code and paste it on your site',
+      'Show only good reviews on your website: open the layout under On your website, pick 4 stars and up under Stars, then Save; the average and count it shows stay every review’s',
+      'Keep a spam review off your website: Reviews, Hide from my website on it, pick why, then Hide it (only reviews on your own page; Google’s and Facebook’s stay there)',
     ],
     notHere: [
       'changing the words of the text or email that asks (they’re set, with the business’s name and the customer’s first name)',
@@ -900,6 +906,8 @@ export const APP_PLACES: readonly AppPlace[] = [
       'editing or deleting an answer once it’s posted',
       'answering a Facebook review here (that’s done on Facebook)',
       'answering what someone told privately (get back to them by phone or email; a task to do it is made when it comes in)',
+      'hiding an honest bad review from the website (that breaks the FTC’s rules), or a Google or Facebook review (they stay there)',
+      'an average or count on the website of only the reviews it shows (it always says every review’s, and says when it shows only some stars)',
     ],
     canChange: [
       'answer a Google review, or one on your own review page (both are public)',
@@ -907,6 +915,8 @@ export const APP_PLACES: readonly AppPlace[] = [
       'ask one customer for a review now',
       'read Google or Facebook again now',
       'stop reading one (disconnect); the reviews already here stay',
+      'make a layout of reviews for the website, change what it shows, its look and its sites, take it off the website or put it back',
+      'hide a review on your own page from the website with why, or show it again',
     ],
     path: '/reviews',
   },

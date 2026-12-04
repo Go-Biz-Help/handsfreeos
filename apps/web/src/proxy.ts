@@ -4,6 +4,7 @@ import { bookingFrames } from './lib/booking/frame';
 import { chatWindowProxy } from './lib/chat/frame';
 import { brandedHostProxy } from './lib/hosting/branded-host';
 import { formFrameProxy } from './lib/forms/frame';
+import { REVIEW_WIDGET_PATH, reviewWidgetFrameProxy } from './lib/reviews/frame';
 import { sameOriginFrames } from './lib/frames';
 import { zoomAppHeaders } from './lib/zoom-app';
 import { safeNext } from './lib/utils';
@@ -40,6 +41,8 @@ export async function proxy(request: NextRequest) {
   if (path.startsWith('/chat/')) return chatWindowProxy(request);
   // A public form can be embedded on the business's own site: its frame rule says which one (lib/forms/frame.ts).
   if (path.startsWith('/f/')) return formFrameProxy(request);
+  // So can a layout of reviews, on the sites its business listed (lib/reviews/frame.ts).
+  if (REVIEW_WIDGET_PATH.test(path)) return reviewWidgetFrameProxy(request);
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
