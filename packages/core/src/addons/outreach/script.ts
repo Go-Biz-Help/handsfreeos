@@ -1298,6 +1298,7 @@ export const LOCKED_RULES: readonly string[] = [
   'Never makes up anything about the person, your results or your business.',
   'Never says or hints that you share someone’s heritage, culture, faith, family or life story unless About you, or Your story in your main offer, says so. Otherwise it stays warm and playful, as a friendly outsider.',
   'A comment says something real about the post, in the plain words people type. With nothing real to say, it leaves no comment.',
+  'Never says anything about how someone looks, like their clothes, hair or body, even as praise.',
   'Never says a message was written by AI.',
   'A comment offers to show them only when the post asks for someone who does what you do, and never carries a link.',
   'Birthday and new-job notes, warm-up comments and answers in your groups say nothing about your business.',
