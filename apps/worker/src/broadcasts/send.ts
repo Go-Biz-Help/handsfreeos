@@ -14,8 +14,9 @@
  * - **Email, a batch at a time,** on Postmark's Broadcasts stream (bulk mail never goes on the one-to-one stream).
  *   Each person is written down as sending before their email goes and as sent after, so a try that stops partway
  *   never emails anyone twice. News skips anyone who unsubscribed, and carries the unsubscribe link and the
- *   `List-Unsubscribe` header; a notice goes to everyone. A deleted account is skipped. Postmark turning one address
- *   away marks that one; Postmark not answering tries the batch again later.
+ *   `List-Unsubscribe` header; a notice goes to everyone. A deleted account is skipped, and so is an address on our
+ *   own mail domain (`onOwnDomain`), whose copy would only land in HandsFreeOS's own inbox. Postmark turning one
+ *   address away marks that one; Postmark not answering tries the batch again later.
  * - **Paused,** saying why, when the email can't go at all (no Broadcasts stream yet): the notifications went, and
  *   Send again picks up the emails where they stopped.
  *
@@ -31,6 +32,7 @@ import {
   broadcastNotificationBody,
   broadcastNotificationTitle,
   broadcastTestCollapseId,
+  BROADCAST_WORDS,
   scheduleJob,
   type BroadcastKind,
 } from '@hfos/core/server';
@@ -161,6 +163,19 @@ export function broadcastOutbound(
   };
 }
 
+/**
+ * An address on HandsFreeOS's own mail domain, or a subdomain of it (an app@ or test account): its copy would land in
+ * HandsFreeOS's own inbox as a new email from "support", so it is skipped. Their notification still goes.
+ */
+export function onOwnDomain(address: string, ownDomain: string): boolean {
+  const domain = address
+    .slice(address.lastIndexOf('@') + 1)
+    .trim()
+    .toLowerCase();
+  const own = ownDomain.trim().toLowerCase();
+  return own !== '' && (domain === own || domain.endsWith(`.${own}`));
+}
+
 /** Why a person's email didn't go, as the page says it. */
 function failedWords(e: unknown): string {
   const code = (e as { code?: string }).code;
@@ -244,7 +259,17 @@ async function emailBatch(ctx: JobContext, b: BroadcastRow): Promise<boolean> {
   for (const r of batch) {
     const person = people.get(r.user_id);
     if (!person?.email) {
-      await mark(r.id, sql`email_status = 'skipped'`);
+      await mark(
+        r.id,
+        sql`email_status = 'skipped', email_error = ${BROADCAST_WORDS.skippedDeleted}`,
+      );
+      continue;
+    }
+    if (onOwnDomain(person.email, ctx.support.mailDomain)) {
+      await mark(
+        r.id,
+        sql`email_status = 'skipped', email_error = ${BROADCAST_WORDS.skippedOwnAddress(ctx.support.mailDomain)}`,
+      );
       continue;
     }
     if (b.kind === 'news' && person.unsubscribed) {

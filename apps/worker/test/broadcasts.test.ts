@@ -2,8 +2,8 @@
  * Sending a broadcast (Admin → Broadcasts, 20261027039900), on the real database with a stand-in mail service:
  * - it goes at its time, under each person's bell once, and by email a batch at a time, from HandsFreeOS's own address
  *   with replies to support, the unsubscribe link and headers on news, and on the Broadcasts stream;
- * - news skips anyone who unsubscribed; an address the mail service turns away is marked with why; running again
- *   emails nobody twice;
+ * - news skips anyone who unsubscribed; an address on our own domain gets no email (only our own inbox would see it);
+ *   an address the mail service turns away is marked with why; running again emails nobody twice;
  * - news buzzes only the phones of people who turned HandsFreeOS news on; a notice, every phone;
  * - with no Broadcasts stream it pauses, saying why, after the notifications went;
  * - the link in a news email unsubscribes that person from HandsFreeOS's news;
@@ -24,6 +24,7 @@ import {
   BROADCAST_PAUSED,
   onBroadcastScheduled,
   onBroadcastTest,
+  onOwnDomain,
   runBroadcastSend,
 } from '../src/broadcasts/send';
 import { EmailError, type OutboundEmail, type SentEmail } from '../src/email/transport';
@@ -257,6 +258,37 @@ describe('sending a broadcast', () => {
       sql`select count(*)::int as n from app.notifications where push_id = ${id}`,
     );
     expect(again[0]!.n).toBe(3);
+  });
+
+  it('skips the email to an address on our own domain, which would land in our own inbox, but not the bell', async () => {
+    // An account on HandsFreeOS's own domain (an app@ or test account): its copy would come back in as an email from
+    // "support" (the owner, 4 Dec 2026: "yes skip").
+    const own = await createTestUser('bc-own', {
+      fullName: 'App Review',
+      email: `bc-own-${randomUUID().slice(0, 8)}@${s.support.mailDomain}`,
+    });
+    const { wsId: wsOwn } = await bootstrapOrganization(own, 'Own Co', 'Own Co');
+    const id = await sent({}, [wsAnn, wsOwn]);
+    const mail = fakeMail();
+    const services = { ...s, email: { ...s.email, transport: mail.transport, bulkReady: true } };
+    await runToEnd(services, id);
+
+    const r = await recipients(id);
+    expect(r.get(ann.id)?.email_status).toBe('sent');
+    expect(r.get(own.id)?.email_status).toBe('skipped');
+    expect(r.get(own.id)?.email_error).toMatch(/own inbox/);
+    expect(r.get(own.id)?.notified).toBe(true);
+    expect(mail.sent.map((e) => e.to)).toEqual([[ann.email]]);
+    await admin().execute(sql`delete from app.notifications where user_id = ${own.id}`);
+  });
+
+  it('tells our own domain and its subdomains from everyone else’s', () => {
+    expect(onOwnDomain('app@handsfreeos.com', 'handsfreeos.com')).toBe(true);
+    expect(onOwnDomain('App@HandsFreeOS.com', 'handsfreeos.com')).toBe(true);
+    expect(onOwnDomain('reply@mail.handsfreeos.com', 'handsfreeos.com')).toBe(true);
+    expect(onOwnDomain('chris@gobizhelp.com', 'handsfreeos.com')).toBe(false);
+    expect(onOwnDomain('me@nothandsfreeos.com', 'handsfreeos.com')).toBe(false);
+    expect(onOwnDomain('me@handsfreeos.com.evil.io', 'handsfreeos.com')).toBe(false);
   });
 
   it('buzzes the phones of people who turned on HandsFreeOS news, and every phone for a notice', async () => {

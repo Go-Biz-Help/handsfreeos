@@ -12242,7 +12242,9 @@ it, for staff admins (`platform.broadcasts.manage`). Anyone else in support gets
   message (`notification_text`, migration 20261027041040; `broadcastNotificationBody` in core).
 - **Who gets it:** the owners (and their agency's owners), or everyone on the team, of every business, those in a free
   trial, those on a paid plan, those with no plan, or businesses picked by name. Practice businesses, businesses being
-  deleted and deleted accounts are never in it (`private.broadcast_audience`).
+  deleted and deleted accounts are never in it (`private.broadcast_audience`). An account on our own domain (an
+  `app@handsfreeos.com` or test account) gets the notification but no email: its copy would only land in HandsFreeOS's
+  own inbox as a new email from "support" (the owner, 4 Dec 2026). How it went shows it as Skipped, saying why.
 - **From** `hello@handsfreeos.com`, with the From name staff type (HandsFreeOS unless changed). Replies go to
   `support@handsfreeos.com` and land on the support desk as tickets.
 - **Send now or at a time,** up to a year out. **Don't send yet** takes a scheduled one back to a draft. **Send me a

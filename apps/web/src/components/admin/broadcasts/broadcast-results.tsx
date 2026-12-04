@@ -199,7 +199,12 @@ export function BroadcastResults({ page, firstName }: { page: Page; firstName: s
                             {W.emailStatuses[r.emailStatus]}
                           </Badge>
                           {r.emailError ? (
-                            <p className="mt-1 max-w-[40ch] text-[12.5px] text-danger-text">
+                            <p
+                              className={cn(
+                                'mt-1 max-w-[40ch] text-[12.5px]',
+                                r.emailStatus === 'failed' ? 'text-danger-text' : 'text-text-3',
+                              )}
+                            >
                               {r.emailError}
                             </p>
                           ) : r.emailedAt ? (

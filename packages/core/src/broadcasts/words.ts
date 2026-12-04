@@ -126,8 +126,16 @@ export const BROADCAST_WORDS = {
     sent: 'Sent',
     failed: 'Didn’t go',
     unsubscribed: 'Unsubscribed',
-    skipped: 'Account deleted',
+    skipped: 'Skipped',
   } satisfies Record<BroadcastEmailStatus, string>,
+  /** Why an email was skipped, under the person's row in How it went. */
+  skippedDeleted: 'The account was deleted.',
+  /**
+   * An account on HandsFreeOS's own mail domain (an app@ or test address): mail to it lands in HandsFreeOS's own
+   * inbox as a new email from "support" (the owner, 4 Dec 2026: "yes skip"). The notification still goes.
+   */
+  skippedOwnAddress: (domain: string) =>
+    `It’s one of our own ${domain} addresses, so the email would only land in HandsFreeOS’s own inbox.`,
   sendAs: 'Send as',
   email: 'Email',
   app: 'Notification under the bell, and on phones with HandsFreeOS news on',
