@@ -26,6 +26,7 @@ export interface Previewed {
   readonly subject: string;
   readonly fromName: string;
   readonly title: string;
+  readonly notificationText: string;
   readonly body: string;
   readonly buttonLabel: string;
   readonly buttonUrl: string;
@@ -96,7 +97,7 @@ export function BroadcastPreview({
               <p className="text-[12px] text-text-3">{W.pageFrom}</p>
               <p className="truncate text-[14px] font-semibold">{broadcastNotificationTitle(b)}</p>
               <p className="line-clamp-3 text-[13px] text-text-2">
-                {broadcastNotificationBody(b.body) || '—'}
+                {broadcastNotificationBody(b) || '—'}
               </p>
             </div>
           </div>

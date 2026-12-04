@@ -16,6 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import {
   BROADCAST_FOOTER,
+  BROADCAST_LIMITS,
   broadcastEmail,
   broadcastLinkParts,
   broadcastNotificationBody,
@@ -101,13 +102,24 @@ describe('the words', () => {
     ]);
   });
 
-  it('gives the bell a title and the start of the message', () => {
+  it('gives the bell a title and its own short words, else the start of the message cut to fit', () => {
     expect(broadcastNotificationTitle({ title: ' ', subject: 'Big news' })).toBe('Big news');
     expect(broadcastNotificationTitle({ title: '', subject: '' })).toBe('From HandsFreeOS');
-    const long = broadcastNotificationBody(`${'word '.repeat(60)}\n\nend`);
-    expect(long.length).toBeLessThanOrEqual(180);
-    expect(long.endsWith('…')).toBe(true);
+    // The owner, 4 Dec 2026: the notification gets its own words, shorter than the email.
+    expect(
+      broadcastNotificationBody({
+        notificationText: '  Design Studio is here,\n and it’s free.  ',
+        body: 'The whole email…',
+      }),
+    ).toBe('Design Studio is here, and it’s free.');
+    const long = broadcastNotificationBody({
+      notificationText: ' ',
+      body: `${'word '.repeat(60)}\n\nend`,
+    });
+    expect(long.length).toBeLessThanOrEqual(BROADCAST_LIMITS.notificationText);
+    expect(long).toMatch(/word…$/);
     expect(long).not.toMatch(/\n/);
+    expect(broadcastNotificationBody({ notificationText: '', body: 'Short.' })).toBe('Short.');
   });
 });
 
@@ -290,14 +302,22 @@ describe('Admin → Broadcasts, through the kernel', () => {
     const b = await save();
     expect(b.status).toBe('draft');
     expect(b.fromName).toBe('HandsFreeOS');
+    expect(b.notificationText).toBe('');
     expect(b.createdBy).toBe('Sam Staff');
     expect(b.audience.workspaces).toEqual([{ id: wsId, name: 'Broadcast Test' }]);
     const changed = await run(
       broadcastSave,
-      draft({ broadcastId: b.id, subject: 'Reports, at last', fromName: 'Chris at HandsFreeOS' }),
+      draft({
+        broadcastId: b.id,
+        subject: 'Reports, at last',
+        fromName: 'Chris at HandsFreeOS',
+        notificationText: ' Reports are here. ',
+      }),
       staffAdmin,
     );
     expect(changed.broadcast.subject).toBe('Reports, at last');
+    // The notification's own short words, apart from the email's message (the owner, 4 Dec 2026).
+    expect(changed.broadcast.notificationText).toBe('Reports are here.');
     expect(changed.broadcast.fromName).toBe('Chris at HandsFreeOS');
     const { broadcasts } = await ask(broadcastList, {}, staffAdmin);
     expect(broadcasts.find((x) => x.id === b.id)?.counts.recipients).toBe(0);

@@ -8793,6 +8793,8 @@ export const broadcasts = platform.table('broadcasts', {
   body: text('body').notNull().default(''),
   buttonLabel: text('button_label').notNull().default(''),
   buttonUrl: text('button_url').notNull().default(''),
+  /** The notification's own short words under its title; the start of the message when empty. */
+  notificationText: text('notification_text').notNull().default(''),
   audiencePeople: text('audience_people').notNull().default('owners'),
   audienceBusinesses: text('audience_businesses').notNull().default('all'),
   audienceWorkspaceIds: uuid('audience_workspace_ids')

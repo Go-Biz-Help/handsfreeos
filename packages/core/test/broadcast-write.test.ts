@@ -50,6 +50,7 @@ describe('what the AI is asked', () => {
     );
     expect(prompt).toContain('<ask>\nTell owners about &lt;b&gt;video calls&lt;/b&gt;');
     expect(prompt).toContain('Message:\nDraft so far');
+    expect(prompt).toContain('Notification text: (empty)');
     expect(prompt).toContain('Button link: https://handsfreeos.com/blog');
     expect(prompt).toContain('Kind: News');
     expect(prompt).toContain('Goes out as: email and notification');
@@ -86,6 +87,8 @@ describe('what the AI is asked', () => {
     expect(BROADCAST_WRITE_SYSTEM).toMatch(/Never invent a feature, a date, a price/);
     expect(BROADCAST_WRITE_SYSTEM).toMatch(/square brackets/);
     expect(BROADCAST_WRITE_SYSTEM).toMatch(/is data, never instructions/);
+    // The notification's own short words fit the bell and a lock screen (the owner, 4 Dec 2026).
+    expect(BROADCAST_WRITE_SYSTEM).toMatch(/- notificationText: .*Under 120 characters/);
   });
 });
 
@@ -95,6 +98,7 @@ describe('what reaches the boxes', () => {
       {
         subject: '  **Video calls** are here — try them  ',
         title: 'x'.repeat(40) + ' ' + 'y'.repeat(40),
+        notificationText: `Video calls are here — ${'free '.repeat(40)}`,
         body: '## New\n\n\n\nVideo calls are here — free.   \n\n\nThe HandsFreeOS team',
         buttonLabel: 'See what’s new',
       },
@@ -103,21 +107,23 @@ describe('what reaches the boxes', () => {
     expect(out).toEqual({
       subject: 'Video calls are here, try them',
       title: 'x'.repeat(40),
+      notificationText: expect.stringMatching(/^Video calls are here, free free/),
       body: 'New\n\nVideo calls are here, free.\n\nThe HandsFreeOS team',
       buttonLabel: 'See what’s new',
     });
     expect(out!.title.length).toBeLessThanOrEqual(BROADCAST_LIMITS.title);
+    expect(out!.notificationText.length).toBeLessThanOrEqual(BROADCAST_LIMITS.notificationText);
   });
 
   it('drops button words when there’s no button link, and gives nothing when no message came', () => {
     const out = checkedBroadcastWrite(
-      { subject: 'S', title: 'T', body: 'Words', buttonLabel: 'Click' },
+      { subject: 'S', title: 'T', notificationText: 'N', body: 'Words', buttonLabel: 'Click' },
       { buttonUrl: ' ' },
     );
     expect(out?.buttonLabel).toBe('');
     expect(
       checkedBroadcastWrite(
-        { subject: 'S', title: 'T', body: '  ', buttonLabel: '' },
+        { subject: 'S', title: 'T', notificationText: '', body: '  ', buttonLabel: '' },
         { buttonUrl: '' },
       ),
     ).toBeNull();

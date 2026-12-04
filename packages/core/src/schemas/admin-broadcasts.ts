@@ -57,6 +57,8 @@ export const BroadcastSaveInput = z.object({
   subject: text(L.subject, 'subject'),
   fromName: text(L.fromName, 'From name'),
   title: text(L.title, 'notification title'),
+  /** The notification's own short words; left empty, the start of the message. */
+  notificationText: text(L.notificationText, 'notification text').default(''),
   body: BroadcastBody,
   buttonLabel: text(L.buttonLabel, 'button words'),
   buttonUrl: ButtonUrl,
@@ -79,6 +81,7 @@ export const BroadcastView = z.object({
   subject: z.string(),
   fromName: z.string(),
   title: z.string(),
+  notificationText: z.string(),
   body: z.string(),
   buttonLabel: z.string(),
   buttonUrl: z.string(),

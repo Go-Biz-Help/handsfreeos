@@ -12236,6 +12236,10 @@ it, for staff admins (`platform.broadcasts.manage`). Anyone else in support gets
   2026). That switch is off until they say yes: the phone asks once, on Home, "Get HandsFreeOS news on your phone?",
   and it's a row in Settings → Notifications on the phone and the web (`news`, migration 20261027040710). The pushes
   are `announcement` and `news` in apps/worker/src/push/README.md.
+- **The notification has its own short words** (the owner's ask, 4 Dec 2026: "the notification should be shorter so
+  it fits"). Under its title, the bell and phones show **Notification text**, up to 120 characters, with a count
+  beside the box. Left empty, they show the start of the message, cut at a word to fit. The email always has the whole
+  message (`notification_text`, migration 20261027041040; `broadcastNotificationBody` in core).
 - **Who gets it:** the owners (and their agency's owners), or everyone on the team, of every business, those in a free
   trial, those on a paid plan, those with no plan, or businesses picked by name. Practice businesses, businesses being
   deleted and deleted accounts are never in it (`private.broadcast_audience`).
@@ -12245,9 +12249,9 @@ it, for staff admins (`platform.broadcasts.manage`). Anyone else in support gets
   test** sends the email, the bell's line and the push to the staff member alone: to their phones even for news,
   whatever their own news switch says.
 - **Write with AI** sits above the words (the owner's ask, 3 Dec 2026). **Write it** turns a few words about what to
-  say into the subject, the notification title, the message and the button's words (only with a button link).
-  **Improve it** rewrites what's in the boxes as asked, or in one press: Shorter, Friendlier, Clearer, Fix spelling.
-  The AI's version shows first; nothing changes until **Use this**. It's told never to invent a feature, date, price
+  say into the subject, the notification title and its short text, the message and the button's words (only with a
+  button link). **Improve it** rewrites what's in the boxes as asked, or in one press: Shorter, Friendlier, Clearer,
+  Fix spelling. The AI's version shows first; nothing changes until **Use this**. It's told never to invent a feature, date, price
   or number, and to put anything it wasn't given in [brackets]. The worker asks the model
   (`POST /v1/admin/broadcasts/write`, apps/worker/src/broadcasts/write.ts) with core's prompt
   (packages/core/src/broadcasts/write.ts), for staff with `platform.broadcasts.manage` only. Like support's drafts,

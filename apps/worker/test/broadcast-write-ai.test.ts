@@ -58,6 +58,7 @@ describe('Write with AI', () => {
     expect(out).toEqual({
       subject: 'News: Video calls are now in every plan',
       title: 'Video calls are now in every plan',
+      notificationText: 'Video calls are now in every plan.',
       body: 'Video calls are now in every plan.\n\nThe HandsFreeOS team',
       buttonLabel: 'See what’s new',
     });
@@ -85,7 +86,7 @@ describe('Write with AI', () => {
     expect(out.body).toBe('We added things. (improved: Make it shorter.)');
   });
 
-  it('sends the rules once, and asks for the four parts as JSON', async () => {
+  it('sends the rules once, and asks for the five parts as JSON', async () => {
     const { provider, requests } = answering([
       JSON.stringify({ subject: 'S', title: 'T', body: 'B', buttonLabel: '' }),
     ]);
@@ -93,7 +94,7 @@ describe('Write with AI', () => {
     expect(requests).toHaveLength(1);
     expect(requests[0]!.system).toBe(BROADCAST_WRITE_SYSTEM);
     expect(requests[0]!.responseFormat?.schema).toMatchObject({
-      required: ['subject', 'title', 'body', 'buttonLabel'],
+      required: ['subject', 'title', 'notificationText', 'body', 'buttonLabel'],
     });
     expect(String(requests[0]!.messages[0]!.content)).toContain('<ask>\nSay hi\n</ask>');
   });
