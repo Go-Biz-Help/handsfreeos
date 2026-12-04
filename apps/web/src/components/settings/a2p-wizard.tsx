@@ -129,6 +129,7 @@ import {
   type SiteFormsFound,
 } from '@/lib/api/worker';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { useStepTop } from '@/lib/use-step-top';
 import { cn } from '@/lib/utils';
 import {
   hostOf,
@@ -2044,6 +2045,8 @@ export function A2pWizard({
   });
   // The guided page opens on what's about to happen, the first time; with answers already, on the question left.
   const [started, setStarted] = useState(!guided || !!draft || !!initial);
+  // Each question, and the first one after Start, opens at its top: of the page when guided, of the form in Settings.
+  const top = useStepTop(started ? at : 'start');
   const [busy, setBusy] = useState(false);
   const [serverErrors, setServerErrors] = useState<string[]>([]);
   // The business says these details are true before they go to a carrier. Kept from the old form: it is
@@ -3109,7 +3112,7 @@ export function A2pWizard({
   }
 
   return (
-    <div className="mx-auto max-w-[620px]" data-testid="business-step">
+    <div ref={top} className="mx-auto max-w-[620px] scroll-mt-20" data-testid="business-step">
       <Progress current={at} total={STEPS.length} />
       <p className="-mt-3 mb-4 text-right text-[12px] text-text-3" aria-live="polite">
         {saveState === 'saving'

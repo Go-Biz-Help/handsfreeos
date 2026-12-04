@@ -57,7 +57,7 @@ import {
 } from '@hfos/core';
 import { AtSign, Check, CircleAlert, Info, Inbox, Lock, Mail, Plus, Users, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Callout } from '@/components/crm/chips';
 import {
   ChoiceTile,
@@ -78,6 +78,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { ApiError, apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { useLiveVersion } from '@/lib/realtime/live-provider';
+import { useStepTop } from '@/lib/use-step-top';
 import { cn } from '@/lib/utils';
 import { SignatureFields } from '@/components/settings/email-signature';
 import { EmailGuidedDone, EmailGuidedLast } from './guided-last';
@@ -180,7 +181,8 @@ export function EmailGuidedFlow({
   );
   const [startingOver, setStartingOver] = useState(false);
   const [looking, setLooking] = useState<string | null>(null);
-  const top = useRef<HTMLDivElement>(null);
+  // Each question, and each page after them, opens at its top.
+  const top = useStepTop(`${view}:${screen}`);
 
   const refresh = useCallback(async (): Promise<EmailSetupState | null> => {
     try {
@@ -229,7 +231,6 @@ export function EmailGuidedFlow({
     setProblems({});
     setError(null);
     setWelcome(false);
-    top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   // Question 1 looks the website name up while it's typed: where it's looked after and where its mail goes today.
@@ -357,7 +358,6 @@ export function EmailGuidedFlow({
       setShownId(out.emailDomainId);
       setView(out.left === 'done' ? 'done' : 'last');
       router.replace(here(out.left === 'done' ? 'done=1' : 'at=records'), { scroll: false });
-      top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
       const said = e instanceof ApiError ? onboardingSetupProblemsOf(e.details) : {};
       setProblems(said);

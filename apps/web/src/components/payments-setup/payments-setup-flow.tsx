@@ -53,7 +53,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Callout } from '@/components/crm/chips';
 import {
@@ -81,6 +81,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { keepSetupReturn } from '@/lib/setup-return';
+import { useStepTop } from '@/lib/use-step-top';
 import { cn } from '@/lib/utils';
 
 const TERMS: readonly PaymentTerms[] = ['due_on_receipt', 'net_7', 'net_14', 'net_30'];
@@ -164,7 +165,8 @@ export function PaymentsSetupFlow({
     () => first.kept && !!draft.savedAt && Date.now() - Date.parse(draft.savedAt) > 10 * 60_000,
   );
   const [startingOver, setStartingOver] = useState(false);
-  const top = useRef<HTMLDivElement>(null);
+  // Each question, and each page after them, opens at its top.
+  const top = useStepTop(screen);
 
   const saving = useGuidedDraft(
     workspaceId,
@@ -184,7 +186,6 @@ export function PaymentsSetupFlow({
     setProblems({});
     setError(null);
     setWelcome(false);
-    top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const i = screen === 'review' ? questions.length : Math.max(0, questions.indexOf(screen));
