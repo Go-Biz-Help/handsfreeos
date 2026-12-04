@@ -32,11 +32,11 @@ export interface ReviewToAnswer {
 
 /** "Sam" from "Sam Pruitt", "Sam P." or "sam"; null for a name that's no name. */
 export function reviewerFirstName(name: string | null): string | null {
-  const first =
-    name
-      ?.trim()
-      .split(/\s+/)[0]
-      ?.replace(/[.,]+$/, '') ?? '';
+  const word = name?.trim().split(/\s+/)[0] ?? '';
+  // Trailing dots and commas off, by hand: a pattern for it is slow on a name of many commas.
+  let end = word.length;
+  while (end > 0 && (word[end - 1] === '.' || word[end - 1] === ',')) end--;
+  const first = word.slice(0, end);
   if (first.length < 2 || !/\p{L}/u.test(first)) return null;
   return first.charAt(0).toLocaleUpperCase() + first.slice(1);
 }

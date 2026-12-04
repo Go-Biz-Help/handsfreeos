@@ -38,6 +38,11 @@ describe('what the AI is told', () => {
     expect(reviewerFirstName('J.')).toBeNull();
     expect(reviewerFirstName('  ')).toBeNull();
     expect(reviewerFirstName(null)).toBeNull();
+    expect(reviewerFirstName('Sam,., Pruitt')).toBe('Sam');
+    // A name of many commas is read at once, not slowly.
+    const started = Date.now();
+    expect(reviewerFirstName(`x${','.repeat(50_000)}y`)).toHaveLength(50_002);
+    expect(Date.now() - started).toBeLessThan(200);
   });
 });
 
