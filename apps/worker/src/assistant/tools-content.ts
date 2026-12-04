@@ -66,6 +66,8 @@ import {
   type WorkflowDefinition,
   type WorkflowNames,
   type WorkflowOp,
+  REVIEW_HIDDEN_REASON_WORDS,
+  type ReviewHiddenReasonName,
 } from '@hfos/core/server';
 import type { Db } from '@hfos/db/client';
 import { AI_UNAVAILABLE_MESSAGE } from '../ai/ask';
@@ -1107,6 +1109,9 @@ interface Review {
   shared: boolean;
   contactEmail: string | null;
   contactPhone: string | null;
+  /** Kept off the business's website (its own page's reviews only), with why: the screen's Hidden from your website. */
+  hiddenAt: string | null;
+  hiddenReason: ReviewHiddenReasonName | null;
 }
 interface ReviewList {
   reviews: Review[];
@@ -1209,6 +1214,12 @@ async function listReviews(db: Db, ctx: ToolContext, args: Args): Promise<ToolOu
         answer: r.replyBody,
         canAnswerHere: r.canReply && !r.replyBody,
         ...(!r.canReply && r.url ? { answerOnFacebook: r.url } : {}),
+        // Hidden from the website (do_review_show puts it back), with why.
+        ...(r.hiddenAt
+          ? {
+              hiddenFromWebsite: r.hiddenReason ? REVIEW_HIDDEN_REASON_WORDS[r.hiddenReason] : true,
+            }
+          : {}),
         // Told privately: nothing public to answer; the way back is their own email or phone.
         ...(!r.shared
           ? {

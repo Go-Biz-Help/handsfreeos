@@ -33,8 +33,9 @@ function script(body: string, status: number, cache: string): Response {
 export async function GET(request: NextRequest, ctx: { params: Promise<{ file: string }> }) {
   const { file } = await ctx.params;
   // A form's box that grows to fit it (lib/forms/embed-script.ts): the same for every form, so kept for a day. A
-  // calendar's embed (core's bookingEmbedSnippet) loads the same script by a name of its own.
-  if (file === 'form.js' || file === 'book.js')
+  // calendar's embed (core's bookingEmbedSnippet) and a layout of reviews (core's reviewWidgetSnippet) load the same
+  // script by names of their own.
+  if (file === 'form.js' || file === 'book.js' || file === 'reviews.js')
     return script(formEmbedScript(), 200, 'public, max-age=86400, s-maxage=86400');
   // A form or booking page in a pop-up (lib/forms/popup-script.ts): the same for everyone, so kept for a day too.
   if (file === 'popup.js')

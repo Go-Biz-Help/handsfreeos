@@ -7708,6 +7708,40 @@ export const reviews = app.table('reviews', {
 
 export type ReviewAskMoment = 'appointment_completed' | 'invoice_paid' | 'order_done' | 'lead_won';
 
+/** Reviews on the business's own website (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 4). */
+export type ReviewWidgetLayout = 'grid' | 'carousel' | 'list' | 'badge' | 'spotlight';
+export const reviewWidgets = app.table('review_widgets', {
+  id: id(),
+  workspaceId: workspaceRef(),
+  name: text('name').notNull(),
+  layout: text('layout').$type<ReviewWidgetLayout>().notNull().default('grid'),
+  sources: text('sources')
+    .array()
+    .$type<('google' | 'facebook' | 'own')[]>()
+    .notNull()
+    .default(sql`array['google', 'facebook', 'own']`),
+  /** At least this many stars; a Facebook recommendation passes, a "doesn't recommend" only at 1. */
+  minStars: integer('min_stars').notNull().default(1),
+  wordsOnly: boolean('words_only').notNull().default(false),
+  maxCount: integer('max_count').notNull().default(12),
+  /** Picked to show first, in this order. */
+  pinned: uuid('pinned')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  leaveReview: boolean('leave_review').notNull().default(true),
+  /** A form's design (core's forms/design.ts); null follows the business's colour and brand kit. */
+  design: jsonb('design').$type<Json>(),
+  /** The sites allowed to show it. Empty: only HandsFreeOS's own pages. */
+  embedOrigins: text('embed_origins')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  archivedAt: ts('archived_at'),
+  createdBy: userRef('created_by'),
+  ...timestamps(),
+});
+
 /** Reviews → Ask for reviews: one row per business, off to start. */
 export const reviewAskSettings = app.table('review_ask_settings', {
   workspaceId: uuid('workspace_id')
@@ -9713,6 +9747,7 @@ export const tables = {
   reviews,
   reviewAskSettings,
   reviewAsks,
+  reviewWidgets,
   metaConnections,
   metaAccounts,
   metaContacts,

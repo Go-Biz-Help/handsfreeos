@@ -13,6 +13,7 @@ import { maintenanceForPerson } from './maintenance';
 import { callRingsGet } from './call-rings';
 import { reviewQueries } from './review';
 import { reviewAskQueries } from './review-ask';
+import { reviewWidgetQueries } from './review-widget';
 import { relationshipQueries } from './relationship';
 import { supportAccessList } from './support-access';
 import { recordHoldQueries } from './record-hold';
@@ -523,6 +524,7 @@ export const queries: readonly QueryDef[] = [
   ...templateQueries,
   ...reviewQueries,
   ...reviewAskQueries,
+  ...reviewWidgetQueries,
   ...relationshipQueries,
   // HandsFreeOS support let into private records (Real Estate step 4).
   supportAccessList,
@@ -623,6 +625,7 @@ export * from './extension-sign-in';
 export * from './template';
 export * from './review';
 export * from './review-ask';
+export * from './review-widget';
 export * from './migration';
 export * from './number-import';
 export * from './social';

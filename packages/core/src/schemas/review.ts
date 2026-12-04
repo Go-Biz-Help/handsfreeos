@@ -5,6 +5,7 @@
  * stars beside a real four stars is worse than an honest "recommended".
  */
 import { z } from 'zod';
+import { FormDesign } from '../forms/design';
 import { isoDateTime, uuid } from './common';
 
 /** A place reviews are read from. */
@@ -262,3 +263,100 @@ export const ReviewAskNoteInput = z.object({
   what: z.enum(['opened', 'google']),
 });
 export const ReviewAskOutput = z.object({ askId: uuid });
+
+// ---------- reviews on the business's website (part 4) ----------
+
+export const reviewWidgetLayout = z.enum(['grid', 'carousel', 'list', 'badge', 'spotlight']);
+export type ReviewWidgetLayoutName = z.infer<typeof reviewWidgetLayout>;
+export const REVIEW_WIDGET_MAX_COUNT = 50;
+export const REVIEW_WIDGET_MAX_PINNED = 20;
+
+/** What a layout shows, and how: everything Reviews → On your website sets but its name. */
+export const ReviewWidgetSettings = z.object({
+  layout: reviewWidgetLayout,
+  /** Which sources it shows: Google, Facebook, the business's own page. At least one. */
+  sources: z
+    .array(reviewSource)
+    .min(1, { error: 'Pick at least one place the reviews come from.' })
+    .max(3),
+  /** At least this many stars. The average and count it shows stay the true ones (the owner, 2026-12-04). */
+  minStars: z.int().min(1).max(5),
+  /** Only reviews with words, not stars alone. */
+  wordsOnly: z.boolean(),
+  /** How many it shows at most. */
+  maxCount: z.int().min(1).max(REVIEW_WIDGET_MAX_COUNT),
+  /** Reviews picked to show first, in this order. */
+  pinned: z.array(uuid).max(REVIEW_WIDGET_MAX_PINNED),
+  /** A Leave a review button, to the business's own review page. */
+  leaveReview: z.boolean(),
+  /** A form's design; null follows the business's colour and brand kit. */
+  design: FormDesign.nullable(),
+  /** The sites it may show on, typed any way; kept as exact addresses with their www twins. */
+  embedOrigins: z.array(z.string().trim().max(300)).max(10),
+});
+export type ReviewWidgetSettingsShape = z.infer<typeof ReviewWidgetSettings>;
+
+export const ReviewWidgetCreateInput = z.object({
+  workspaceId: uuid,
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: 'Give it a name.' })
+    .max(80)
+    .default('Reviews on my website'),
+  layout: reviewWidgetLayout.default('grid'),
+});
+export const ReviewWidgetUpdateInput = z.object({
+  workspaceId: uuid,
+  widgetId: uuid,
+  name: z.string().trim().min(1, { error: 'Give it a name.' }).max(80).optional(),
+  settings: ReviewWidgetSettings.partial().prefault({}),
+});
+export const ReviewWidgetArchiveInput = z.object({
+  workspaceId: uuid,
+  widgetId: uuid,
+  /** False puts it back. */
+  archived: z.boolean().default(true),
+});
+export const ReviewWidgetOutput = z.object({ widgetId: uuid });
+
+export const ReviewWidgetRow = ReviewWidgetSettings.extend({
+  id: uuid,
+  name: z.string(),
+  archivedAt: isoDateTime.nullable(),
+  updatedAt: isoDateTime,
+});
+export const ReviewWidgetListInput = z.object({ workspaceId: uuid });
+export const ReviewWidgetListOutput = z.object({ widgets: z.array(ReviewWidgetRow) });
+
+/** One review as a layout can show it: never private feedback, and never contact details. */
+export const ReviewWidgetReview = z.object({
+  id: uuid,
+  provider: reviewSource,
+  authorName: z.string().nullable(),
+  authorPhotoUrl: z.string().nullable(),
+  rating: z.number().int().nullable(),
+  sentiment: z.enum(['positive', 'negative']).nullable(),
+  body: z.string().nullable(),
+  postedAt: isoDateTime,
+  url: z.string().nullable(),
+  replyBody: z.string().nullable(),
+  /** Hidden from the website: the editor shows it greyed, the website never gets it. */
+  hidden: z.boolean(),
+});
+/** Per source: what its average and count are worked out from. */
+export const ReviewWidgetSourceTotals = z.object({
+  starSum: z.number().int(),
+  starred: z.number().int(),
+  recommended: z.number().int(),
+  notRecommended: z.number().int(),
+});
+export const ReviewWidgetGetInput = z.object({ workspaceId: uuid, widgetId: uuid });
+export const ReviewWidgetGetOutput = z.object({
+  widget: ReviewWidgetRow,
+  /** The newest public reviews it could show, for the preview and for picking ones to go first. */
+  candidates: z.array(ReviewWidgetReview),
+  totals: z.record(reviewSource, ReviewWidgetSourceTotals),
+  /** The business's pages' name, for the snippet and the Leave a review button; null until it has one. */
+  site: z.string().nullable(),
+});

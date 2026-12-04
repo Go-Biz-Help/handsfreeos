@@ -102,3 +102,72 @@ test('turns on asking for reviews, and it stays on', async ({ page }) => {
   await expect(again.getByTestId('review-ask-moment-invoice_paid')).toBeChecked();
   await expect(again.getByTestId('review-ask-delay')).toHaveValue('1440');
 });
+
+test('puts reviews on the website: a layout, its stars, its look, the code, and hiding spam', async ({
+  page,
+  browser,
+}) => {
+  const owner = await ownerWithSite(page, 'reviewsite', 'Review Site HVAC');
+  // Two public reviews on the business's own page, through the worker (the page's Turnstile widget is Cloudflare's).
+  for (const [rating, body, name] of [
+    [5, 'Fixed our AC the same day.', 'Maria G.'],
+    [2, 'Buy cheap watches at spam dot com', 'Spammer'],
+  ] as const) {
+    const res = await fetch(`${WORKER}/public/review/${owner.site}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        rating,
+        body,
+        name,
+        shared: true,
+        turnstileToken: TURNSTILE_TEST_TOKEN,
+      }),
+    });
+    expect(res.status).toBe(200);
+  }
+
+  // Hide the spam from the website, with why.
+  await page.goto(`/app/w/${owner.workspaceId}/reviews`);
+  const spam = page.locator('[data-testid^="review-"]', { hasText: 'Buy cheap watches' }).first();
+  await spam.getByTestId('review-hide').click();
+  await spam.getByTestId('review-hide-reason').selectOption('spam');
+  await spam.getByTestId('review-hide-confirm').click();
+  await expect(spam.getByTestId('review-hidden')).toContainText('Spam');
+
+  // A new layout opens its editor; the preview shows the real review and never the hidden one.
+  await page.getByTestId('review-website-new').click();
+  await expect(page.getByTestId('review-widget-editor')).toBeVisible();
+  const preview = page.getByTestId('widget-preview');
+  await expect(preview.getByText('Fixed our AC the same day.')).toBeVisible();
+  await expect(preview.getByText('Buy cheap watches')).toHaveCount(0);
+
+  await page.getByTestId('widget-layout-list').click();
+  await page.getByTestId('widget-min-stars').selectOption('4');
+  await expect(preview.getByTestId('widget-filter')).toHaveText('Showing reviews 4 stars and up');
+  await page.getByTestId('design-dark').click();
+  await page.getByTestId('widget-sites').fill('reviewsite.example.com');
+  await page.getByTestId('widget-save').click();
+  await expect(page.getByTestId('widget-save')).toBeDisabled();
+
+  // Saved: the sites come back as exact addresses, and the code frames the layout's own page.
+  await page.reload();
+  await expect(page.getByTestId('widget-sites')).toHaveValue(/https:\/\/reviewsite\.example\.com/);
+  await expect(page.getByTestId('widget-layout-list')).toHaveAttribute('aria-checked', 'true');
+
+  // The layout on its own, as a visitor sees it: the real review, the true count, and no spam.
+  const widgetId = page.url().split('/').pop()!;
+  const visitor = await browser.newContext();
+  const theirs = await visitor.newPage();
+  await theirs.goto(`/r/${owner.site}/w/${widgetId}?embed=1`);
+  const shown = theirs.getByTestId('review-widget');
+  await expect(shown).toHaveAttribute('data-layout', 'list');
+  await expect(shown.getByText('Fixed our AC the same day.')).toBeVisible();
+  await expect(shown.getByText('Buy cheap watches')).toHaveCount(0);
+  await expect(shown.getByTestId('widget-summary')).toContainText('from 1 review');
+  await expect(shown.getByTestId('widget-leave-review')).toHaveAttribute(
+    'href',
+    `/r/${owner.site}`,
+  );
+  await visitor.close();
+});

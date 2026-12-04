@@ -4,6 +4,7 @@ import { documentCommands } from './document';
 import { documentTemplateCommands } from './document-template';
 import { reviewCommands } from './review';
 import { reviewAskCommands } from './review-ask';
+import { reviewWidgetCommands } from './review-widget';
 import { templateCommands } from './template';
 import { formResponseCommands } from './form-response';
 import { supportStaffCommands } from './support-staff';
@@ -1358,6 +1359,8 @@ export const commands: readonly CommandDef[] = [
   ...reviewCommands,
   // Asking for reviews on their own (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 2).
   ...reviewAskCommands,
+  // Reviews on the business's own website (part 4).
+  ...reviewWidgetCommands,
   ...formResponseCommands,
   ...portCommands,
   // Numbers already in Twilio: a business's own account, or GoHighLevel's LC Phone (20261010000900).
@@ -1498,6 +1501,7 @@ export * from './document-template';
 export * from './template';
 export * from './review';
 export * from './review-ask';
+export * from './review-widget';
 export * from './form-response';
 export * from './workflow';
 export * from './workflow-run';

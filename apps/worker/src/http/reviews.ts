@@ -21,8 +21,14 @@ import {
   executeCommand,
   googleReviewLinkOf,
   HfosError,
+  loadReviewWidget,
+  pickWidgetReviews,
   reviewAskNote,
   reviewSubmitOwn,
+  reviewWidgetCandidates,
+  reviewWidgetOf,
+  reviewWidgetTotals,
+  widgetSummaryOf,
   type RequestMeta,
 } from '@hfos/core/server';
 import { asWorker, rows, sql } from '@hfos/db/client';
@@ -37,6 +43,7 @@ import { systemActor } from '../services';
 import type { HttpDeps } from './common';
 
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface ReviewRouteRow extends Record<string, unknown> {
   readonly workspace_id: string;
@@ -49,6 +56,11 @@ interface ReviewRouteRow extends Record<string, unknown> {
 const pageNotFound = () =>
   HfosError.notFound(
     'There’s no review page at this address. Check the link, or contact the business.',
+  );
+
+const widgetNotFound = () =>
+  HfosError.notFound(
+    'These reviews aren’t here anymore. The business may have taken them down from its website.',
   );
 
 const SubmitBody = z.object({
@@ -170,6 +182,57 @@ export async function registerReviewPageRoutes(
           botCheck: botCheck.enabled ? { siteKey: botCheck.siteKey } : null,
           // Only a first name, to say hello: nothing else about the customer leaves here.
           ask: ask ? { firstName: ask.firstName } : null,
+        };
+      },
+    );
+
+    /**
+     * A layout of reviews on the business's own website (part 4): what it shows, in its look, with the true average
+     * and count for the sources it shows, whatever its star filter. Never private feedback, never a review hidden from
+     * the website, and never anybody's contact details. `embedOrigins` is for the web's frame rule (lib/reviews/frame.ts).
+     */
+    pub.get<{ Params: { site: string; id: string } }>(
+      '/public/review/:site/w/:id',
+      { config: { rateLimit: limits.read } },
+      async (req) => {
+        if (!UUID_RE.test(req.params.id)) throw widgetNotFound();
+        const row = await findPage(req.params.site);
+        const scope = { workspaceId: row.workspace_id, organizationId: row.organization_id };
+        const found = await asWorker(deps.httpDb, scope, async (tx) => {
+          const widget = await loadReviewWidget(tx, row.workspace_id, req.params.id);
+          if (!widget || widget.archivedAt) return null;
+          const [candidates, totals, [ws]] = await Promise.all([
+            reviewWidgetCandidates(tx, row.workspace_id),
+            reviewWidgetTotals(tx, row.workspace_id),
+            tx
+              .select({ name: workspaces.name, settings: workspaces.settings })
+              .from(workspaces)
+              .where(eq(workspaces.id, row.workspace_id)),
+          ]);
+          return { widget: reviewWidgetOf(widget), candidates, totals, ws };
+        });
+        if (!found) throw widgetNotFound();
+        const w = found.widget;
+        return {
+          business: {
+            name: row.site_name ?? found.ws?.name ?? 'This business',
+            look: publicLookOf(found.ws?.settings, deps.storageUrl),
+          },
+          site: row.site_slug,
+          widget: {
+            id: w.id,
+            name: w.name,
+            layout: w.layout,
+            sources: w.sources,
+            minStars: w.minStars,
+            wordsOnly: w.wordsOnly,
+            leaveReview: w.leaveReview,
+            design: w.design,
+          },
+          summary: widgetSummaryOf(found.totals, w.sources),
+          // `hidden` never leaves: pickWidgetReviews never picks one.
+          reviews: pickWidgetReviews(found.candidates, w).map(({ hidden: _hidden, ...r }) => r),
+          embedOrigins: w.embedOrigins,
         };
       },
     );

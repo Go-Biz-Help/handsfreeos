@@ -1,8 +1,9 @@
 /** What customers said in public, as the Reviews screen reads it. */
-import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 import { bookingSites, reviewConnections, reviews, workspaces } from '@hfos/db/schema';
 import { defineQuery } from '../kernel/define';
 import { googleReviewLinkOf } from '../reviews/google-link';
+import { REVIEW_HIDDEN_NOT_COUNTED } from '../reviews/widgets';
 import { ReviewListInput, ReviewListOutput } from '../schemas/review';
 
 /**
@@ -66,15 +67,24 @@ export const reviewList = defineQuery({
      * Counted across everything, not just this page, because "4.8 from 132" is the sentence a business
      * wants and a page of fifty cannot tell it.
      */
-    // The public ones only: private feedback was never a review, and a hidden one is spam or worse.
+    // The public ones only: private feedback was never a review, and a hidden one has nothing to answer.
     const isPublic = sql`(${reviews.shared} and ${reviews.hiddenAt} is null)`;
+    // Counted the way the business's website counts them (reviews/widgets.ts): a review hidden for its words still
+    // counts its stars, so hiding never improves the number; spam and the like never were reviews.
+    const counted = and(
+      eq(reviews.shared, true),
+      or(
+        isNull(reviews.hiddenAt),
+        notInArray(reviews.hiddenReason, [...REVIEW_HIDDEN_NOT_COUNTED]),
+      ),
+    );
     const [totals] = await ctx.tx
       .select({
-        total: sql<number>`count(*) filter (where ${isPublic})::int`,
+        total: sql<number>`count(*) filter (where ${counted})::int`,
         // Only where there are stars to average: a thumb is not a number.
         average: sql<
           string | null
-        >`round(avg(${reviews.rating}) filter (where ${reviews.rating} is not null and ${isPublic}), 2)`,
+        >`round(avg(${reviews.rating}) filter (where ${reviews.rating} is not null and ${counted}), 2)`,
         recommended: sql<number>`count(*) filter (where ${reviews.sentiment} = 'positive')::int`,
         notRecommended: sql<number>`count(*) filter (where ${reviews.sentiment} = 'negative')::int`,
         unanswered: sql<number>`count(*) filter (where ${reviews.replyBody} is null and ${isPublic})::int`,

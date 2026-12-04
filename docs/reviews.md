@@ -64,8 +64,35 @@ it), and can't be answered as a review (`review_not_answerable`): the way back i
 ## Hiding one from the website
 
 `review.hide` (with a reason: spam, rude, not about the business, private details, not a real customer) and
-`review.show` work on own reviews only. Hiding never deletes; the team still sees it. The website layouts that honour it
-come in part 4, and so does the button for it, so the screens don't offer it yet.
+`review.show` work on own reviews only: **Hide from my website** on the review, on Reviews. Hiding never deletes; the
+team still sees it, marked Hidden from your website. Google's and Facebook's reviews stay on Google and Facebook.
+
+A review hidden for its words (rude, private details) still counts its stars in the average, on Reviews and on the
+website, so hiding never improves the number. Spam, not about the business and not a real customer were never a
+customer's review of it, so they aren't counted (`REVIEW_HIDDEN_NOT_COUNTED`, core's `reviews/widgets.ts`).
+
+## On your website
+
+Reviews → **On your website**: layouts of reviews a business puts on its own site (`app.review_widgets`, part 4).
+
+- **Layouts:** Grid, Carousel (arrows; it slides), List, Spotlight (one big review at a time, moving on every 8 seconds
+  unless the visitor is reading or prefers things still) and Badge (a small "4.8 ★ from 132 reviews" that opens every
+  review the layout shows on a page of its own, `?show=all`).
+- **Which reviews:** the sources (Google, Facebook, the business's own page), at least N stars (a Facebook
+  recommendation passes any; a "doesn't recommend" only at 1), only ones with words, how many, and ones picked to go
+  first, which still follow the rest. Worked out in one place, `pickWidgetReviews`, for the preview, the public page and
+  the Assistant.
+- **The top** always says the true average and count for the sources shown (`widgetSummaryOf`, from the totals of every
+  public review, `reviewWidgetTotals`), and a filtered layout says so under it ("Showing reviews 4 stars and up").
+- **Look:** a form's `FormDesign` (light or dark, colours, font, text size, corners, spacing, button style), with Match
+  my website (`/v1/reviews/website-style`) and the brand kit; null is the business's look. Drawn by the same
+  `FormLookFrame` and `ReviewWidgetView` in the editor's preview and on the site.
+- **On the site:** `/r/<site>/w/<id>?embed=1` in an iframe, with `/embed/v1/reviews.js` (the form's height script) so the
+  box fits. It's framed only by the sites listed under Add to your site (`lib/reviews/frame.ts`, like a form's), and
+  `reviewWidgetSnippet` writes the code. Changes are live at Save; there's no draft to publish. Taking one off
+  (`review_widget.archive`) makes its page a 404 at once.
+- **Never on the site:** private feedback, a hidden review, contact details, or whether a review is hidden. The worker's
+  `GET /public/review/:site/w/:id` drops them before anything leaves.
 
 ## Rules worth knowing before changing anything
 
@@ -76,6 +103,7 @@ come in part 4, and so does the button for it, so the screens don't offer it yet
    a reason and show it again; holding back honest bad reviews breaks the FTC's rules.
 3. **Website layouts filter by stars, honestly** (the owner, 2026-12-04). A layout can show "at least N stars", but its
    average and count stay the true ones for the sources shown, and it never says "all reviews" when it's filtered.
+   Hiding a review for its words never takes its stars out of the average.
 4. **No star snippets** (the owner, 2026-12-04). Google has ignored review markup a business puts on its own site about
    itself since September 2019, so the layouts don't add it.
 5. **Core, not an add-on.** Reviews are on every plan.

@@ -76,14 +76,17 @@ so that they can be embedded on a website."
 ### Part 4: reviews on the business's website
 
 - `app.review_widgets`: a name, a layout, what it shows (sources, the fewest stars, only ones with words, how many,
-  hand-picked), and a design like a form's (`FormDesign`'s colours, font, corners, text size, plus card style), the
-  sites allowed to show it.
+  hand-picked), a Leave a review button, and a design like a form's (`FormDesign`'s colours, font, corners, text size;
+  its "inside the boxes" and "box outlines" colours are the cards and their edges), the sites allowed to show it.
 - Layouts: **Grid** (a wall of cards), **Carousel** (slides on its own or with arrows), **List**, **Badge** (a small
   "4.9 ★ from 132 reviews" that opens the reviews) and **Spotlight** (one big review at a time).
 - An editor like a form's: Layout, What shows, Design (with Match my website and the brand kit), and Add to your site
   (the snippet, `/embed/v1/reviews.js`, and the sites allowed). The live preview is the public page, as forms do.
 - Honest by design: the average and the count are always the true ones for the sources shown, and a widget never says
   "all reviews" when it's filtered. Google's reviews say they're from Google.
+- Hide from my website on Reviews (the button part 1 held back), with a reason. A review hidden for its words still
+  counts its stars in the average; spam and the like don't (2026-12-04, so hiding never improves the number).
+- Built 4 Dec 2026: see "On your website" in `docs/reviews.md`. The embedding extras below come after it.
 
 ### Extras the owner said yes to (2026-12-04), each its own pull request after parts 1 to 4
 
