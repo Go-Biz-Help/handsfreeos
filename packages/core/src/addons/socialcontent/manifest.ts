@@ -112,6 +112,32 @@ export const socialcontentAddon = defineAddon({
       what: 'What’s going on in Content Creator now: drafts, posts ready and when the next goes, what posted, new ideas.',
     },
   ],
+  // Its AI (docs/addon-architecture.md, "An add-on's AI"; the add-on teamwork plan, round 6). It hears other add-ons'
+  // news worth posting: a listing going live or a home sold.
+  brain: {
+    job: 'You keep the business posting good content on its social networks. Watch for drafts waiting for an OK, days in the next week with nothing going up, posts that failed to go up, posts that did well and deserve more like them, and new ideas from the Playbook. When another add-on has news worth sharing (a listing going live, a home sold, a job finished, a new offer), say what to post, on which network and when, and write the words when another add-on’s AI asks for a post. Nothing goes up without a person’s OK, and a post due to go up today that still waits for one is urgent.',
+    wakesOn: [
+      'socialcontent.content.failed',
+      'socialcontent.content.done_well',
+      'socialcontent.ideas.added',
+      'socialcontent.calendar.filled',
+      'realestate.listing.live',
+      'realestate.deal.closed',
+      'main_offer.published',
+    ],
+    reads: [
+      'socialcontent.content.list',
+      'socialcontent.idea.list',
+      'socialcontent.playbook.get',
+      'task.list',
+    ],
+    doesAlone: ['task.create'],
+    suggests: [
+      'socialcontent.content.approve',
+      'socialcontent.content.approve_week',
+      'socialcontent.content.post_now',
+    ],
+  },
   events: {
     emits: [
       'socialcontent.settings.saved',

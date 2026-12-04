@@ -133,6 +133,13 @@ export interface AddonShare {
  * presses it. Each name is an operation: the add-on's own, one another add-on shares (`shares`, `takesAsks`), or
  * core's (`addonBrainIssues` holds every one to the rules).
  */
+/**
+ * The generator's `brain.job` until the add-on writes its own (the add-on teamwork plan, round 6): `manifestIssues`
+ * refuses it, so a new add-on's tests fail until its AI's job says something real.
+ */
+export const UNWRITTEN_BRAIN_JOB =
+  'Not written yet: say in a paragraph what this add-on’s AI looks out for in a business.';
+
 export interface AddonBrain {
   /** One paragraph on what this AI looks out for (40–1,000 characters): what the AI reads first. */
   readonly job: string;
@@ -1036,6 +1043,10 @@ export function manifestIssues(m: AddonManifest): AddonIssue[] {
     const b = m.brain;
     if (b.job.trim().length < 40 || b.job.length > 1000)
       say('brain.job says what its AI looks out for in 40–1000 characters');
+    if (b.job === UNWRITTEN_BRAIN_JOB)
+      say(
+        'brain.job isn’t written yet: say what its AI looks out for, and what it wakes on, reads, does and suggests',
+      );
     const named = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
     for (const [list, names, most] of [
       ['wakesOn', b.wakesOn, 30],

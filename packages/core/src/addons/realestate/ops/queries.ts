@@ -419,6 +419,8 @@ export const dealGet = defineAddonQuery(realestateAddon, {
   input: DealGetInput,
   output: DealGetOutput,
   permission: 'realestate.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: {
     tool: 'realestate_get_deal',

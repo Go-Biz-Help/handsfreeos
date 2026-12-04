@@ -83,6 +83,13 @@ export function briefLines(lines: readonly (string | null | undefined | false)[]
   return { lines: out };
 }
 
+/**
+ * The generator's brief until the add-on writes its own (the add-on teamwork plan, round 6): `addonTeamworkIssues`
+ * refuses a brief that still answers with it, so a new add-on's tests fail until its brief says something real.
+ */
+export const unwrittenBrief = async (): Promise<AddonBrief> =>
+  briefLines(['Nothing to say yet: this add-on’s brief isn’t written.']);
+
 /** "Dana Reyes", "Dana Reyes and Sam Lee", "Dana Reyes, Sam Lee and 3 more": names in a brief's line. */
 export function someNames(names: readonly string[], total = names.length, show = 2): string {
   const shown = names.slice(0, Math.min(show, names.length));
@@ -252,6 +259,10 @@ export function addonTeamworkIssues(modules: readonly AddonServerModule[]): stri
       const actors = q.actors ?? ['human'];
       if (!actors.includes('system'))
         issues.push(`${s.name} is shared, so the system runs it too: add 'system' to its actors`);
+      if ((q.handler as unknown) === unwrittenBrief)
+        issues.push(
+          `${s.name} isn’t written yet: say in a few lines what’s going on in ${m.name} now`,
+        );
       if (actors.includes('customer') || actors.includes('public'))
         issues.push(`${s.name} is a customer's or a visitor's, so it isn't shared`);
       if (s.name === brief) {

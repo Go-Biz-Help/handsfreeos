@@ -10,10 +10,10 @@ This takes the wall down. Add-ons read each other's info and the rest of the bus
 AI that looks around, leaves ideas for the team, does small inside work on its own, and hands work to other add-ons'
 AIs.
 
-Status: **agreed by the owner (2026-12-04); rounds 1 to 5 built** (shares, briefs, reading, asking and hearing;
+Status: **agreed by the owner (2026-12-04); rounds 1 to 6 built** (shares, briefs, reading, asking and hearing;
 where ideas live and how people answer them; the AI runner and staff's switch; hand-offs between AIs; Ask
-HandsFreeOS asking an add-on's AI; see "Working together", "Ideas" and "An add-on's AI" in
-docs/addon-architecture.md). Rounds 6 to 8 are next.
+HandsFreeOS asking an add-on's AI; every built add-on's AI and the push for urgent ideas; see "Working together",
+"Ideas" and "An add-on's AI" in docs/addon-architecture.md). Rounds 7 and 8 are next.
 
 ## Decisions (the owner, 2026-12-04)
 
@@ -220,10 +220,10 @@ Each round is its own PR; any migration goes on the hosted database before its P
    no loops, and the limit of 3 a look.
 5. **Ask HandsFreeOS's `ask_addon_ai`** (built): who may ask which AI, its brief and reads as the person, an answer
    in words and never a change, charged to the daily AI limit.
-6. **Every built add-on's `brain` and `brief`**: Real Estate, Contractor Operations, Design Studio, Social Outreach,
+6. **Every built add-on's `brain` and `brief`** (built): Real Estate, Contractor Operations, Design Studio, Social Outreach,
    AI Sales Coach and Content Creator, all in the same release (the owner's pick: no add-on goes first). Each still
    runs only where it's on, and only Real Estate is handed out today (beta); the others reach businesses as staff
-   hand them out or put them on sale.
+   hand them out or put them on sale. The push for urgent ideas (section 6) comes with them.
 7. **Turning it on**: rounds 1–6 ship with ideas held off by staff's switch (section 8), so nothing half-built
    reaches anyone. Once all six are live, staff flip it and ideas start for every business with an add-on, as the
    owner chose.
@@ -277,3 +277,20 @@ Small calls made while writing this up, each easy to change:
 - Round 5: a question takes at most 6 rounds and 12 tool calls, its answer at most 4,000 characters, and isn't a look
   (no row, not one of the 12 a day). It's charged as AI in the add-on (`addon`, with the add-on and the person).
 - Round 5: since it only reads, Ask HandsFreeOS may ask it in a question on a schedule too.
+- Round 6: an AI reads only what everyone who sees its ideas may: its own look-ups need no permission narrower than
+  its brief's. So Contractor Operations' AI doesn't read costs or profit, AI Sales Coach's doesn't read a rep's own
+  calls or trends (each rep's, and their reviewers'), and Social Outreach's reads its playbooks, contacts and tasks,
+  not one person's own outreach.
+- Round 6: what each AI watches for, reads, does alone and suggests is in its manifest's `brain`. Most make tasks
+  alone and nothing else; Contractor Operations' also starts a work order, Real Estate's also asks for a status
+  email draft and a CMA summary, and Design Studio's makes new designs instead. Social Outreach's and AI Sales
+  Coach's suggest no Yes button yet: what they'd suggest is a person's own outreach or call.
+- Round 6: the look-ups an AI reads open to the system acting for it; core's `task.list` and `person.get` among
+  them. The system's task list is everyone's (it has none of its own).
+- Round 6: Design Studio's AI makes new designs only; changing one someone made stays theirs.
+- Round 6: the push for an urgent idea is an add-on job, queued when the idea is kept and run when the business is
+  open. Who it went to is kept on the idea (`pushed_to`, `pushed_at`, migration 20261027041200), which is what counts
+  a person's two a day from one add-on, and an idea is pushed once. It opens the add-on's AI ideas page. One
+  answered, set aside or gone before the business opens isn't pushed.
+- Round 6: `leave_idea` shows the model each Yes button it may suggest with that command's own input, so it fills
+  them in right; the idea is still checked against the command when kept.

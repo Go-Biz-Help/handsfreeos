@@ -6,21 +6,13 @@
 import { rows, sql } from '@hfos/db/client';
 import { closeTestDbs, createTestUser, type TestUser } from '@hfos/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AddonBrain } from '../src/addons/manifest';
 import { addonOfferCommands } from '../src/commands/addon-offer';
 import { addonOfferQueries } from '../src/queries/addon-offer';
-import { ADDON_CATALOG, addonOfferList, addonOfferSetAi } from '../src/server';
+import { ADDON_CATALOG, addonOfferList } from '../src/server';
 import { admin, ask, expectHfos, run } from './calendar-helpers';
 
-const BRAIN: AddonBrain = {
-  job: 'You help a small business win more of the calls it makes, and follow up on every one.',
-  wakesOn: [],
-  reads: [],
-  doesAlone: [],
-  suggests: [],
-};
-/** The real catalogue, with AI Sales Coach given an AI (no real add-on has one until round 6). */
-const catalog = ADDON_CATALOG.map((m) => (m.id === 'salescoach' ? { ...m, brain: BRAIN } : m));
+/** The real catalogue (every built add-on has an AI since round 6), with Real Estate's taken away, to show one without. */
+const catalog = ADDON_CATALOG.map((m) => (m.id === 'realestate' ? { ...m, brain: undefined } : m));
 const { setAi } = addonOfferCommands(catalog);
 const { list } = addonOfferQueries(catalog);
 
@@ -48,7 +40,8 @@ describe('an add-on’s AI', () => {
   it('starts held, and says so', async () => {
     expect(await rowOf('salescoach')).toMatchObject({ hasAi: true, aiOn: false });
     // Without an AI of its own there's nothing to hold.
-    expect(await rowOf('realestate', addonOfferList)).toMatchObject({ hasAi: false, aiOn: false });
+    expect(await rowOf('realestate')).toMatchObject({ hasAi: false, aiOn: false });
+    expect(await rowOf('realestate', addonOfferList)).toMatchObject({ hasAi: true });
   });
 
   it('is turned on by staff for every business, and held again', async () => {
@@ -72,10 +65,7 @@ describe('an add-on’s AI', () => {
   });
 
   it('can’t be turned on for an add-on with no AI, or by anyone but staff', async () => {
-    await expectHfos(
-      () => run(addonOfferSetAi, { addonId: 'realestate', on: true }, staff),
-      'addon_no_ai',
-    );
+    await expectHfos(() => run(setAi, { addonId: 'realestate', on: true }, staff), 'addon_no_ai');
     const refused = await run(setAi, { addonId: 'salescoach', on: true }, owner).then(
       () => 'allowed',
       (e: { rule?: string; code?: string }) => e.rule ?? e.code,

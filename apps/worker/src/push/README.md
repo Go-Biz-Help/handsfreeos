@@ -74,6 +74,11 @@ A business's pushes also pop up on computers where the person turned pop-ups on 
 | `assistant_alert`        | Open                                        | `assistant`       | Something the person asked the Assistant to watch for happens: a customer writes or books, an invoice of at least an amount is paid, or a review of a few stars or fewer comes in                                                                                                                                                                                                                                                                                                                                                               | The person who asked, when they can see it                                                                                                                                                                                                  | The conversation, appointment or invoice; a review, `/app/w/<ws>/reviews?review=<reviewId>`                                                                                                                          |
 | `extension_sign_in`      | Open                                        | always on         | Someone is signing in to the browser extension with the person's email (see "An extension sign-in")                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
+`addon_alert` also carries an add-on AI's urgent idea (the add-on teamwork plan, round 6; `addon_ai.push`,
+apps/worker/src/addons/brain-push.ts): while the business is open, to those holding its permission who see it as
+themselves, at most two a day from one add-on to one person, and once. It opens the add-on's AI ideas page,
+`/app/w/<ws>/addons/<addon>/ideas`.
+
 ### What someone asked the Assistant for
 
 Reminders, questions on a schedule and alerts (the owner, 25 Nov 2026; `apps/worker/src/reminders/`):

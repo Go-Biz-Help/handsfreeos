@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import { defineAddonQuery, type AddonServerModule } from '../server';
-import { AddonBriefInput, AddonBriefOutput, briefLines } from '../together';
+import { AddonBriefInput, AddonBriefOutput, unwrittenBrief } from '../together';
 import { __CONST__ } from './manifest';
 
 const inWorkspace = (i: { workspaceId: string }) => ({
@@ -28,7 +28,8 @@ const overview = defineAddonQuery(__CONST__, {
 
 /**
  * Its brief: a few plain lines on what's going on in it now, which other add-ons read first (docs/addon-architecture.md,
- * "Working together"). One line starting "No" or "Nothing" when there's nothing. Never a route of its own.
+ * "Working together"). One line starting "No" or "Nothing" when there's nothing, through `briefLines`. Never a route of
+ * its own. Its tests fail until the handler is its own: write what's going on in place of `unwrittenBrief`.
  */
 const brief = defineAddonQuery(__CONST__, {
   name: '__ID__.brief',
@@ -39,7 +40,7 @@ const brief = defineAddonQuery(__CONST__, {
   scope: inWorkspace,
   actors: ['human', 'system'],
   route: false,
-  handler: async () => briefLines(['Nothing going on in __NAME__ yet.']),
+  handler: unwrittenBrief,
 });
 
 export const __CONST__Server: AddonServerModule = {

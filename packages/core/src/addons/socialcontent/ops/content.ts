@@ -481,6 +481,8 @@ export const contentList = defineAddonQuery(socialcontentAddon, {
   input: ContentListInput,
   output: ContentListOutput,
   permission: 'socialcontent.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: { tool: 'socialcontent_list_own_posts' },
   async handler(ctx, input) {

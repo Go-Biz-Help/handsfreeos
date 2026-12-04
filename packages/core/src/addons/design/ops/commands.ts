@@ -1317,6 +1317,8 @@ export const designMake = defineAddonCommand(designAddon, {
   input: DesignMakeInput,
   output: DesignMakeOutput,
   permission: 'design.use',
+  // The add-on’s AI makes designs too, as the system: new ones only (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: {
     tool: 'design_make_design',
@@ -1417,6 +1419,9 @@ export const designMake = defineAddonCommand(designAddon, {
   },
   emits: ['design.design.made', 'design.design.changed'],
   async handler(ctx, input) {
+    // An add-on's AI makes a new design: one someone made is theirs to change.
+    if (ctx.actor.type !== 'human' && onOpenAsked(input))
+      throw HfosError.rule('design_ai_new_only', 409, DESIGN_REFUSALS.aiNewOnly);
     // The design open in the editor keeps its own size; a new one takes the size asked for.
     const open = onOpenAsked(input)
       ? await loadDesign(ctx, input.designId!, { lock: true })

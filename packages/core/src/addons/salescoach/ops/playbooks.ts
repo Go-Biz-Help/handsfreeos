@@ -104,6 +104,8 @@ export const playbookList = defineAddonQuery(salescoachAddon, {
   input: PlaybookListInput,
   output: PlaybookListOutput,
   permission: 'salescoach.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: {
     tool: 'salescoach_list_playbooks',
