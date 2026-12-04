@@ -542,6 +542,10 @@ export const AddonOfferListOutput = z.object({
       }),
       changedAt: isoDateTime.nullable(),
       changedBy: z.string().nullable(),
+      /** It has an AI of its own (`brain`), which staff hold until they turn it on (the add-on teamwork plan, round 7). */
+      hasAi: z.boolean(),
+      /** Staff turned its AI on: it looks around and leaves ideas wherever the add-on is on and its ideas are. */
+      aiOn: z.boolean(),
     }),
   ),
 });
@@ -654,6 +658,18 @@ export const AddonOfferPromoteInput = z.object({
 export const AddonOfferPromoteOutput = z.object({
   addonId,
   promoted: z.boolean(),
+  /** False when it already stood that way. */
+  changed: z.boolean(),
+});
+
+export const AddonOfferSetAiInput = z.object({
+  addonId,
+  /** True lets its AI look around and leave ideas in every business where it's on; false holds it everywhere. */
+  on: z.boolean(),
+});
+export const AddonOfferSetAiOutput = z.object({
+  addonId,
+  on: z.boolean(),
   /** False when it already stood that way. */
   changed: z.boolean(),
 });

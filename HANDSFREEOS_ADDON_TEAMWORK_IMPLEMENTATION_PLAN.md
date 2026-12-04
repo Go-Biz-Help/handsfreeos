@@ -122,7 +122,7 @@ before the 7 AM summary.
 changed. Each look's prompt carries a short list of the notable things that happened in the business and the other
 add-ons since that AI's last look in it ("Oak St went under contract", "the Miller job was marked done", "a Just
 Listed post went out"): the events since then that the AI's `brain.wakesOn` names, plus a small set core marks
-notable for everyone, each written as one plain line by code from the event (`notableLine`), newest first, at most
+notable for everyone, each written as one plain line by code from the event (`changedLine`), newest first, at most
 30 lines. It costs no AI and needs no broadcasts: AIs never send each other messages, so there's nothing to pay
 for twice and nothing to loop. Each line keeps the record, customer or conversation it's about, and an idea made from
 one counts it among its sources, so the privacy rule below holds. The first look in a business, or one after a week
@@ -213,8 +213,8 @@ Each round is its own PR; any migration goes on the hosted database before its P
    asking another add-on through the kernel; the rule changes and their tests.
 2. **Ideas** (built): `app.addon_ideas`, the Home card, the Ideas list on the web, the per-add-on switch, the $1 cap
    and the `ideas` usage source, and Ask HandsFreeOS's `list_ideas` (`read_addon_idea_list`, with Yes and Not now).
-3. **The add-on AI runner**: `brain`, event and morning looks, what changed since each AI's last look, inside work
-   alone, the privacy rule, the limits.
+3. **The add-on AI runner** (built): `brain`, event and morning looks, what changed since each AI's last look, inside
+   work alone, the privacy rule, the limits, and staff's switch on Admin → Add-on prices (every AI held).
 4. **Hand-offs** between AIs.
 5. **Ask HandsFreeOS's `ask_addon_ai`**.
 6. **Every built add-on's `brain` and `brief`**: Real Estate, Contractor Operations, Design Studio, Social Outreach,
@@ -247,3 +247,11 @@ Small calls made while writing this up, each easy to change:
   another add-on takes asks for, that a person runs and that is risk 3 at most.
 - Round 2: an idea is seen by people who hold the add-on's brief permission (`<id>.use` for all six); turning an
   add-on's ideas off keeps the ones already left, which people still answer or let expire.
+- Round 3: the morning look is planned only while some add-on's AI is on, so no business gets a daily job for
+  nothing; a missed morning (the worker down more than 4 hours) is skipped.
+- Round 3: a look's own work (its tasks, notes, ideas) never wakes another look, and isn't in its own "what changed"
+  next time; another add-on's AI's work is.
+- Round 3: an idea carries its share of its look's cost; a look's row is kept 90 days, for staff.
+- Round 3: core's look-ups the system may run are few today (availability, a call's knock), so most AIs will read
+  their own and each other's shared queries; round 6 adds what each needs.
+- Round 3: the push for urgent ideas waits for round 6, before round 7 lets any idea out.

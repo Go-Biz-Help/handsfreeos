@@ -116,6 +116,18 @@ export async function loadAddonOffers(tx: Tx): Promise<AddonOffers> {
 }
 
 /**
+ * The add-ons whose AI HandsFreeOS lets look around and leave ideas (platform.addon_ai_switches, the add-on teamwork
+ * plan's round 3). Every other add-on's AI is held: no row is off.
+ */
+export async function loadAiOn(tx: Tx): Promise<ReadonlySet<string>> {
+  const found = await rows<{ addon_id: string }>(
+    tx,
+    sql`select addon_id from platform.addon_ai_switches where ai_on`,
+  );
+  return new Set(found.map((r) => r.addon_id));
+}
+
+/**
  * A practice business (Admin → Try onboarding, 20261027027500) is handed every add-on, the ones still being built
  * among them (the owner's pick 4a): `loadGrants` says so with this, and `capabilityContextOf` lists them all.
  */

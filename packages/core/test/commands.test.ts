@@ -1012,6 +1012,7 @@ describe('registry', () => {
       'addon_offer.set_selling',
       'addon_offer.arrange',
       'addon_offer.promote',
+      'addon_offer.set_ai',
       'addon_connection.save',
       'addon_connection.disconnect',
       'addon_connection.health',

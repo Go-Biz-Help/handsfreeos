@@ -3759,70 +3759,77 @@
     {
       "path": "Add-on prices → intro, the phone never shows prices",
       "kind": "see",
-      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:199",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:220",
       "covered": "yes",
       "by": "words only; read_addon_offer_list says each add-on's prices"
     },
     {
       "path": "Add-on prices → each add-on in the Add-ons page's order: name, Promoted, Badge, Still being built, summary",
       "kind": "see",
-      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:332",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:356",
       "covered": "yes",
       "by": "read_addon_offer_list addons (in order), promoted, badge, stillBuilding"
     },
     {
       "path": "Add-on prices → each add-on: price summary (monthly or yearly, free trial, sale on / until / ended) and Businesses see",
       "kind": "see",
-      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:338",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:362",
       "covered": "yes",
       "by": "read_addon_offer_list monthlyCents, yearlyCents, trialDays, sale, saleRunning, shownAs"
     },
     {
       "path": "Add-on prices → each add-on: using, in a free trial, paying (yearly), behind on a payment, free from HandsFreeOS, what payers bring in a month; last changed by",
       "kind": "see",
-      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:344",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:368",
       "covered": "yes",
       "by": "read_addon_offer_list counts, changedAt, changedBy"
     },
     {
       "path": "Add-on prices → Who can add it: Hidden / On sale / Stopped selling, each confirmed first",
       "kind": "do",
-      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:362",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:386",
       "covered": "yes",
       "by": "do_addon_offer_set_selling (risk 3: the Confirm card asks first)"
     },
     {
       "path": "Add-on prices → Promote switch",
       "kind": "do",
-      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:379",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:418",
       "covered": "yes",
       "by": "do_addon_offer_promote with promoted true or false"
     },
     {
+      "path": "Add-on prices → Its AI switch (add-ons with an AI of their own): held or on for every business, turning it on confirmed first",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:399",
+      "covered": "yes",
+      "by": "read_addon_offer_list hasAi, aiOn; do_addon_offer_set_ai with on true or false (risk 3: the Confirm card asks first)"
+    },
+    {
       "path": "Add-on prices → order: drag, or Move up / Move down; promoted ones stay first",
       "kind": "do",
-      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:303",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:327",
       "covered": "yes",
       "by": "do_addon_offer_arrange with the whole order"
     },
     {
       "path": "Add-on prices → Edit prices: monthly (empty: free), yearly (and what it saves), free trial days, badge",
       "kind": "do",
-      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:551",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:590",
       "covered": "yes",
       "by": "do_addon_offer_save monthlyCents, yearlyCents, trialDays, badge (in cents)"
     },
     {
       "path": "Add-on prices → Edit prices: making it free or giving it a price warns what happens to businesses that have it",
       "kind": "see",
-      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:608",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:647",
       "covered": "yes",
       "by": "do_addon_offer_save's Confirm card warning; the answer says priceMoved and businesses"
     },
     {
       "path": "Add-on prices → Edit prices → Run a sale: sale monthly and yearly prices, for their first so many payments or for as long as they keep it, last day",
       "kind": "do",
-      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:619",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:658",
       "covered": "yes",
       "by": "do_addon_offer_save sale {monthlyCents, yearlyCents, payments, endsOn}"
     },

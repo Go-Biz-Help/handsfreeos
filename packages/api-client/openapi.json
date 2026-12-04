@@ -77244,6 +77244,69 @@
         }
       }
     },
+    "/v1/commands/addon_offer.set_ai": {
+      "post": {
+        "operationId": "command_addon_offer_set_ai",
+        "summary": "Staff: let one add-on’s AI look around and leave ideas in every business where the add-on is on and its ideas are (on true), or hold it everywhere (false). Only add-ons with an AI of their own can be turned on. Ideas already left stay.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 3. Requires platform.addons.manage. Emits platform.addon_ai_switched.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "addonId": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2,16}$"
+                  },
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "addonId",
+                  "on"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "addonId": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,16}$"
+                    },
+                    "on": {
+                      "type": "boolean"
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "addonId",
+                    "on",
+                    "changed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/commands/addon_connection.disconnect": {
       "post": {
         "operationId": "command_addon_connection_disconnect",
@@ -242987,7 +243050,7 @@
     "/v1/queries/addon_offer.list": {
       "post": {
         "operationId": "query_addon_offer_list",
-        "summary": "Staff: every built add-on in the order the Add-ons page lists them (promoted first), with who can add it (hidden, on sale, stopped selling), its monthly and yearly price, free trial, sale, badge, its price as businesses see it, and how many businesses use it, are in a trial, pay (and yearly), owe a payment or have it free, with what the payers bring in a month.",
+        "summary": "Staff: every built add-on in the order the Add-ons page lists them (promoted first), with who can add it (hidden, on sale, stopped selling), its monthly and yearly price, free trial, sale, badge, its price as businesses see it, and how many businesses use it, are in a trial, pay (and yearly), owe a payment or have it free, with what the payers bring in a month, and whether its AI (if it has one) is held or on.",
         "tags": [
           "queries"
         ],
@@ -243248,6 +243311,12 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "hasAi": {
+                            "type": "boolean"
+                          },
+                          "aiOn": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -243270,7 +243339,9 @@
                           "shownAs",
                           "counts",
                           "changedAt",
-                          "changedBy"
+                          "changedBy",
+                          "hasAi",
+                          "aiOn"
                         ],
                         "additionalProperties": false
                       }

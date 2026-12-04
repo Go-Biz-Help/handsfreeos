@@ -138,6 +138,27 @@ export function AddonPricesAdmin({ list }: { list: AddonOfferList }) {
       return promoted ? W.promotedSaid(r.name) : W.unpromotedSaid(r.name);
     });
 
+  /** Its AI, for every business at once: turning it on is confirmed first, holding it isn't. */
+  async function setAi(r: Row, on: boolean) {
+    if (
+      on &&
+      !(await askFirst({
+        title: W.confirmAiOnTitle(r.name),
+        body: W.confirmAiOn,
+        yes: W.confirmAiOnButton,
+      }))
+    )
+      return;
+    await run(r.addonId, async () => {
+      unwrap(
+        await apiBrowser().POST('/v1/commands/addon_offer.set_ai', {
+          body: { addonId: r.addonId, on },
+        }),
+      );
+      return W.aiSaid(r.name, on);
+    });
+  }
+
   /** A new order, kept at once; promoted ones stay above the rest, so a move stays within its own group. */
   async function arrange(next: string[]) {
     const before = order;
@@ -200,6 +221,7 @@ export function AddonPricesAdmin({ list }: { list: AddonOfferList }) {
                   onDown={() => moveTo(r.addonId, i + 1)}
                   onSelling={(s) => void changeSelling(r, s)}
                   onPromote={(p) => void promote(r, p)}
+                  onAi={(on) => void setAi(r, on)}
                   onEdit={() => setEditing(r)}
                 />
               ))}
@@ -231,6 +253,7 @@ function OfferRow({
   onDown,
   onSelling,
   onPromote,
+  onAi,
   onEdit,
 }: {
   row: Row;
@@ -242,6 +265,7 @@ function OfferRow({
   onDown: () => void;
   onSelling: (selling: AddonSelling) => void;
   onPromote: (promoted: boolean) => void;
+  onAi: (on: boolean) => void;
   onEdit: () => void;
 }) {
   const {
@@ -372,6 +396,21 @@ function OfferRow({
               testId={`addon-offer-promote-${r.addonId}`}
             />
           </div>
+          {r.hasAi ? (
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] text-text-2">{W.ai}</span>
+                <Switch
+                  checked={r.aiOn}
+                  onChange={onAi}
+                  label={W.aiLabel(r.name, r.aiOn)}
+                  busy={busy}
+                  testId={`addon-offer-ai-${r.addonId}`}
+                />
+              </div>
+              <p className="mt-1 text-xs text-text-3">{W.aiDetail(r.aiOn)}</p>
+            </div>
+          ) : null}
           <Button
             variant="secondary"
             size="sm"
