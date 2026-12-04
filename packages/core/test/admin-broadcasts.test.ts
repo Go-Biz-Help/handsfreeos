@@ -135,6 +135,10 @@ describe('the email', () => {
     expect(e.text).toContain(`--\n${BROADCAST_FOOTER.spam}\n\n${BROADCAST_FOOTER.news}`);
     // The postal address, as one small line at the very bottom, after Unsubscribe.
     expect(HANDSFREEOS_POSTAL_LINE).toBe(HANDSFREEOS_POSTAL_ADDRESS.join(', '));
+    // Under the name people know (the DBA), not the legal company's.
+    expect(HANDSFREEOS_POSTAL_LINE).toMatch(/^HandsFreeOS, /);
+    expect(e.html).not.toContain('Go Biz Help');
+    expect(e.text).not.toContain('Go Biz Help');
     expect(e.html).toContain(
       `font-size: 11px; color: #8a9099; line-height: 1.5; margin: 10px 0 0;">${HANDSFREEOS_POSTAL_LINE}</p></div></div>`,
     );
@@ -153,7 +157,8 @@ describe('the email', () => {
     expect(e.html).not.toMatch(/unsubscribe/i);
     expect(e.html).toContain(BROADCAST_FOOTER.notice);
     expect(e.html).toContain(BROADCAST_FOOTER.spam);
-    for (const line of HANDSFREEOS_POSTAL_ADDRESS) {
+    // The street lines: the name, HandsFreeOS, is all through the email.
+    for (const line of HANDSFREEOS_POSTAL_ADDRESS.slice(1)) {
       expect(e.html).not.toContain(line);
       expect(e.text).not.toContain(line);
     }

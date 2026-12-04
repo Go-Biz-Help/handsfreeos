@@ -57,10 +57,12 @@ export const BROADCAST_REPLY_TO = `support@${BROADCAST_MAIL_DOMAIN}`;
 /**
  * The company's postal address, which US law (CAN-SPAM) wants on every email that promotes something: so on news, as
  * one small line at the very bottom, and never on an important notice (the owner asked for less of it, 4 Dec 2026).
- * The same as the website's (apps/site/src/content/site.ts `company`), Twilio's and Stripe's: change them together.
+ * It's under the name people know, the DBA HandsFreeOS, not the legal Go Biz Help LLC (the owner's ask, 4 Dec 2026).
+ * The street address is the website's (apps/site/src/content/site.ts `company`), Twilio's and Stripe's: change them
+ * together.
  */
 export const HANDSFREEOS_POSTAL_ADDRESS = [
-  'Go Biz Help LLC',
+  'HandsFreeOS',
   '8000 Madison Blvd Ste D102 # 287',
   'Madison, AL 35758',
 ] as const;
