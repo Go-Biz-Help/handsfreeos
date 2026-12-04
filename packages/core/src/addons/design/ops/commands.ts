@@ -1251,7 +1251,7 @@ export const designMake = defineAddonCommand(designAddon, {
   ai: {
     tool: 'design_make_design',
     description:
-      'Make a flyer, post, story, newsletter, business card, postcard, poster or sign from what it should say, laid out in the business’s logo, color and font. Give a size (sizeKey: post, square, story, wide, email, flyer, newsletter, card, postcard, poster or sign; or unit, width and height), and for each page a short headline, with a kicker (a few words above it), a sub (a sentence under it), up to six points, an offer and an action as they fit. Write the words yourself from what the person asked for and what you know of the business; keep them short, and don’t invent prices, dates or claims they didn’t give. More pages make a carousel or a two-sided card. look is band, clean or bold. The answer has a link to open it and says when the words came out small or something was left off. To change it afterwards, use design_change_design. Asks the person first.',
+      'Make a flyer, post, story, newsletter, business card, postcard, poster or sign from what it should say, laid out in the business’s logo, color and font. Give a size (sizeKey: post, square, story, wide, email, flyer, newsletter, card, postcard, poster or sign; or unit, width and height), and for each page a short headline, with a kicker (a few words above it), a sub (a sentence under it), up to six points, an offer and an action as they fit. Write the words yourself from what the person asked for and what you know of the business; keep them short, and don’t invent prices, dates or claims they didn’t give. More pages make a carousel or a two-sided card. look is band, clean or bold. When a design is open in the editor (On screen now shows a design id), make it on that one: pass its designId and leave the size out, and it keeps its own size and name, with what was on it kept in Earlier versions. Leave designId out only for a new design, or when they ask for a new one. It’s kept in Design Studio, under Designs: call it a design there, not a post on a calendar. The answer has a link to open it and says when the words came out small or something was left off. To change it afterwards, use design_change_design. Asks the person first.',
     autonomy: 'confirm',
     keywords: [
       'flyer',
@@ -1268,6 +1268,7 @@ export const designMake = defineAddonCommand(designAddon, {
       'design me',
     ],
     what: (input) => {
+      if (str(input, 'designId')) return W.make.whatOn;
       const name = str(input, 'name');
       return name ? `Make a design called “${name}”` : 'Make a design';
     },
@@ -1277,7 +1278,13 @@ export const designMake = defineAddonCommand(designAddon, {
         logo?: boolean;
         details?: boolean;
       };
-      const o = rehearsed as { small?: boolean; leftOut?: boolean; look?: string };
+      const o = rehearsed as {
+        small?: boolean;
+        leftOut?: boolean;
+        look?: string;
+        onOpen?: boolean;
+        replaced?: boolean;
+      };
       const pages = i.pages ?? [];
       const look = lookSaid(o.look);
       const pictures = pages.filter((p) => p.pictureId).length;
@@ -1286,11 +1293,24 @@ export const designMake = defineAddonCommand(designAddon, {
         ...(i.details === false ? [] : [W.make.withDetails]),
         ...(pictures ? [W.make.withPicture(pictures)] : []),
       ];
-      // Up to nine lines: the size, the look, what comes with it, then what the first pages say.
+      // Up to nine lines: where it's kept, the size, the look, what comes with it, then what the first pages say.
       const shown = pages.slice(0, pages.length > 5 ? 4 : 5);
+      const name = str(rehearsed, 'name');
+      // What's on the design now going is said first, above a page too small to hold it all.
+      const warning = o.replaced
+        ? W.make.replaces
+        : o.leftOut
+          ? W.make.leftOut
+          : o.small
+            ? W.make.small
+            : null;
       return {
-        title: W.make.cardTitle(str(rehearsed, 'name')),
+        title: o.onOpen ? W.make.cardTitleOn(name) : W.make.cardTitle(name),
         lines: [
+          {
+            label: W.make.where,
+            value: o.onOpen ? W.make.whereOn(name) : W.make.whereValue,
+          },
           { label: W.make.size, value: str(rehearsed, 'size') },
           ...(look ? [{ label: W.make.look, value: W.make.looks[look] }] : []),
           ...(withIt.length ? [{ label: W.make.with, value: withIt.join(', ') }] : []),
@@ -1302,13 +1322,18 @@ export const designMake = defineAddonCommand(designAddon, {
             ? [{ label: '', value: W.make.more(pages.length - shown.length) }]
             : []),
         ],
-        ...(o.leftOut ? { warning: W.make.leftOut } : o.small ? { warning: W.make.small } : {}),
+        ...(warning ? { warning } : {}),
       };
     },
-    outcome: (output) => ({
-      words: W.make.done(str(output, 'name'), Number((output as { pages?: number }).pages ?? 1)),
-      path: designPath(str(output, 'designId')),
-    }),
+    outcome: (output) => {
+      const pages = Number((output as { pages?: number }).pages ?? 1);
+      return {
+        words: (output as { onOpen?: boolean }).onOpen
+          ? W.make.doneOn(str(output, 'name'), (output as { replaced?: boolean }).replaced === true)
+          : W.make.done(str(output, 'name'), pages),
+        path: designPath(str(output, 'designId')),
+      };
+    },
     answer: (output) => {
       const o = output as { small?: boolean; leftOut?: boolean };
       return {
@@ -1318,9 +1343,11 @@ export const designMake = defineAddonCommand(designAddon, {
       };
     },
   },
-  emits: ['design.design.made'],
+  emits: ['design.design.made', 'design.design.changed'],
   async handler(ctx, input) {
-    const size = sizeOf(input);
+    // The design open in the editor keeps its own size; a new one takes the size asked for.
+    const open = input.designId ? await loadDesign(ctx, input.designId, { lock: true }) : null;
+    const size = open ? sizeOfRow(open) : sizeOf(input);
     const kit = await loadKit(ctx);
     const have = await picturesById(
       ctx,
@@ -1346,6 +1373,7 @@ export const designMake = defineAddonCommand(designAddon, {
       paper: size.unit === 'in',
     });
     checkDoc(ctx, made.doc);
+    if (open) return madeOnOpen(ctx, open, made, look);
     const name = input.name ?? W.make.untitled(input.pages[0]!.headline);
     const designId = await newRecord(ctx, name);
     const me = userIdOf(ctx.actor);
@@ -1383,9 +1411,60 @@ export const designMake = defineAddonCommand(designAddon, {
       look,
       small: made.small,
       leftOut: made.leftOut,
+      onOpen: false,
+      replaced: false,
     };
   },
 });
+
+/**
+ * A design made from words on the design open in the editor, in place of a new one: its pages are the made ones, in its
+ * own size and with its own name. What was on it is kept in Earlier versions first, as a change from outside the editor
+ * always is, and the editor shows the new drawing as soon as it's done.
+ */
+async function madeOnOpen(
+  ctx: CommandContext,
+  d: Design,
+  made: ReturnType<typeof compose>,
+  look: DesignLook,
+): Promise<DesignMakeOutput> {
+  const replaced = d.doc.pages?.some((p) => p.layers.length > 0) ?? false;
+  await keepVersion(ctx, d, 'sitting');
+  const revision = d.revision + 1;
+  const at = changeMoment(ctx.meta);
+  await ctx.tx
+    .update(designs)
+    .set({
+      doc: made.doc,
+      revision,
+      editedBy: userIdOf(ctx.actor),
+      changedAt: at,
+      preview: null,
+      previewRevision: null,
+    })
+    .where(eq(designs.recordId, d.id));
+  await ctx.emit({
+    type: 'design.design.changed',
+    entityType: 'custom_record',
+    entityId: d.id,
+    payload: { designId: d.id, revision, template: d.template, made: true, pages: made.doc.pages.length },
+    after: { changes: [W.make.madeOn(made.doc.pages.length)] },
+  });
+  const size = sizeOfRow(d);
+  return {
+    designId: d.id,
+    name: d.name,
+    template: d.template,
+    revision,
+    pages: made.doc.pages.length,
+    size: sizeWords(size),
+    look,
+    small: made.small,
+    leftOut: made.leftOut,
+    onOpen: true,
+    replaced,
+  };
+}
 
 export const designChange = defineAddonCommand(designAddon, {
   name: 'design.design.change',
