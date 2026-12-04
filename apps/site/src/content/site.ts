@@ -25,6 +25,13 @@ export const company = {
   founded: 2026,
 } as const;
 
+/** Who a texting HELP reply reaches, as the owner wrote it into the terms' "Text messages" (2026-12-04). */
+export const textingHelp = {
+  phone: '(719) 398-7261',
+  phoneE164: '+17193987261',
+  email: 'chris@handsfreeos.com',
+} as const;
+
 export const urls = {
   site: 'https://handsfreeos.com',
   app: 'https://app.handsfreeos.com',
