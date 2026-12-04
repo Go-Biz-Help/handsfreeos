@@ -4728,7 +4728,7 @@ export interface paths {
         put?: never;
         /**
          * Make a design from words: say what each page says (a headline, and a small heading, a line under it, points, an offer and what to do next as wanted), and it’s laid out in the business’s logo, color and font, in a ready size or a size of your own, in one of three looks. Every part can then be changed in the editor.
-         * @description Risk level 1. Requires design.use. Emits design.design.made.
+         * @description Risk level 1. Requires design.use. Emits design.design.made, design.design.changed.
          */
         post: operations["command_design_design_make"];
         delete?: never;
@@ -41016,6 +41016,11 @@ export interface operations {
             content: {
                 "application/json": {
                     /**
+                     * Format: uuid
+                     * @description The design open in the editor, to make it on that one instead of a new design: its pages are laid out again with these words, in its own size (any size given is left aside), and what was on it is kept in Earlier versions. Left out: a new design.
+                     */
+                    designId?: string;
+                    /**
                      * @description The business’s phone and website along the foot of the last page.
                      * @default true
                      */
@@ -41082,7 +41087,9 @@ export interface operations {
                         /** @enum {string} */
                         look: "band" | "clean" | "bold";
                         name: string;
+                        onOpen: boolean;
                         pages: number;
+                        replaced: boolean;
                         revision: number;
                         size: string;
                         small: boolean;
