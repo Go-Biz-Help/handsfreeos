@@ -546,7 +546,7 @@ test('demo player: moving in from another CRM, a form that texts back, Google re
   await expect(page.getByRole('heading', { name: 'Contacts' })).toBeVisible();
   await expect(page.getByText('Marcy Delacroix')).toHaveCount(0);
   await page.goto(`/app/w/${workspaceId}/reviews`);
-  await expect(page.getByRole('heading', { name: 'Reviews' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reviews', exact: true })).toBeVisible();
   await expect(page.getByText('Rhonda Sutton')).toHaveCount(0);
 });
 
