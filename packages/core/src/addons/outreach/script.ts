@@ -522,8 +522,8 @@ export const STARTING_WAYS: Readonly<Record<Exclude<OpenWayPart, 'first' | 'intr
  * The words a playbook starts with, by its goal: the owner's latest way. The first message asks one straight question
  * that says how the business can help (decision 152); Reconnect catches up, then asks it (decisions 152 and 155); a
  * yes gets the ask for a time, with open times and the link (decisions 149 and 153); follow-ups ask again and never
- * ask how business is going; comments take a stand and offer only when a post asks (decisions 144 and 163); a warm-up
- * comment is a person's (decision 161).
+ * ask how business is going; comments answer what the post asks and offer only when a post asks for it (decisions 144,
+ * 163 and 202); a warm-up comment is a person's (decision 161).
  */
 export function startingScript(goal: PlaybookGoal): FullScript {
   const meet = MEETING[goal];
@@ -551,7 +551,7 @@ export function startingScript(goal: PlaybookGoal): FullScript {
       'A short, friendly reminder, one or two lines: the day and time, that you’re looking forward to it, and that if the time no longer works they can just say.',
     missed:
       'A short, kind message, one or two lines: no problem, things come up, and would they like to pick another time? Then your booking link. Never make them feel bad about it.',
-    comment: `Speak from your own field, the way someone who does this work every day would. Often a bold take on what most people get wrong or do the hard way, and how your way does it instead. Sometimes one useful tip, a rule of thumb or a common mistake. Challenge the usual way, never the person. When the post asks for someone who does what you do, end with “${COMMENT_OFFER[goal]}”`,
+    comment: `Answer what the post asks, honestly and plainly, the way you would if they asked you face to face: your own take and why, from your work. When it asks a question, your comment is your answer to it, all of it. When it shares a thought, add one real thing to it, or say plainly where you see it differently: the idea, never the person. Not every comment needs a lesson or a twist, and it never has to come back to what you sell. When the post asks for someone who does what you do, end with “${COMMENT_OFFER[goal]}”`,
     warmUp:
       'What a real person who likes what they see would say: congratulate them on a win or some news, praise one specific thing they did or show, or show real interest in what the post is about. 3 to 12 words, casual and warm, with one emoji at most.',
     postReply:
