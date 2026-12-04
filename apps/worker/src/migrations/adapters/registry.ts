@@ -5,6 +5,7 @@
 import type { CrmSourceAdapter } from '@hfos/core/server';
 import { createActiveCampaignAdapter } from './activecampaign';
 import { createCloseAdapter } from './close';
+import { createCopperAdapter } from './copper';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
 import { createFreshsalesAdapter } from './freshsales';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
@@ -40,6 +41,8 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   }
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
+    // An API key and its user's email, pasted; nothing to configure on this side.
+    ['copper', createCopperAdapter()],
     ['housecall_pro', createHousecallProAdapter()],
     // Keap connects with a key the owner pastes, so it needs nothing from the worker's settings.
     ['keap', createKeapAdapter()],
