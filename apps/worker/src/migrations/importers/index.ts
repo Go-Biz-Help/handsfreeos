@@ -2457,12 +2457,31 @@ export const importAppointment: Importer = async (tx, scope, envelope) => {
   const calendar = ref ? await existingMapping(tx, scope, ref.objectType, ref.objectId) : null;
   if (!calendar || calendar.targetType !== 'calendar') {
     await quarantine(tx, scope, {
-      category: 'appointments',
+      category: envelope.category,
       sourceObjectType: envelope.source.objectType,
       sourceObjectId: envelope.source.objectId,
       kind: 'dependency',
       code: 'appointment_without_calendar',
       message: `The calendar this visit was on is not here (${ref?.objectId ?? 'none named'}).`,
+      retryable: true,
+    });
+    return { counts: { failed: 1 } };
+  }
+  /**
+   * The job it was a trip for, in the systems that keep visits on jobs (catalog.ts `visits`). Visits wait for
+   * their jobs to finish coming, so a job that is still not here was set aside: the visit waits with it, and
+   * Try again brings the two in order (jobs run a pass before visits).
+   */
+  const jobRef = envelope.relationships.find((r) => r.role === 'job');
+  const job = jobRef ? await existingMapping(tx, scope, jobRef.objectType, jobRef.objectId) : null;
+  if (jobRef?.required && job?.targetType !== 'job') {
+    await quarantine(tx, scope, {
+      category: envelope.category,
+      sourceObjectType: envelope.source.objectType,
+      sourceObjectId: envelope.source.objectId,
+      kind: 'dependency',
+      code: 'visit_without_job',
+      message: 'The job this visit was for is not here.',
       retryable: true,
     });
     return { counts: { failed: 1 } };
@@ -2480,7 +2499,7 @@ export const importAppointment: Importer = async (tx, scope, envelope) => {
   const id = randomUUID();
   await tx.execute(sql`
     insert into app.appointments (id, workspace_id, calendar_id, calendar_revision, kind, title,
-      starts_at, ends_at, status, location, owner_user_id, source, notes, created_at, updated_at)
+      starts_at, ends_at, status, location, owner_user_id, source, notes, job_id, created_at, updated_at)
     values (${id}::uuid, ${scope.workspaceId}, ${calendar.targetId}::uuid, ${cal?.revision ?? 1},
       'booking'::app.appointment_kind, ${(str(d.title) ?? 'Visit').slice(0, 200)},
       ${d.startsAt}::timestamptz, ${d.endsAt}::timestamptz,
@@ -2488,6 +2507,7 @@ export const importAppointment: Importer = async (tx, scope, envelope) => {
       ${JSON.stringify(str(d.where) ? { address: str(d.where) } : {})}::jsonb,
       ${owner?.targetType === 'user' ? owner.targetId : null}::uuid,
       'staff'::app.appointment_source, ${str(d.notes)},
+      ${job?.targetType === 'job' ? job.targetId : null}::uuid,
       coalesce(${createdAt?.toISOString() ?? null}::timestamptz, now()),
       coalesce(${updatedAt?.toISOString() ?? null}::timestamptz, now()))`);
 
@@ -2524,6 +2544,101 @@ export const importAppointment: Importer = async (tx, scope, envelope) => {
     sourceObjectType: envelope.source.objectType,
     sourceObjectId: envelope.source.objectId,
   });
+  return { counts: { imported: 1 } };
+};
+
+/**
+ * A job, as M18's job: the customer it is for, what it is called and where it stands. Its visits come after it
+ * (catalog.ts `visits`) and land on it, so the job a customer was told about is one job here with all its trips.
+ *
+ * The number people know it by leads the title ("#1042 Spring cleanup"), because a job here has no number of its
+ * own and "the Henderson job, number 1042" is how the office finds it. What the crew was told goes on the
+ * customer's timeline as a note, dated when the job was made, because a job here keeps only what the customer
+ * may be told.
+ *
+ * **Nobody hears about it.** A job's status is what the customer is texted about when a person changes it; a job
+ * written in as a row texts nobody.
+ */
+export const importJob: Importer = async (tx, scope, envelope) => {
+  const d = envelope.data as {
+    title?: string;
+    number?: string | null;
+    status?: 'scheduled' | 'in_progress' | 'done' | 'cancelled';
+    customerNote?: string | null;
+    notes?: string | null;
+    closedAt?: string | null;
+  };
+  const already = await existingMapping(
+    tx,
+    scope,
+    envelope.source.objectType,
+    envelope.source.objectId,
+  );
+  if (already) return { counts: { skipped: 1 } };
+
+  const { personId, userId } = await ownerAndCustomer(tx, scope, envelope);
+  if (!personId) {
+    await quarantine(tx, scope, {
+      category: envelope.category,
+      sourceObjectType: envelope.source.objectType,
+      sourceObjectId: envelope.source.objectId,
+      kind: 'dependency',
+      code: 'job_without_customer',
+      message: 'The customer this job was for is not here.',
+      retryable: true,
+    });
+    return { counts: { failed: 1 } };
+  }
+  const number = str(d.number)?.replace(/^#/, '') ?? null;
+  const name = str(d.title) ?? 'Job';
+  const title = (number && !name.includes(number) ? `#${number} ${name}` : name).slice(0, 200);
+  const status = d.status ?? 'scheduled';
+  const { createdAt, updatedAt } = sourceTimes(envelope);
+  // When it got where it is: the day it was finished or called off, else the source's last change to it.
+  const changedAt =
+    status === 'done' || status === 'cancelled'
+      ? (d.closedAt ?? updatedAt?.toISOString() ?? null)
+      : null;
+  const id = randomUUID();
+  await tx.execute(sql`
+    insert into app.jobs (id, workspace_id, person_id, title, status, customer_note, status_changed_at,
+      created_at, updated_at)
+    values (${id}::uuid, ${scope.workspaceId}, ${personId}::uuid, ${title}, ${status},
+      ${str(d.customerNote)?.slice(0, 500) ?? null}, ${changedAt}::timestamptz,
+      coalesce(${createdAt?.toISOString() ?? null}::timestamptz, now()),
+      coalesce(${updatedAt?.toISOString() ?? null}::timestamptz, now()))`);
+  await putMapping(tx, scope, {
+    sourceObjectType: envelope.source.objectType,
+    sourceObjectId: envelope.source.objectId,
+    targetType: 'job',
+    targetId: id,
+    createdHere: true,
+    checksum: envelope.source.payloadChecksum,
+  });
+  await journal(tx, scope, {
+    action: 'create',
+    targetType: 'job',
+    targetId: id,
+    sourceObjectType: envelope.source.objectType,
+    sourceObjectId: envelope.source.objectId,
+  });
+
+  const notes = str(d.notes)?.slice(0, 10_000 - title.length - 2) ?? null;
+  if (notes) {
+    const noteId = randomUUID();
+    await tx.execute(sql`
+      insert into app.activities (id, workspace_id, kind, subtype, person_id, body, occurred_at,
+        author_user_id, actor_type, meta, created_at, updated_at)
+      values (${noteId}::uuid, ${scope.workspaceId}, 'note'::app.activity_kind, ${scope.sourceSystem},
+        ${personId}::uuid, ${`${title}\n${notes}`},
+        coalesce(${createdAt?.toISOString() ?? null}::timestamptz, now()),
+        ${userId}::uuid, 'integration'::app.actor_type,
+        ${JSON.stringify({ importedFrom: scope.sourceSystem, jobId: id })}::jsonb,
+        coalesce(${createdAt?.toISOString() ?? null}::timestamptz, now()),
+        coalesce(${updatedAt?.toISOString() ?? null}::timestamptz, now()))`);
+    // Journaled as the move's own, so Take it back takes the note with the job.
+    await journal(tx, scope, { action: 'create', targetType: 'activity', targetId: noteId });
+  }
   return { counts: { imported: 1 } };
 };
 
@@ -3813,6 +3928,7 @@ export const IMPORTERS: Readonly<Record<string, Importer>> = {
   lead: importLead,
   calendar: importCalendar,
   appointment: importAppointment,
+  job: importJob,
   task: importTask,
   note: importNote,
   product: importProduct,
