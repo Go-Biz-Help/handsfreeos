@@ -130,6 +130,22 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
         'A token reaches one sub-account. Moving several? Connect each one with its own token, then choose where each one lands — several can share one business.',
     },
   },
+  /**
+   * The personal API token only (2026-12-03). Pipedrive's sign-in needs a Marketplace app, and a token reaches
+   * the one company it was made in. It sees what its person may see, so an admin's is the one to use.
+   */
+  pipedrive: {
+    blurb:
+      'People, organizations, deals, leads, activities, notes, products and files, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'API token',
+      hint: 'In Pipedrive: your **profile picture** → **Personal preferences** → **API**, and copy your personal API token. Use an admin’s, so everybody’s records come across.',
+      account: null,
+      reach:
+        'A token reaches one Pipedrive company. Moving several? Connect each one with its own token, then choose where each one lands.',
+    },
+  },
 };
 
 /** The adapters that actually work today: the ones with a way in. The rest are named so the seam is the same. */
