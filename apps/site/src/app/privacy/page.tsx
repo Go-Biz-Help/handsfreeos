@@ -10,14 +10,17 @@ import { company, urls } from '@/content/site';
  *   - "Google user data" (#google) carries the Limited Use wording Google's OAuth review reads.
  *   - "Facebook and Instagram data" (#meta) says what HandsFreeOS does with what Meta's APIs give it, and how to
  *     have it deleted, which Meta's App Review reads.
- *   - "Texting" (#messaging) carries the opt-in wording the carriers and Twilio's A2P review read.
+ *   - "Texting, calling and consent" (#messaging) carries the opt-in wording the carriers and Twilio's A2P review
+ *     read: what HandsFreeOS texts about, that agreeing is not a condition of buying, frequency, rates, STOP,
+ *     HELP and the mobile-data sentence.
  *   - "What happens to AI" names Anthropic, and OpenAI as its backup, because Apple guideline 5.1.2(i)
  *     asks us to.
  * Do not trim those sections without checking the reviewer's requirement first.
-
+ *
+ * The wording is the owner's, replaced whole on 2026-12-04.
  */
 
-const LAST_UPDATED = 'October 30, 2026';
+const LAST_UPDATED = 'December 4, 2026';
 
 export const metadata: Metadata = {
   title: 'Privacy policy: what we collect and why',
@@ -158,23 +161,24 @@ export default function PrivacyPage() {
 
         <h2 id="messaging">Texting, calling and consent</h2>
         <p>
-          Business texting in the United States is registered with the mobile carriers, and you
-          register as the business that sends the messages. Your business is responsible for having
-          the right consent from every person you text, and for honoring STOP.
+          Calls can be recorded and transcribed if your business turns that on. Whether you may
+          record a call depends on where you and the other person are, and it is your business that
+          has to get that right. HandsFreeOS can play a notice at the start of a call; turning it
+          off is your decision and your responsibility.
+        </p>
+
+        <h3>Text messages</h3>
+        <p>
+          If you give HandsFreeOS permission to text you, we use your mobile number to send you
+          recurring texts: appointment reminders, quotes, invoices, updates about your job and
+          replies to your questions. If you also tick the separate box for offers, we text you now
+          and then about offers and services that are due. Agreeing is never a condition of buying
+          anything from us. Message frequency varies, and your carrier&rsquo;s message and data
+          rates may apply.
         </p>
         <p>
-          <strong>What we keep for texting.</strong> When someone agrees to get texts from a
-          business that uses HandsFreeOS, we keep their mobile number, which business they agreed to
-          hear from and what about, and the date and time they agreed. Offers are only ever sent to
-          someone who separately agreed to them. We also keep the texts sent and received, and any
-          STOP, START or HELP reply.
-        </p>
-        <p>
-          <strong>How it is used.</strong> To send the texts the person agreed to, to stop them the
-          moment they reply STOP, and to show the business its record of consent. Message frequency
-          varies. Message and data rates may apply. Reply STOP to any message to stop, or HELP for
-          help. The full texting terms are in{' '}
-          <Link href="/terms#messaging">section 5A of our terms</Link>.
+          You can stop the messages at any time by replying <strong>STOP</strong>, and get help by
+          replying <strong>HELP</strong>.
         </p>
         {/*
           Word for word the industry sentence a 10DLC reviewer scans for, the same as MOBILE_DATA_CLAUSE in
@@ -187,15 +191,7 @@ export default function PrivacyPage() {
             customer service, is permitted. All other use case categories exclude text messaging
             originator opt-in data and consent; this information will not be shared with any third
             parties.
-          </strong>{' '}
-          Phone numbers and consent records are used for the texts a business sends and nothing
-          else. They are never sold.
-        </p>
-        <p>
-          Calls can be recorded and transcribed if your business turns that on. Whether you may
-          record a call depends on where you and the other person are, and it is your business that
-          has to get that right. HandsFreeOS can play a notice at the start of a call; turning it
-          off is your decision and your responsibility.
+          </strong>
         </p>
 
         <h2 id="google">Google user data</h2>
