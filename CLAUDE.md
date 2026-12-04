@@ -25,6 +25,7 @@ Read the doc for the area you're changing before writing code. Most have a secti
 | Deleting for good, and the Deleted bin       | `docs/deleting.md`                                                                                                |
 | Admin → Try onboarding (practice businesses) | `docs/practice.md`                                                                                                |
 | Forms, surveys and quizzes                   | `docs/forms.md`                                                                                                   |
+| Reviews: Google, your own page, your website | `docs/reviews.md`, then `HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md`                                              |
 | Plans paid by card or invoice, repeat bills  | `HANDSFREEOS_RECURRING_BILLING_IMPLEMENTATION_PLAN.md`                                                            |
 | Products with sizes and colors, and orders   | `docs/selling-products.md`, then `docs/forms.md` for order forms and design uploads                               |
 | Documents to sign, and their templates       | `docs/documents.md`                                                                                               |
