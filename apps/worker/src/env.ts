@@ -287,6 +287,9 @@ export interface WorkerEnv {
   /** The Jobber developer app (Developer Center → Manage Apps): its client id and secret. Both, or neither. */
   readonly jobberClientId: string | null;
   readonly jobberClientSecret: string | null;
+  /** Zoho CRM's server-based OAuth client, from api-console.zoho.com: its client id and secret. Both, or neither. */
+  readonly zohoClientId: string | null;
+  readonly zohoClientSecret: string | null;
   /** How long the stand-in takes to settle a bank transfer; null (the default) means only when asked. */
   readonly paymentsFakeSettleMs: number | null;
   /** The Assistant: Claude, a scripted stand-in for tests, or none (the panel says it isn't set up). */
@@ -650,6 +653,10 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
   const jobberClientSecret = env.JOBBER_CLIENT_SECRET || null;
   if (!!jobberClientId !== !!jobberClientSecret)
     throw new Error('JOBBER_CLIENT_ID and JOBBER_CLIENT_SECRET go together: set both, or neither');
+  const zohoClientId = env.ZOHO_CLIENT_ID || null;
+  const zohoClientSecret = env.ZOHO_CLIENT_SECRET || null;
+  if (!!zohoClientId !== !!zohoClientSecret)
+    throw new Error('ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET go together: set both, or neither');
 
   const anthropicApiKey = env.ANTHROPIC_API_KEY || null;
   const assistantProvider = (env.ASSISTANT_PROVIDER ??
@@ -808,6 +815,8 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     goHighLevelClientSecret,
     jobberClientId,
     jobberClientSecret,
+    zohoClientId,
+    zohoClientSecret,
     telephonyProvider,
     transcriber: transcriber as 'deepgram' | 'twilio' | 'fake',
     siteHost: siteHost as 'vercel' | 'fake' | 'off',
