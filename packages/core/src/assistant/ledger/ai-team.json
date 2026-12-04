@@ -1,7 +1,7 @@
 {
   "area": "ai-team",
   "title": "The AI teammate: setup, instructions, approvals, review, activity, funnels, AI setup and test chat",
-  "checkedOn": "2026-12-02",
+  "checkedOn": "2026-12-04",
   "files": {
     "apps/mobile/src/ai-setup/calls.ts": "881c51c1a351",
     "apps/mobile/src/ai-setup/use-ai-setup.ts": "4bec8c37baf1",
@@ -66,7 +66,7 @@
     "packages/core/src/assistant/screen-reads.ts": "45fbc8968d05",
     "packages/core/src/assistant/settings-map.ts": "6c14917ea1b7",
     "packages/core/src/assistant/tools-content.ts": "ef91cfc662aa",
-    "packages/core/src/assistant/tools-extra.ts": "b392dbbef007",
+    "packages/core/src/assistant/tools-extra.ts": "7901bd9af0ae",
     "packages/core/src/assistant/tools.ts": "87860e99d8ae"
   },
   "items": [

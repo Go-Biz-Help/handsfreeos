@@ -4,7 +4,8 @@
  * notification opens, the worker and the Assistant. Browser-safe.
  *
  * - **News** (offers, what's new): the email carries an unsubscribe link and the company's postal address (CAN-SPAM),
- *   and skips anyone who unsubscribed. It shows under the bell only (the owner's pick, 3 Dec 2026).
+ *   and skips anyone who unsubscribed. It shows under the bell, and on the phones of people who turned HandsFreeOS
+ *   news on (the owner's pick, 4 Dec 2026: off until they say yes, as Apple wants for promotional pushes).
  * - **Important notice** (an outage, a price or terms change): to everyone, and it buzzes their phones too.
  */
 
@@ -90,7 +91,7 @@ export const BROADCAST_WORDS = {
     news: {
       label: 'News',
       about:
-        'Offers and what’s new. The email has an unsubscribe link and skips anyone who unsubscribed. It shows under the bell, without buzzing phones.',
+        'Offers and what’s new. The email has an unsubscribe link and skips anyone who unsubscribed. It shows under the bell, and on the phones of people who turned on HandsFreeOS news.',
     },
     notice: {
       label: 'Important notice',
@@ -127,7 +128,7 @@ export const BROADCAST_WORDS = {
   } satisfies Record<BroadcastEmailStatus, string>,
   sendAs: 'Send as',
   email: 'Email',
-  app: 'Notification under the bell',
+  app: 'Notification under the bell, and on phones with HandsFreeOS news on',
   appNotice: 'Notification under the bell, and on their phones',
   subject: 'Subject',
   fromName: 'From',
@@ -159,7 +160,7 @@ export const BROADCAST_WORDS = {
   save: 'Save draft',
   saved: 'Saved.',
   test: 'Send me a test',
-  tested: 'Test sent to you. Check your email and the bell.',
+  tested: 'Test sent to you. Check your email, the bell and your phone.',
   send: 'Send…',
   sendNow: 'Send now',
   sendLater: 'Send at a time',

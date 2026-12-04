@@ -120,6 +120,7 @@ const ALL_ON = {
   stock: true,
   tasks: true,
   assistant: true,
+  news: false,
 };
 
 beforeEach(() => {
