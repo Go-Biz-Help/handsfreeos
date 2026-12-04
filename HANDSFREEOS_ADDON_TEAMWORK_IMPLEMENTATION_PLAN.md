@@ -26,7 +26,7 @@ Status: **planning**. Nothing is built until the owner agrees this plan.
 | Who pays, and how much            | **The business pays, with its own $1 a day cap.** Each look costs the business about 5–10¢ from its AI wallet. Ideas get their own $1 a day cap inside the business's daily AI limit; an owner can change it.  |
 | On or off when a business starts  | **On for every business right away.** Ideas start as soon as a business has an add-on, spending up to $1 a day. Owners turn them off in each add-on's settings.                                                |
 | Which add-ons team up first       | **All add-ons at once.** Every built add-on (Real Estate, Contractor Operations, Design Studio, Social Outreach, AI Sales Coach, Content Creator) gets its AI in the first release; none goes first.           |
-| Add-ons made outside HandsFreeOS  | _(asked)_                                                                                                                                                                                                      |
+| Add-ons made outside HandsFreeOS  | **Only HandsFreeOS's own add-ons.** Every add-on today is built by HandsFreeOS, so all join in. If outside add-ons ever come, they get their own narrower, ask-first rules, decided then.                      |
 
 Kept from earlier decisions, not re-asked:
 
@@ -215,6 +215,13 @@ Each round is its own PR; any migration goes on the hosted database before its P
 A new add-on from the generator starts with a stub `brain` and `brief`, and its tests fail until both say
 something real.
 
-## Open questions
+## Choices this plan makes that the owner didn't pick
 
-- _(Add-ons made outside HandsFreeOS: asked.)_
+Small calls made while writing this up, each easy to change:
+
+- Add-ons read each other through queries each one shares, not by reading tables, so one add-on changing shape
+  never breaks another (section 1).
+- A hand-off reaches an add-on whose ideas are switched off, as long as the add-on is on: the switch stops its own
+  looks, not its help (section 5).
+- Ideas about to go out to everyone wait behind a staff switch until all six add-ons' AIs are built (round 7).
+- The starting limits in section 8.
