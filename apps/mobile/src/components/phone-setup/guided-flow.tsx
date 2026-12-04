@@ -47,6 +47,7 @@ import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { api, errorMessage, unwrap } from '@/lib/api';
 import { useNetwork } from '@/lib/network';
+import { useStepTop } from '@/lib/step-top';
 import { cn } from '@/lib/utils';
 import { ONBOARDING_SETUP_PHONE_WORDS as P } from '@/onboarding-setup/words';
 import type {
@@ -222,6 +223,8 @@ export function PhoneGuidedFlow({
       view === 'questions',
   );
   const scroller = React.useRef<ScrollView>(null);
+  // Each step opens at its top, however it was reached.
+  useStepTop(`${view}:${screen}`, scroller);
 
   // Saved as they are given, with the path they belong to and the screen they were left on.
   const saving = useGuidedDraft(
@@ -249,7 +252,6 @@ export function PhoneGuidedFlow({
     setProblems({});
     setError(null);
     setWelcome(false);
-    scroller.current?.scrollTo({ y: 0, animated: false });
   };
 
   // Coming back to a number picked earlier: still free? Asked once, on the way in.

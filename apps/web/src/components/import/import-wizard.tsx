@@ -23,6 +23,7 @@ import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { DEMO_MEDIA_BUCKET } from '@/lib/demo/state';
 import { formatBytes } from '@/lib/format';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { useStepTop } from '@/lib/use-step-top';
 import { cn } from '@/lib/utils';
 import { FIELD_LABELS, fieldsFor } from './fields';
 import { ImportProgress } from './import-progress';
@@ -39,6 +40,8 @@ const PREVIEW_ROWS = 200;
 
 export function ImportWizard({ workspaceId }: { workspaceId: string }) {
   const [step, setStep] = useState(1);
+  // Each step opens at the top of the import, which may sit inside a longer page (the setup's Your customers).
+  const top = useStepTop(step);
   const [kind, setKind] = useState<Kind>('people');
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [parsing, setParsing] = useState(false);
@@ -188,7 +191,7 @@ export function ImportWizard({ workspaceId }: { workspaceId: string }) {
   }
 
   return (
-    <div className="max-w-[980px]">
+    <div ref={top} className="max-w-[980px] scroll-mt-20">
       <ol className="mb-5 flex flex-wrap items-center gap-1.5" aria-label="Steps">
         {STEPS.map((name, i) => {
           const n = i + 1;

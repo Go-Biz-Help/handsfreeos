@@ -69,6 +69,7 @@ import { toast } from '@/components/ui/toast';
 import { errorMessage } from '@/lib/api';
 import { useNetwork } from '@/lib/network';
 import { openWeb } from '@/lib/open-web';
+import { useStepTop } from '@/lib/step-top';
 import { cn } from '@/lib/utils';
 import { ONBOARDING_SETUP_PHONE_WORDS as P } from '@/onboarding-setup/words';
 import {
@@ -173,6 +174,8 @@ export function MyCalendarGuidedFlow({
     () => first.kept && !!draft.savedAt && Date.now() - Date.parse(draft.savedAt) > 10 * 60_000,
   );
   const scroller = React.useRef<ScrollView>(null);
+  // Each step opens at its top, however it was reached.
+  useStepTop(screen, scroller);
   const zoomNext = React.useRef(false);
   const back = React.useCallback(() => onSaved(zoomNext.current), [onSaved]);
   const { signIn, busy: signingIn } = useSignIn(workspaceId, back);
@@ -194,7 +197,6 @@ export function MyCalendarGuidedFlow({
     setProblems({});
     setError(null);
     setWelcome(false);
-    scroller.current?.scrollTo({ y: 0, animated: false });
   };
 
   const i = screen === 'review' ? questions.length : Math.max(0, questions.indexOf(screen));

@@ -41,7 +41,7 @@ import {
 } from '@hfos/core';
 import { Bot, Check, Copy, ExternalLink, Globe, MessageCircle, Plus, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import {
   ChoiceTile,
@@ -76,6 +76,7 @@ import { apiBrowser, ApiError, errorMessage, unwrap } from '@/lib/api/client';
 import type { ChatWidget } from '@/lib/api/types';
 import { markOf } from '@/lib/chat/look';
 import { usePublicOrigin } from '@/lib/use-origin';
+import { useStepTop } from '@/lib/use-step-top';
 import { cn } from '@/lib/utils';
 
 /** Where the setup was opened from, and so where Finish later and Done go back to. */
@@ -153,7 +154,8 @@ export function ChatSetupFlow({
     () => first.kept && !!draft.savedAt && Date.now() - Date.parse(draft.savedAt) > 10 * 60_000,
   );
   const [startingOver, setStartingOver] = useState(false);
-  const top = useRef<HTMLDivElement>(null);
+  // Each question, and each page after them, opens at its top.
+  const top = useStepTop(screen);
 
   const saving = useGuidedDraft(
     workspaceId,
@@ -173,7 +175,6 @@ export function ChatSetupFlow({
     setProblems({});
     setError(null);
     setWelcome(false);
-    top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const i = screen === 'review' ? questions.length : Math.max(0, questions.indexOf(screen));
