@@ -3,6 +3,7 @@
  * GoHighLevel's plus one line here — and a change anywhere else would mean the seam has leaked.
  */
 import type { CrmSourceAdapter } from '@hfos/core/server';
+import { createActiveCampaignAdapter } from './activecampaign';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
 import { createPipedriveAdapter } from './pipedrive';
@@ -36,6 +37,8 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
     ['pipedrive', createPipedriveAdapter()],
+    // A pasted API URL and key, one account each: nothing to configure on the server.
+    ['activecampaign', createActiveCampaignAdapter()],
     [
       'zoho',
       createZohoAdapter(config.zoho ?? { clientId: '', clientSecret: '', configured: false }),

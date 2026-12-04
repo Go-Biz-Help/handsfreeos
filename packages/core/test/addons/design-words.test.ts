@@ -26,6 +26,7 @@ import {
   DesignMakeInput,
   type DesignStep,
 } from '../../src/addons/design/schemas';
+import { designAddonServer } from '../../src/addons/design/server';
 import { DESIGN_SIZES, pageSizeOf } from '../../src/addons/design/sizes';
 import type { StarterFill } from '../../src/addons/design/starters/sketch';
 import {
@@ -38,6 +39,7 @@ import {
   type StepsContext,
 } from '../../src/addons/design/steps';
 import { newText, withLayer, withPage, newPage } from '../../src/addons/design/things';
+import { DESIGN_WORDS } from '../../src/addons/design/words';
 
 const WS = '11111111-1111-4111-8111-111111111111';
 const LOGO = {
@@ -254,6 +256,57 @@ describe('a design from words', () => {
     expect(roomy).toMatchObject({ small: false, leftOut: false });
     expect(images(roomy.doc.pages[0]!.layers).some((l) => l.picture.from === 'pictures')).toBe(
       true,
+    );
+  });
+
+  it('says on the Assistant’s card where it’s made: Design Studio, or the design that’s open', () => {
+    const make = (designAddonServer.commands ?? []).find((c) => c.name === 'design.design.make')!;
+    const card = make.ai!.card!(
+      { name: 'We use our CRM', size: 'Post · 1080 × 1350', look: 'bold' },
+      { sizeKey: 'post', pages: [{ headline: 'Most business owners don’t use their CRM' }] },
+    )!;
+    expect(card.lines.slice(0, 2)).toEqual([
+      { label: DESIGN_WORDS.make.where, value: DESIGN_WORDS.make.whereValue },
+      { label: DESIGN_WORDS.make.size, value: 'Post · 1080 × 1350' },
+    ]);
+    expect(DESIGN_WORDS.make.whereValue).toContain('Design Studio');
+    expect(make.ai!.description).toContain('Design Studio');
+
+    // Six pages: still nine lines at most, the last saying how many more.
+    const many = make.ai!.card!(
+      { name: 'Tips', size: 'Post · 1080 × 1350', look: 'bold' },
+      {
+        sizeKey: 'post',
+        pages: Array.from({ length: 6 }, (_, n) => ({ headline: `Tip ${n + 1}` })),
+      },
+    )!;
+    expect(many.lines.length).toBeLessThanOrEqual(9);
+    expect(many.lines.at(-1)!.value).toBe(DESIGN_WORDS.make.more(2));
+
+    // On the design that's open: its name, where it is, and a warning when what's on it goes.
+    const onOpen = make.ai!.card!(
+      { name: 'Post', size: 'Post · 1080 × 1350', look: 'bold', onOpen: true, replaced: true },
+      { designId: '33333333-3333-4333-8333-333333333333', pages: [{ headline: 'We do' }] },
+    )!;
+    expect(onOpen.title).toBe(DESIGN_WORDS.make.cardTitleOn('Post'));
+    expect(onOpen.lines[0]).toEqual({
+      label: DESIGN_WORDS.make.where,
+      value: DESIGN_WORDS.make.whereOn('Post'),
+    });
+    expect(onOpen.warning).toBe(DESIGN_WORDS.make.replaces);
+    const what = make.ai!.what as (input: unknown) => string;
+    expect(what({ designId: '33333333-3333-4333-8333-333333333333' })).toBe(
+      DESIGN_WORDS.make.whatOn,
+    );
+    expect(make.ai!.description).toContain('designId');
+    // A blank one asks no warning, and says so when done.
+    const blankOpen = make.ai!.card!(
+      { name: 'Post', size: 'Post · 1080 × 1350', look: 'bold', onOpen: true, replaced: false },
+      { pages: [{ headline: 'We do' }] },
+    )!;
+    expect(blankOpen.warning).toBeUndefined();
+    expect(make.ai!.outcome!({ name: 'Post', onOpen: true, replaced: false }, {})!.words).toBe(
+      DESIGN_WORDS.make.doneOn('Post', false),
     );
   });
 
