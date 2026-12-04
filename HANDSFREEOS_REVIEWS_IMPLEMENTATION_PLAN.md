@@ -90,7 +90,9 @@ so that they can be embedded on a website."
 
 ### Extras the owner said yes to (2026-12-04), each its own pull request after parts 1 to 4
 
-- **AI answer drafts:** a new public review gets a drafted answer in the business's voice, waiting for OK.
+- **AI answer drafts:** a new public review gets a drafted answer in the business's voice, waiting for OK. **Built 4
+  Dec 2026:** new Google reviews and own-page reviews get one, with Post answer and Dismiss on Reviews, Draft it for me
+  in every answer box, and an Answer drafts switch (on to start). See "Answer drafts" in `docs/reviews.md`.
 - **Low-star alerts** by push (and text, for whoever turns it on), without the Assistant's alert set up first.
 - **One gentle reminder** on an ask nobody opened (part 2 already plans it).
 - **A 5-star review as a social post:** Design Studio's template with the review, sent to Content Creator.

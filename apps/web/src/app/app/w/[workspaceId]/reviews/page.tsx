@@ -54,6 +54,7 @@ export default async function ReviewsPage({
         reviews={list.reviews}
         connections={list.connections}
         summary={list.summary}
+        answerDrafts={list.answerDrafts}
         canManage={canManage}
         opened={opened}
         page={list.page}

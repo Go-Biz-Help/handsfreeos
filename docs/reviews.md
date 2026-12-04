@@ -61,6 +61,30 @@ won. Each ask is a row in `app.review_asks`.
 only. It's left out of the average, the count and the unanswered list (`review.list`'s `summary.privateFeedback` counts
 it), and can't be answered as a review (`review_not_answerable`): the way back is their phone or email.
 
+## Answer drafts
+
+Each new public review the business can answer from here gets an answer drafted in its voice, waiting on Reviews for a
+person's OK (the owner said yes, 2026-12-04: "AI reply drafts to OK").
+
+- **Which reviews:** a Google review read in the last 3 days that nobody answered on Google yet, and a review left for
+  everyone on the business's own page. Not Facebook's (an app can't answer them), nothing told privately, and not the
+  years of reviews the first read of a newly connected place brings.
+- **How:** the worker's `review.draft_answer` job (`apps/worker/src/reviews/drafts.ts`), one per review, scheduled by
+  the sync and by `review.received`. The AI gets the business profile and its tone of voice (`groundingBrief`) and
+  core's `REVIEW_ANSWER_SYSTEM` (`packages/core/src/reviews/answer-draft.ts`): short, thanks by first name, sorry and a
+  way back for a complaint, never an offer, never confirming someone is a client, the review's own language. An answer
+  with a blank left in it, like [Name], is never kept. The draft is kept by `review.save_draft` (system) in
+  `app.reviews.reply_draft`. Its tokens are the business's AI use, source `reviews`, inside its daily limit and
+  balance; out of either, there's simply no draft.
+- **On Reviews:** the draft sits in its box under the review, waiting for your OK: change it, then **Post answer**
+  (`review.reply`, which clears it), or **Dismiss** (`review.dismiss_draft`). "N answers drafted" shows only those.
+- **Draft it for me** in any answer box: `POST /v1/reviews/draft-answer` on the worker (signed in, reviews.manage)
+  hands back an answer and keeps nothing; only Answer posts it.
+- **The switch:** Reviews → Answer drafts, on to start (`review.set_answer_drafts`, kept as
+  `app.review_ask_settings.draft_answers`). Off stops new drafts; drafts waiting stay, and Draft it for me still works.
+- **The Assistant** sees each draft in `list_reviews` (`draftedAnswer`), posts one with `answer_review`, and can dismiss
+  one or flip the switch.
+
 ## Hiding one from the website
 
 `review.hide` (with a reason: spam, rude, not about the business, private details, not a real customer) and
@@ -134,3 +158,5 @@ Reviews → **On your website**: layouts of reviews a business puts on its own s
 5. **Core, not an add-on.** Reviews are on every plan.
 6. **Every ask opens the business's own page** (the owner, 2026-12-04, with rule 1). Asks never go only to customers
    who seem happy, and the page they open offers Google to everyone.
+7. **An answer drafted by the AI never posts itself** (the owner, 2026-12-04: drafts "to OK"). It is words on Reviews
+   until a person presses Post answer, and it never offers a refund or anything else, or confirms someone is a client.

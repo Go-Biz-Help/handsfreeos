@@ -1,6 +1,12 @@
 /** What customers said in public, as the Reviews screen reads it. */
 import { and, desc, eq, inArray, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
-import { bookingSites, reviewConnections, reviews, workspaces } from '@hfos/db/schema';
+import {
+  bookingSites,
+  reviewAskSettings,
+  reviewConnections,
+  reviews,
+  workspaces,
+} from '@hfos/db/schema';
 import { defineQuery } from '../kernel/define';
 import { googleReviewLinkOf } from '../reviews/google-link';
 import { REVIEW_HIDDEN_NOT_COUNTED } from '../reviews/widgets';
@@ -19,7 +25,7 @@ const CAN_REPLY: Record<'google' | 'facebook' | 'own', boolean> = {
 export const reviewList = defineQuery({
   name: 'review.list',
   description:
-    'Reviews from the connected Google Business Profile and Facebook Page and from the business’s own review page, newest first, with what the whole of it looks like, which ones nobody has answered, and what customers told the business privately.',
+    'Reviews from the connected Google Business Profile and Facebook Page and from the business’s own review page, newest first, with what the whole of it looks like, which ones nobody has answered, the answers the AI drafted waiting for an OK, and what customers told the business privately.',
   input: ReviewListInput,
   output: ReviewListOutput,
   // The whole team reads what customers said about them; answering is the business's own decision.
@@ -89,6 +95,7 @@ export const reviewList = defineQuery({
         notRecommended: sql<number>`count(*) filter (where ${reviews.sentiment} = 'negative')::int`,
         unanswered: sql<number>`count(*) filter (where ${reviews.replyBody} is null and ${isPublic})::int`,
         privateFeedback: sql<number>`count(*) filter (where not ${reviews.shared})::int`,
+        drafted: sql<number>`count(*) filter (where ${reviews.replyDraft} is not null and ${reviews.replyBody} is null and ${isPublic})::int`,
       })
       .from(reviews)
       .where(eq(reviews.workspaceId, input.workspaceId));
@@ -102,6 +109,11 @@ export const reviewList = defineQuery({
       .select({ settings: workspaces.settings })
       .from(workspaces)
       .where(eq(workspaces.id, input.workspaceId));
+    // Answer drafts are on until the business turns them off (no settings row yet: on).
+    const [drafts] = await ctx.tx
+      .select({ on: reviewAskSettings.draftAnswers })
+      .from(reviewAskSettings)
+      .where(eq(reviewAskSettings.workspaceId, input.workspaceId));
 
     return {
       reviews: list.map((r) => ({
@@ -123,6 +135,8 @@ export const reviewList = defineQuery({
         contactPhone: r.contactPhone,
         hiddenAt: r.hiddenAt?.toISOString() ?? null,
         hiddenReason: r.hiddenReason,
+        // Only while it's still waiting for an answer: once there's one, the draft has done its job.
+        replyDraft: r.replyBody ? null : r.replyDraft,
       })),
       connections: places.map((c) => ({
         id: c.id,
@@ -141,7 +155,9 @@ export const reviewList = defineQuery({
         notRecommended: totals?.notRecommended ?? 0,
         unanswered: totals?.unanswered ?? 0,
         privateFeedback: totals?.privateFeedback ?? 0,
+        drafted: totals?.drafted ?? 0,
       },
+      answerDrafts: drafts?.on ?? true,
       page: site
         ? {
             site: String(site.slug),

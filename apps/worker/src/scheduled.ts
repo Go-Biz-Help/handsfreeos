@@ -65,6 +65,7 @@ import { appointmentTranscriptFetch, appointmentTranscriptWatch } from './meetin
 import { appointmentMeetingSync } from './meetings/sync';
 import { appointmentCalendarSync, calendarRefresh } from './calendar/sync';
 import { reviewAskJobs } from './reviews/asks';
+import { REVIEW_DRAFT_JOB, reviewDraftAnswer } from './reviews/drafts';
 import { reviewReplyPost, reviewsSync } from './reviews/sync';
 import { CHAT_JOBS, chatUnreadFollowUp } from './chat/followup';
 import { PORTAL_JOBS, portalUnreadNotice } from './portal/replies';
@@ -649,6 +650,8 @@ export const jobs: JobMap = {
   // What customers said in public: each connected place asked on a timer, and an answer posted back.
   'reviews.sync': reviewsSync,
   'review.reply_post': reviewReplyPost,
+  // An answer drafted in the business's voice for a new public review, waiting for a person's OK.
+  [REVIEW_DRAFT_JOB]: reviewDraftAnswer,
   // Asking for reviews on their own (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 2).
   ...reviewAskJobs,
   'appointment.calendar_sync': appointmentCalendarSync,

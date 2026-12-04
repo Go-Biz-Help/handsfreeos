@@ -65644,6 +65644,124 @@
         }
       }
     },
+    "/v1/commands/review.dismiss_draft": {
+      "post": {
+        "operationId": "command_review_dismiss_draft",
+        "summary": "Throw away the answer the AI drafted for a review. The review waits for an answer as before; nothing was ever posted.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires reviews.manage. Emits review.draft_dismissed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "reviewId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "reviewId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reviewId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "saved": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "reviewId",
+                    "saved"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/review.set_answer_drafts": {
+      "post": {
+        "operationId": "command_review_set_answer_drafts",
+        "summary": "Turn answer drafts on or off: whether each new Google review, and each review left on the business’s own page, gets an answer drafted in the business’s voice for a person to post. On to start. Drafts already waiting stay.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires reviews.manage. Emits review.answer_drafts_set.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "on"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "on"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/commands/review_ask.save_settings": {
       "post": {
         "operationId": "command_review_ask_save_settings",
@@ -236483,7 +236601,7 @@
     "/v1/queries/review.list": {
       "post": {
         "operationId": "query_review_list",
-        "summary": "Reviews from the connected Google Business Profile and Facebook Page and from the business’s own review page, newest first, with what the whole of it looks like, which ones nobody has answered, and what customers told the business privately.",
+        "summary": "Reviews from the connected Google Business Profile and Facebook Page and from the business’s own review page, newest first, with what the whole of it looks like, which ones nobody has answered, the answers the AI drafted waiting for an OK, and what customers told the business privately.",
         "tags": [
           "queries"
         ],
@@ -236692,6 +236810,12 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "replyDraft": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -236712,7 +236836,8 @@
                           "contactEmail",
                           "contactPhone",
                           "hiddenAt",
-                          "hiddenReason"
+                          "hiddenReason",
+                          "replyDraft"
                         ],
                         "additionalProperties": false
                       }
@@ -236819,6 +236944,11 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "drafted": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -236827,9 +236957,13 @@
                         "recommended",
                         "notRecommended",
                         "unanswered",
-                        "privateFeedback"
+                        "privateFeedback",
+                        "drafted"
                       ],
                       "additionalProperties": false
+                    },
+                    "answerDrafts": {
+                      "type": "boolean"
                     },
                     "page": {
                       "anyOf": [
@@ -236862,6 +236996,7 @@
                     "reviews",
                     "connections",
                     "summary",
+                    "answerDrafts",
                     "page"
                   ],
                   "additionalProperties": false

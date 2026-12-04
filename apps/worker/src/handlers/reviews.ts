@@ -7,6 +7,7 @@
 import { executeCommandIn, scheduleJob, taskCreate } from '@hfos/core/server';
 import { rows, sql } from '@hfos/db/client';
 import { alertOnReview } from '../reminders/alerts';
+import { scheduleReviewDraft } from '../reviews/drafts';
 import { systemActor, tenantOf, workerMeta } from '../services';
 import { workspaceManagers } from './telephony';
 import type { EventHandler } from './types';
@@ -47,7 +48,8 @@ export const onReviewReplied: EventHandler = async (ctx) => {
 
 /**
  * A customer left a review on the business's own page, or told it privately (review.submit_own). Whoever asked the
- * Assistant to hear about a review of so many stars hears about this one too, and something told privately becomes
+ * Assistant to hear about a review of so many stars hears about this one too, a public one gets an answer drafted for
+ * a person to OK (reviews/drafts.ts), and something told privately becomes
  * a task due today, so getting back to them doesn't wait on somebody opening Reviews: for the customer's owner when
  * it's matched to one, otherwise for the business's owner.
  */
@@ -79,6 +81,8 @@ export const onReviewReceived: EventHandler = async (ctx) => {
       authorName: r.author_name,
       body: r.body,
     });
+    // An answer drafted in the business's voice, waiting for a person's OK (the job checks drafts are on).
+    await scheduleReviewDraft(ctx.tx, scope, reviewId);
     return;
   }
   const who = r.author_name?.trim() || r.contact_email || r.contact_phone || 'a customer';

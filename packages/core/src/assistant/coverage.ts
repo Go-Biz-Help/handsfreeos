@@ -238,6 +238,15 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
       'Only a review written on the business’s own review page (from read_review_list, provider own); Google’s and Facebook’s stay there. reason is spam, rude, not_about_us, private_info or not_a_customer. Never to hide an honest bad review: that breaks the FTC’s rules, so say so instead. A rude one, or one with private details, still counts in the average.',
   },
   'review.show': {},
+  // Answer drafts on Reviews (the reviews plan's extras): the AI drafts an answer to each new public review.
+  'review.dismiss_draft': {
+    about:
+      'Throws away the answer drafted for a review (list_reviews’s draftedAnswer); nothing was posted. To post it, or a better one, use answer_review with the words instead.',
+  },
+  'review.set_answer_drafts': {
+    about:
+      'on true or false: whether each new Google review and each review left on the business’s own page gets an answer drafted in the business’s voice, waiting on Reviews for the person to post. Drafts already waiting stay. It costs a little AI use per review.',
+  },
   // Reviews → On your website: layouts of reviews for the business's own site (the reviews plan, part 4).
   'review_widget.create': {
     about:

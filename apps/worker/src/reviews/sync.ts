@@ -13,6 +13,7 @@ import { reviewConnections } from '@hfos/db/schema';
 import { asWorker, rows } from '@hfos/db/client';
 import type { JobHandler, JobResult } from '../jobs';
 import { alertOnReview } from '../reminders/alerts';
+import { scheduleReviewDraft } from './drafts';
 import type { TenantScope, WorkerServices } from '../services';
 import { tenantOf } from '../services';
 import { ReviewAuthError, ReviewError, type ReviewProvider, type TokenSet } from './provider';
@@ -163,6 +164,16 @@ export const reviewsSync: JobHandler = async (ctx): Promise<JobResult> => {
           ),
         );
         written += 1;
+        // A new one Google can take an answer to, posted lately and not answered there: an answer drafted in the
+        // business's voice, waiting for a person's OK (reviews/drafts.ts). The first read of a place brings years of
+        // reviews; only the last few days' get one.
+        if (
+          row?.inserted &&
+          provider.canReply &&
+          !r.reply &&
+          Date.now() - r.postedAt.getTime() < REVIEW_ALERT_MS
+        )
+          await asWorker(ctx.db, scope, (tx) => scheduleReviewDraft(tx, scope, row.id));
         if (
           row?.inserted &&
           r.rating !== null &&

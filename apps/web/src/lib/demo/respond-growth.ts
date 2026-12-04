@@ -65,6 +65,7 @@ function reviewRow(r: DemoReview): Reviews['reviews'][number] {
     contactPhone: null,
     hiddenAt: null,
     hiddenReason: null,
+    replyDraft: null,
   };
 }
 
@@ -78,6 +79,7 @@ export function reviewsWith(w: DemoWorld, got: Reviews): Reviews {
   return {
     reviews: [...mine, ...got.reviews],
     page: got.page,
+    answerDrafts: got.answerDrafts,
     connections:
       w.reviewsConnected && !google
         ? [

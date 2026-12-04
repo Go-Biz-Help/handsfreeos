@@ -576,6 +576,17 @@ export function aboutYouWrite(input: {
   return workerPost('/v1/about-you/write', input);
 }
 
+/**
+ * Draft it for me, in a review's answer box: an answer in the business's voice, handed back unsaved for the person to
+ * read, change and post (review.reply). Needs reviews.manage; the worker asks the AI.
+ */
+export function reviewDraftAnswer(input: {
+  workspaceId: string;
+  reviewId: string;
+}): Promise<{ answer: string }> {
+  return workerPost('/v1/reviews/draft-answer', input);
+}
+
 /** An IRS letter the business added, with what the AI read off it. */
 export interface IrsLetter {
   readonly letterId: string;
