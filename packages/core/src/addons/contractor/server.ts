@@ -56,6 +56,7 @@ import {
 } from './ops/materials';
 import { noteAdd, noteList, noteRemove, noteTranscribed } from './ops/notes';
 import { phaseAdd, phaseRemove, phaseReorder, phaseUpdate } from './ops/phases';
+import { contractorBrief } from './ops/brief';
 import { jobGet, jobList, overview, propertyList } from './ops/queries';
 import { reportKeep, reportList, reportSend, reportSource, reportUpdate } from './ops/reports';
 import {
@@ -153,6 +154,7 @@ export const contractorAddonServer: AddonServerModule = {
   ],
   queries: [
     overview,
+    contractorBrief,
     jobList,
     jobGet,
     propertyList,

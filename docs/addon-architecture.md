@@ -10,9 +10,11 @@ Three rules shape the design:
 1. **Registered in code, switched on per business, enforced in one place.** An add-on's code is always in the
    build. A business's choice lives in `app.addon_installations`. The kernel, the database and the worker refuse an
    add-on's work wherever it isn't on, whatever asked.
-2. **Integrated through core, never with each other.** An add-on keeps its things as records of kinds it manages,
-   ties them to customers with relationships, and hears what happens through events. It never calls another add-on
-   directly and core never points into its tables.
+2. **Integrated through core, and with each other only through the kernel.** An add-on keeps its things as records
+   of kinds it manages, ties them to customers with relationships, and hears what happens through events, core's and
+   other add-ons'. It reads what another add-on shares and asks it for changes it takes asks for, always through the
+   kernel, never by importing its code or reading its tables, and core never points into its tables (the owner's
+   decision, 2026-12-04; HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md).
 3. **Nothing trusts the screen or the prompt.** Permissions, the add-on check and the AI's tools are all decided
    on the server, from the same answer.
 
@@ -26,6 +28,7 @@ Three rules shape the design:
 | Lifecycle commands and queries          | `packages/core/src/commands/addon.ts`, `queries/addon.ts`, `schemas/addon.ts`                                                                                                                                                            |
 | What the pages say, and Home's pick     | `packages/core/src/addons/words.ts` (words and move rules both apps use), `suggest.ts`                                                                                                                                                   |
 | The Add-ons page and Home's card        | web: `apps/web/src/components/settings/add-ons/`, `components/home/addon-suggestion.tsx`; phone: `apps/mobile/src/add-ons/`, `components/add-ons/`                                                                                       |
+| Add-ons working together                | `packages/core/src/addons/together.ts` (briefs, `askAddonQuery`, `askAddonCommand`, `addonTeamworkIssues`); each add-on's `ops/brief.ts`                                                                                                 |
 | Answering Search everything             | `packages/core/src/search/addon.ts` (what its query takes and answers), `search/server/addons.ts` (running it); `executeQueryWithin` in `kernel/execute.ts`                                                                              |
 | AI tools and `find_capabilities`        | `packages/core/src/addons/ai.ts`, `assistant/tools-addons.ts`; `apps/worker/src/assistant/tools-addons.ts`                                                                                                                               |
 | Worker: reconcile, delivery, guards     | `apps/worker/src/addons/`; the guards in `jobs.ts` and `deliveries.ts`                                                                                                                                                                   |
@@ -52,7 +55,8 @@ Each is registered by one line in an explicit list (`ADDON_CATALOG`, `ADDON_SERV
 
 - **The manifest** (`defineAddon`): its id (2–16 lowercase letters, never reused), name, catalogue status and
   keywords, the capabilities it gives, its permissions, what it requires (`required` or `optional`), its kinds of
-  records and relationship types, the events it emits and consumes, its jobs, what it holds at providers, its
+  records and relationship types, the events it emits and consumes, what it shares with other add-ons and the asks
+  it takes from them, its jobs, what it holds at providers, its
   settings and switches (their shapes are in its server half), its pages in the side menu and its panels, and one
   line for the AI. `manifestIssues` and `catalogIssues` hold it to the rules (names under its id, the database's own limits, no dependency cycles, a
   planned add-on declares no code); the catalogue tests run them on every build.
@@ -259,6 +263,28 @@ Each is registered by one line in an explicit list (`ADDON_CATALOG`, `ADDON_SERV
     kinds' own pages it marks the page, and a timeout there refuses `search_took_too_long` as a core kind's page does;
     that page is refused while it's off (`addon_inactive`) and to someone without its permission
     (`search_kind_not_allowed`).
+- **Working together** (the owner's decision, 2026-12-04; HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md, round 1):
+  add-ons read each other's news, hear each other's events and ask each other for changes, all through the kernel.
+  - **What it shares** (`shares`): the queries other add-ons may run, each `{ name, what }` with a line saying what it
+    answers. Every add-on shares a **brief**, `<id>.brief`: a few plain lines on what's going on in it now (open deals
+    and what's at risk, jobs late or over budget, posts ready and ideas waiting), and one line starting "No" or
+    "Nothing" when there's nothing. It takes core's `AddonBriefInput` and answers `AddonBriefOutput` (at most 12 lines
+    of 300 characters, built with `briefLines`, `countOf` and `someNames`), runs for people and the system, asks one of
+    its own permissions, has no `ai` and is marked `route: false`, so the API never mounts it. It reads only what the
+    person may see: row security still decides, so a job's money stays with the people who may see job costs.
+  - **Reading another** is `askAddonQuery(ctx, asker, name, input)` (or `askAddonBrief(ctx, asker, id)`) from inside
+    the asker's own command or query, and `askAddonQueryAs` from the worker. It runs through `executeQueryWithin`, so
+    the other add-on must be on (`addon_inactive`) and the person must hold its permission, as if they'd asked
+    themselves. Anything it doesn't list under `shares` is refused (`addon_not_shared`).
+  - **Asking another for a change** (`takesAsks`): the commands it lets other add-ons ask for, each with a line saying
+    what it does. `askAddonCommand(ctx, asker, name, input)` (or `askAddonCommandAs` from the worker) runs it through
+    the kernel with every check it has, and refuses one it doesn't list. The event it writes names the add-on that made
+    the change (`_addon`) and the one that asked (`_askedBy`), so history says both. No add-on takes asks yet.
+  - **Hearing another's events**: `events.consumes` may name an event any add-on emits, and the worker delivers it to
+    every add-on that consumes it, as it does core's. An event a manifest consumes must be one some command emits.
+  - `addonTeamworkIssues` holds every add-on to this: a brief of the right shape, shared queries and asks that are its
+    own operations and run for the system, nothing a customer or a signed-out visitor runs, and no ask above risk 3 or
+    on `notForTheAssistant`.
 - **Connections to other services** (Real Estate round five, step 1): an add-on's manifest names what it connects
   (`connectors`: a key such as `listing_data`, the permission it takes to manage it, `many` when a business may
   connect more than one at a time) and the services for each (`providers`: an id, a label, how each connects —
@@ -590,6 +616,13 @@ job row 2 days; one that failed keeps it 30, as any failed job does (the worker'
 **Core never points into an add-on.** No foreign key from `app` or `platform` into `addon_<id>`; an add-on's tables
 reference core and cascade with the business. The catalogue test checks both.
 
+**Add-ons work together only through the kernel** (the owner's decisions, 2026-12-04;
+HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md). One add-on reads all of another's shared news, and changes
+another's things only by asking it, through what it takes asks for, so its own rules still run. Neither imports the
+other's code nor reads its tables (`test/addons/boundaries.test.ts`), so each stays free to change its tables with
+`dataMigrations`. What one reads is what the person, or the system, may see there, and a turned-off add-on answers
+nobody.
+
 **An add-on names the parts of core it uses; core never names an add-on** (the main offer's plan, docs/main-offer.md).
 A part of core that only some add-ons need (the business's main offer, today) is built in core and listed in
 `CORE_FEATURES`; an add-on that needs it says so in `uses`, and `manifestIssues` refuses one that isn't listed. Its
@@ -674,6 +707,10 @@ the manifest too), panels in the web registry, its own tables with `private.addo
 
 What's decided but not built, with the owner's decisions (2026-09-28) that shape each:
 
+- **Each add-on's own AI, and its ideas.** Round 1 of HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md is built
+  (briefs, reading, asking, hearing). Each add-on's AI that looks around and suggests (`brain`), hand-offs between
+  them, the Ideas list and Home card, `ask_addon_ai` behind the Assistant and the ideas spending cap are its later
+  rounds, in that plan's order. No AI idea reaches a business yet.
 - **Downloading a turned-off add-on's records.** Its records are hidden until it's back on, and owners may still
   take a copy; the download isn't built.
 - **Add-on workflow steps and triggers.** Workflows can't use an add-on's steps yet. When they can, a workflow

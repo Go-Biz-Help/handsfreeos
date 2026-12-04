@@ -245,6 +245,10 @@ describe('starting a design', () => {
           join app.custom_record_types t on t.id = r.type_id where r.id = ${made.designId}`,
     );
     expect(record).toEqual({ name: 'Newsletter', key: 'design_design' });
+    // Other add-ons read about it in Design Studio's brief, newest first.
+    const { lines } = await as(owner, 'design.brief');
+    expect(lines[0]).toMatch(/^\d+ designs? in all\.$/);
+    expect(lines[1]).toMatch(/^\d+ designs? changed this week: Newsletter/);
   });
 
   it('starts one in a size typed in, tidied, and says what a size needs', async () => {
