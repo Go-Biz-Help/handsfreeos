@@ -38,7 +38,7 @@ import {
 } from '@hfos/core';
 import { CircleAlert, CircleCheck, Clock, FileText, Inbox, Megaphone, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import {
   ChoiceTile,
@@ -60,6 +60,7 @@ import { Select } from '@/components/ui/input';
 import { apiBrowser, ApiError, errorMessage, unwrap } from '@/lib/api/client';
 import { connectFacebook, metaResultWords, type MetaResult } from '@/lib/meta-connect';
 import { keepSetupReturn } from '@/lib/setup-return';
+import { useStepTop } from '@/lib/use-step-top';
 import { cn } from '@/lib/utils';
 
 const settingsOf = (workspaceId: string) => `/app/w/${workspaceId}/settings/facebook-instagram`;
@@ -142,7 +143,8 @@ export function FacebookSetupFlow({
     () => first.kept && !!draft.savedAt && Date.now() - Date.parse(draft.savedAt) > 10 * 60_000,
   );
   const [startingOver, setStartingOver] = useState(false);
-  const top = useRef<HTMLDivElement>(null);
+  // Each question, and each page after them, opens at its top.
+  const top = useStepTop(screen);
 
   const saving = useGuidedDraft(
     workspaceId,
@@ -162,7 +164,6 @@ export function FacebookSetupFlow({
     setProblems({});
     setError(null);
     setWelcome(false);
-    top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const i = screen === 'review' ? questions.length : Math.max(0, questions.indexOf(screen));

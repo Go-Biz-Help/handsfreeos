@@ -83,6 +83,7 @@ import { Input, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { apiBrowser, ApiError, errorMessage, unwrap } from '@/lib/api/client';
 import { keepSetupReturn } from '@/lib/setup-return';
+import { useStepTop } from '@/lib/use-step-top';
 import { cn, relativeTime } from '@/lib/utils';
 
 const settingsOf = (workspaceId: string) => `/app/w/${workspaceId}/settings/my-calendar`;
@@ -170,7 +171,8 @@ export function MyCalendarSetupFlow({
     () => first.kept && !!draft.savedAt && Date.now() - Date.parse(draft.savedAt) > 10 * 60_000,
   );
   const [startingOver, setStartingOver] = useState(false);
-  const top = useRef<HTMLDivElement>(null);
+  // Each question, and each page after them, opens at its top.
+  const top = useStepTop(screen);
 
   const saving = useGuidedDraft(
     workspaceId,
@@ -190,7 +192,6 @@ export function MyCalendarSetupFlow({
     setProblems({});
     setError(null);
     setWelcome(false);
-    top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const i = screen === 'review' ? questions.length : Math.max(0, questions.indexOf(screen));

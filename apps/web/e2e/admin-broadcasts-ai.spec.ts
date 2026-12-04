@@ -46,6 +46,15 @@ test('Write with AI writes a broadcast and improves it, and the boxes change onl
   );
   const written = 'Video calls are now in every plan.\n\nThe HandsFreeOS team';
   await expect(page.getByTestId('broadcast-body')).toHaveValue(written);
+  // The notification's own short words, apart from the email's message, with their count (the owner, 4 Dec 2026).
+  await expect(page.getByTestId('broadcast-notification-text')).toHaveValue(
+    'Video calls are now in every plan.',
+  );
+  await expect(page.getByTestId('broadcast-notification-text-count')).toHaveText('34 of 120');
+  await page.getByTestId('broadcast-preview').getByRole('tab', { name: 'Notification' }).click();
+  await expect(page.getByTestId('broadcast-preview-app')).toContainText(
+    'Video calls are now in every plan.',
+  );
 
   // Improve it in one press; Keep mine leaves the boxes as they were.
   await page.getByTestId('broadcast-ai-quick-shorter').click();

@@ -102,6 +102,7 @@ import {
   COMMENT_ABOUT_ASK,
   COMMENT_PLAIN_WORDS,
   COMMENT_SAW_ASK,
+  NO_LOOKS,
   POST_LOOK_KINDS,
   POST_PICTURE_CHARS,
   POST_PICTURES_MOST,
@@ -772,18 +773,18 @@ export const todayDraftSystem = (
 /**
  * A warm-up's comment (decision 161, ./keep-warm.ts), under a post of someone deciding on the owner's request: what a
  * person who likes what they see would say (the owner: "congratulating them, praising them, showing interests … more
- * natural so it doesn't feel like an ai post"). Short, about one real thing in the post, nothing about the business, and
- * nothing at all when the post has nothing to react to, or its words lean on a picture or video the AI can't see
- * (decision 165, ./comment-says.ts).
+ * natural so it doesn't feel like an ai post"). Short, about one real thing in the post, nothing about the business,
+ * nothing about how anyone looks (decision 203), and nothing at all when the post has nothing to react to, or its words
+ * lean on a picture or video the AI can't see (decision 165, ./comment-says.ts).
  */
 export const warmCommentTask = (says: string, shown: PostLookKind | null = null): string =>
   `They posted this. The owner is getting to know them and hasn’t talked with them yet. Write the owner’s short public comment under it. ${asHow('a warm-up comment', says)} ${
     shown
       ? `Name one real thing the post shows or says, plainly, the way someone who ${shown === 'video' ? 'watched' : 'saw'} it would`
       : 'Name one real thing the post’s own words say, plainly, the way someone who read it would'
-  } (“Congrats on the new shop, the storefront looks great!”, “That kitchen came out so clean”): anyone reading only the comment should be able to tell which post it is under. Nothing about the owner’s business or work: no pitch, no offer, no question about buying, no link, no web address and no hashtag. Of the owner themselves, only what the rule on <about_owner> allows. Never a comment that would fit under any post (“Great post!”, “Love this!”, “Amazing!”, “So inspiring!”, “So real”, “This!”, “Facts”, “Felt this”), never one about the post itself in place of what it ${shown ? 'shows or says' : 'says'} (“That caption got me”), never repeat their post back to them, and never sound like a brand, a bot or an ad. ${
+  } (“Congrats on the new shop, the storefront looks great!”, “That kitchen came out so clean”): anyone reading only the comment should be able to tell which post it is under. Praise what they did, made or shared, never how they or anyone in it looks. Nothing about the owner’s business or work: no pitch, no offer, no question about buying, no link, no web address and no hashtag. Of the owner themselves, only what the rule on <about_owner> allows. Never a comment that would fit under any post (“Great post!”, “Love this!”, “Amazing!”, “So inspiring!”, “So real”, “This!”, “Facts”, “Felt this”), never one about the post itself in place of what it ${shown ? 'shows or says' : 'says'} (“That caption got me”), never repeat their post back to them, and never sound like a brand, a bot or an ad. ${
     shown
-      ? 'Write no drafts when neither what you’re shown nor the words give you one real thing to name, when the post is only a pitch, contact details and hashtags, or when it’s only a link, a repost or an ad.'
+      ? 'Write no drafts when neither what you’re shown nor the words give you one real thing to name besides how someone looks, when the post is only a pitch, contact details and hashtags, or when it’s only a link, a repost or an ad.'
       : 'Write no drafts when the words don’t give you one real thing to name: they lean on a picture or a video you can’t see (“It be like that”, “POV”, “Wait for it”), they’re only a pitch, contact details and hashtags, or the post is only a link, a repost or an ad.'
   } Write none either when it’s about a loss, an illness, trouble, politics or religion. No comment is better than one a bot could have left.`;
 
@@ -846,6 +847,8 @@ const DRAFT_RULES = [
   BUSINESS_NAMES,
   // What's true of the owner is only what they said of themselves (decision 165, ./about-owner.ts).
   ABOUT_OWNER_RULE,
+  // Nothing about how anyone looks, in a comment or a message (decision 203, ./comment-says.ts).
+  NO_LOOKS,
   'Follow the playbook: its tone, its own sample messages’ voice, never its words to avoid, and its disclaimer when it has one. Ask at most one question: the one the playbook’s words for this message ask. Only when they ask none, and the playbook lists questions it may ask, you may ask one of those the chat hasn’t answered yet, when it fits where the chat is. Never ask what the chat already answered, never ask how they are or how business is going unless the task or the playbook’s words say to, and never bring back what they turned down.',
   'The offer’s words are the business’s: use its outcome as it is, never promise more, and never invent a result. Leave the guarantee out, even where the offer’s line has one, unless they asked whether there is one. Never say the price unless they asked for it.',
   // The playbook's own words for a message are the owner's directions (decision 164, ./script.ts); the rest is data.

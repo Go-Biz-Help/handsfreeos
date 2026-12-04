@@ -72175,6 +72175,11 @@
                     "type": "string",
                     "maxLength": 64
                   },
+                  "notificationText": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
                   "body": {
                     "type": "string",
                     "maxLength": 10000
@@ -72278,6 +72283,9 @@
                         "title": {
                           "type": "string"
                         },
+                        "notificationText": {
+                          "type": "string"
+                        },
                         "body": {
                           "type": "string"
                         },
@@ -72428,6 +72436,7 @@
                         "subject",
                         "fromName",
                         "title",
+                        "notificationText",
                         "body",
                         "buttonLabel",
                         "buttonUrl",
@@ -72527,6 +72536,9 @@
                         "title": {
                           "type": "string"
                         },
+                        "notificationText": {
+                          "type": "string"
+                        },
                         "body": {
                           "type": "string"
                         },
@@ -72677,6 +72689,7 @@
                         "subject",
                         "fromName",
                         "title",
+                        "notificationText",
                         "body",
                         "buttonLabel",
                         "buttonUrl",
@@ -72777,6 +72790,9 @@
                         "title": {
                           "type": "string"
                         },
+                        "notificationText": {
+                          "type": "string"
+                        },
                         "body": {
                           "type": "string"
                         },
@@ -72927,6 +72943,7 @@
                         "subject",
                         "fromName",
                         "title",
+                        "notificationText",
                         "body",
                         "buttonLabel",
                         "buttonUrl",
@@ -166493,6 +166510,9 @@
                           "title": {
                             "type": "string"
                           },
+                          "notificationText": {
+                            "type": "string"
+                          },
                           "body": {
                             "type": "string"
                           },
@@ -166687,6 +166707,7 @@
                           "subject",
                           "fromName",
                           "title",
+                          "notificationText",
                           "body",
                           "buttonLabel",
                           "buttonUrl",
@@ -166781,6 +166802,9 @@
                           "type": "string"
                         },
                         "title": {
+                          "type": "string"
+                        },
+                        "notificationText": {
                           "type": "string"
                         },
                         "body": {
@@ -166933,6 +166957,7 @@
                         "subject",
                         "fromName",
                         "title",
+                        "notificationText",
                         "body",
                         "buttonLabel",
                         "buttonUrl",

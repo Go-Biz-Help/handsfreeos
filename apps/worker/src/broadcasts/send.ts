@@ -7,9 +7,10 @@
  * - **Who, once.** As it starts, `private.broadcast_start` writes down everyone its audience names right then
  *   (platform.broadcast_recipients). A retried job, or Send again after a pause, adds nobody.
  * - **Under the bell, once.** One line per person (`private.keep_push_notification`, about no business, so it shows
- *   in every business's bell), its push id the broadcast's own, so doing it again changes nothing. An important
- *   notice also goes to every phone they have on (`queueBroadcastPush`); news only to the phones of people who turned
- *   HandsFreeOS news on (the `news` switch, off until they say yes: the owner, 4 Dec 2026).
+ *   in every business's bell), its push id the broadcast's own, so doing it again changes nothing. Its words are the
+ *   broadcast's short notification text, else the start of the message cut to fit (`broadcastNotificationBody`). An
+ *   important notice also goes to every phone they have on (`queueBroadcastPush`); news only to the phones of people
+ *   who turned HandsFreeOS news on (the `news` switch, off until they say yes: the owner, 4 Dec 2026).
  * - **Email, a batch at a time,** on Postmark's Broadcasts stream (bulk mail never goes on the one-to-one stream).
  *   Each person is written down as sending before their email goes and as sent after, so a try that stops partway
  *   never emails anyone twice. News skips anyone who unsubscribed, and carries the unsubscribe link and the
@@ -69,6 +70,7 @@ type BroadcastRow = {
   subject: string;
   from_name: string;
   title: string;
+  notification_text: string;
   body: string;
   button_label: string;
   button_url: string;
@@ -81,8 +83,8 @@ type BroadcastRow = {
 async function broadcastRow(tx: Tx, id: string): Promise<BroadcastRow | null> {
   const [b] = await rows<BroadcastRow>(
     tx,
-    sql`select id, kind, send_email, send_app, subject, from_name, title, body, button_label, button_url, status,
-          send_at, started_at, app_done_at
+    sql`select id, kind, send_email, send_app, subject, from_name, title, notification_text, body, button_label,
+          button_url, status, send_at, started_at, app_done_at
         from platform.broadcasts where id = ${id}`,
   );
   return b ?? null;
@@ -181,7 +183,7 @@ async function putUnderBells(ctx: JobContext, b: BroadcastRow): Promise<void> {
     const userIds = found.map((r) => r.user_id);
     const sentAt = new Date(b.started_at ?? Date.now()).toISOString();
     const title = broadcastNotificationTitle(b);
-    const body = broadcastNotificationBody(b.body);
+    const body = broadcastNotificationBody({ notificationText: b.notification_text, body: b.body });
     const path = announcementPath(b.id);
     if (userIds.length > 0) {
       await tx.execute(
@@ -359,7 +361,7 @@ export const onBroadcastTest: EventHandler = async (ctx) => {
   if (!person?.email) return;
   if (b.send_app) {
     const title = broadcastNotificationTitle(b);
-    const body = broadcastNotificationBody(b.body);
+    const body = broadcastNotificationBody({ notificationText: b.notification_text, body: b.body });
     const path = announcementPath(b.id);
     // Its own line under the tester's bell, new each test: the real one still arrives new.
     const pushId = randomUUID();

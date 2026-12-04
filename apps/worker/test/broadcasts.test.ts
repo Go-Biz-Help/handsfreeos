@@ -237,14 +237,17 @@ describe('sending a broadcast', () => {
       workspace_id: string | null;
       path: string;
       title: string;
+      body: string;
     }>(
       admin(),
-      sql`select user_id, workspace_id, path, title from app.notifications where push_id = ${id}`,
+      sql`select user_id, workspace_id, path, title, body from app.notifications where push_id = ${id}`,
     );
     expect(bells.map((b) => b.user_id).sort()).toEqual([ann.id, bob.id, cid.id].sort());
     expect(bells.every((b) => b.workspace_id === null)).toBe(true);
     expect(bells[0]!.path).toBe(`/app/announcements/${id}`);
     expect(bells[0]!.title).toBe('New: reports');
+    // No notification text of its own: the start of the message, on one line.
+    expect(bells[0]!.body).toBe('We made reports. See https://handsfreeos.com/reports');
 
     // Running it again emails nobody twice and adds no line.
     await runBroadcastSend(jobCtx(services, id));
@@ -261,12 +264,23 @@ describe('sending a broadcast', () => {
       ...s,
       email: { ...s.email, transport: fakeMail().transport, bulkReady: true },
     };
-    const news = await sent();
+    const news = await sent({ notificationText: 'Reports are here. Have a look.' });
     await runToEnd(services, news);
     // Ann said yes to HandsFreeOS news; Bob has a phone but never did; Cid has none.
     expect(await queuedPushes({ notificationId: news })).toEqual([
       { category: 'news', user_ids: [ann.id] },
     ]);
+    // The bell and the phone show the notification's own short words, not the email's message.
+    const [said] = await rows<{ bell: string; push: string }>(
+      admin(),
+      sql`select (select body from app.notifications where push_id = ${news} limit 1) as bell,
+            (select payload->>'body' from app.scheduled_jobs
+              where kind = 'push.send' and payload->>'notificationId' = ${news}) as push`,
+    );
+    expect(said).toEqual({
+      bell: 'Reports are here. Have a look.',
+      push: 'Reports are here. Have a look.',
+    });
 
     const notice = await sent({ kind: 'notice', subject: 'We’re down for an hour' });
     await runToEnd(services, notice);

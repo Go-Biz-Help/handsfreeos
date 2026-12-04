@@ -88,6 +88,7 @@ import {
 } from '@/lib/onboarding-setup/data';
 import { useLiveVersion } from '@/lib/realtime/live-provider';
 import { usePublicOrigin } from '@/lib/use-origin';
+import { useStepTop } from '@/lib/use-step-top';
 import { BusinessScreen } from './business';
 import { SetupCard } from './frame';
 import {
@@ -183,6 +184,9 @@ export function OnboardingQuickSetup({
   );
   /** "Start from", changed on the first screen since it was last saved: saved answers, or null for our picks. */
   const [startPick, setStartPick] = useState<string | null | undefined>(undefined);
+  // Each screen opens at the top of the page: the next question, Back, Check it over, and the check of what an agency
+  // set up.
+  useStepTop(checking ? 'check' : confirming ? 'confirm' : screen);
   /** Handing it over: the owner's email, to invite them. */
   const [ownerEmail, setOwnerEmail] = useState('');
   /** Answers changed on screen since the last save, as `goal` and `ai.services`: what arrives never overwrites them. */
@@ -342,7 +346,6 @@ export function OnboardingQuickSetup({
     setSignedOut(false);
     // Drawn again for the screen it's now on, which brings what the number and the customers need.
     router.replace(onboardingSetupHref(ws, next, ownerPart), { scroll: false });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   /** "Finish my part": the owner's own screens only, from the first. */
@@ -366,7 +369,6 @@ export function OnboardingQuickSetup({
     setProblems({});
     setError(null);
     router.replace(onboardingSetupHref(ws), { scroll: false });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   /** "Your booking page is ready": made from the answers so far as the screen opens, then shown. */
@@ -437,7 +439,6 @@ export function OnboardingQuickSetup({
         setAnswers(clean);
         if (state.teammate && !confirming) {
           setConfirming(true);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
         } else await finish(clean);
       } else {
         const emails = invites.map((e) => e.trim()).filter(Boolean);

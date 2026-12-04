@@ -69,7 +69,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Callout } from '@/components/crm/chips';
 import { CalendarEmbed } from '@/components/calendars/embed-dialog';
 import { WeeklyHoursEditor } from '@/components/calendars/weekly-hours';
@@ -93,6 +93,7 @@ import { Input, Select } from '@/components/ui/input';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { CalendarDetail } from '@/lib/api/types';
 import { usePublicOrigin } from '@/lib/use-origin';
+import { useStepTop } from '@/lib/use-step-top';
 import { cn } from '@/lib/utils';
 
 const PLACES: readonly LocationKind[] = [
@@ -146,7 +147,8 @@ export function CalendarSetupFlow({
     () => first.kept && !!draft.savedAt && Date.now() - Date.parse(draft.savedAt) > 10 * 60_000,
   );
   const [startingOver, setStartingOver] = useState(false);
-  const top = useRef<HTMLDivElement>(null);
+  // Each question, and each page after them, opens at its top.
+  const top = useStepTop(screen);
 
   const saving = useGuidedDraft(workspaceId, 'calendar', done ? null : { ...answers, at: screen }, {
     hadDraft: first.kept,
@@ -189,7 +191,6 @@ export function CalendarSetupFlow({
     setError(null);
     setNeedsAccount(false);
     setWelcome(false);
-    top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const i = screen === 'review' ? questions.length : Math.max(0, questions.indexOf(screen));

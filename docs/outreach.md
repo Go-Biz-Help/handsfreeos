@@ -5721,6 +5721,30 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         `COMMENT_RULES`): still told to a comment, but used only where the post is about what they cover, where they
         were the source of every comment's stand.
 
+203.  **Nothing about how anyone looks** (Chris, 4 Dec 2026, with a picture of an Instagram comment waiting for an OK,
+      "That green blazer looks so sharp", under a South Florida realtor's post: "don’t really want it to compliment
+      people’s appearance"). It was a warm-up's comment (decision 161), and the post's words were only Instagram's own
+      description of its picture: "Photo by … on November 19, 2026. May be an image of one or more people, suit and
+      text." The warm-up's ask said to praise something real the post shows, and the picture's rule said nothing of
+      clothes, so the suit was the one thing to praise. No migration, no extension change, no data version.
+      - **Every draft is told** (`NO_LOOKS` in `DRAFT_RULES`, a message as much as a comment): never anything about
+        how anyone looks, their clothes, outfit, hair, face, smile, body, weight or age, even as praise; what they
+        do, made, sold, built or said instead. It's one of the playbook's locked rules too ("Never says anything about
+        how someone looks, like their clothes, hair or body, even as praise."). A warm-up praises what they did, made
+        or shared (`warmCommentTask`), and a comment shown the picture writes none when people posing is all there is
+        (`postSeen`).
+      - **A comment on someone's looks goes** (`aboutLooks`, in `realComments`): what they wear, their hair, their
+        smile or their body said of them ("That green blazer looks so sharp", "Love the hair", "You look great",
+        "Looking sharp!"). "When you look at the numbers", "whatever suits your team", "your body of work" and "a
+        fresh coat of paint" stay. A shop's own shirts or shoes said the same way go too: no comment is better than a
+        wrong one.
+      - **The network's own words for a picture are nothing to comment on** (`pictureWordsOnly`, `POST_WORDS_ONLY`):
+        a post whose words are only Instagram's "Photo by … on …" and "May be an image of …", or Facebook's "No photo
+        description available.", gets no comment unless the AI is shown the picture (decision 166). "… and text that
+        says 'Just sold'" carries the post's own words, and stays.
+      - **The one waiting stays for the Skip button**: `RULES_VERSION` isn't raised, as that would write every waiting
+        message again for one comment.
+
 ## Rules worth knowing before changing anything
 
 - **Nothing is saved until the person presses a button in HandsFreeOS** (an ask, below), except the four steps the
@@ -5810,7 +5834,8 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
   them, never show it to a teammate, and never put its words in an event, a log or a note.
 - **A comment goes through `realComments`** (decision 165, `comment-says.ts`): about something the post's words
   say, in the words people type, or not at all. A new kind of comment keeps the checks, and none is the right
-  answer when there's nothing real to say.
+  answer when there's nothing real to say. Nothing any draft says is about how someone looks (decision 203,
+  `NO_LOOKS`, `aboutLooks`), and the network's own words for a picture are never enough to comment on.
 - **A look at a post is never kept** (decision 166, `PostLook`): its picture or frames go with the draft's request
   and nowhere else. Never store them, log them or put them in an event, and never let a look that failed stop a
   comment. A network is looked at only once its picture servers are in the extension's `PICTURE_HOSTS` and its

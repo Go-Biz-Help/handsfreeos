@@ -18,6 +18,7 @@ export type BroadcastRow = {
   subject: string;
   from_name: string;
   title: string;
+  notification_text: string;
   body: string;
   button_label: string;
   button_url: string;
@@ -35,8 +36,9 @@ export type BroadcastRow = {
   sent_by_name: string | null;
 };
 
-const SELECT = sql`select b.id, b.kind, b.send_email, b.send_app, b.subject, b.from_name, b.title, b.body,
-    b.button_label, b.button_url, b.audience_people, b.audience_businesses, b.audience_workspace_ids, b.status,
+const SELECT = sql`select b.id, b.kind, b.send_email, b.send_app, b.subject, b.from_name, b.title,
+    b.notification_text, b.body, b.button_label, b.button_url, b.audience_people, b.audience_businesses,
+    b.audience_workspace_ids, b.status,
     b.send_at, b.paused_reason, b.started_at, b.finished_at, b.created_at, b.updated_at,
     coalesce(nullif(btrim(cs.display_name), ''), nullif(btrim(cu.full_name), '')) as created_by_name,
     coalesce(nullif(btrim(ss.display_name), ''), nullif(btrim(su.full_name), '')) as sent_by_name
@@ -65,6 +67,7 @@ async function viewsOf(tx: Tx, found: BroadcastRow[]): Promise<BroadcastView[]> 
     subject: b.subject,
     fromName: b.from_name,
     title: b.title,
+    notificationText: b.notification_text,
     body: b.body,
     buttonLabel: b.button_label,
     buttonUrl: b.button_url,

@@ -56,6 +56,7 @@ import type { AiSetupData, AiSetupFinished, AiSetupGot } from '@/lib/ai-setup/da
 import { ApiError, errorMessage } from '@/lib/api/client';
 import { useLiveVersion } from '@/lib/realtime/live-provider';
 import { usePublicOrigin } from '@/lib/use-origin';
+import { useStepTop } from '@/lib/use-step-top';
 import { cn } from '@/lib/utils';
 import { AiSetupScreen } from './screens';
 import { TryAva } from './try-ava';
@@ -112,7 +113,8 @@ export function AiQuickSetup({
   const touched = useRef(new Set<Field>());
   /** The furthest screen finished, as the server keeps it. */
   const reached = useRef<AiSetupStep | null>(data.got.reached);
-  const top = useRef<HTMLDivElement | null>(null);
+  // Each screen, and Check it over, opens at its top.
+  const top = useStepTop(confirming ? 'confirm' : step);
 
   const facts = aiSetupFlowFactsOf(state);
   const pageOrigin = usePublicOrigin(data.brandedOrigin);
@@ -212,7 +214,6 @@ export function AiQuickSetup({
     setConfirming(false);
     setProblems({});
     setError(null);
-    top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   /** What the screen still needs before Next, by path. */
@@ -253,7 +254,6 @@ export function AiQuickSetup({
         setAnswers(clean);
         if (state.teammate && !confirming) {
           setConfirming(true);
-          top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
         } else await finish(clean);
       } else {
         const saved = await actions.save({ step, answers: clean });

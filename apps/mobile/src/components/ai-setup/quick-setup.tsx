@@ -48,6 +48,7 @@ import { toast } from '@/components/ui/toast';
 import { ApiError, errorMessage } from '@/lib/api';
 import { useNetwork } from '@/lib/network';
 import { openWeb } from '@/lib/open-web';
+import { useStepTop } from '@/lib/step-top';
 
 import { AiSetupScreen } from './screens';
 import { TryAva } from './try-ava';
@@ -113,6 +114,8 @@ export function AiQuickSetup({
   /** The furthest screen finished, as the server keeps it. */
   const reached = React.useRef<AiSetupStep | null>(first.reached);
   const scroller = React.useRef<ScrollView>(null);
+  // Each step opens at its top, however it was reached.
+  useStepTop(confirming ? 'confirm' : step, scroller);
 
   const facts = aiSetupFlowFactsOf(state);
   const steps = aiSetupSteps(answers, facts);
@@ -217,14 +220,11 @@ export function AiQuickSetup({
     setProblems((p) => (Object.keys(p).some((k) => k.startsWith('business.')) ? {} : p));
   }
 
-  const toTop = () => scroller.current?.scrollTo({ y: 0, animated: false });
-
   function go(next: AiSetupStep) {
     setStep(next);
     setConfirming(false);
     setProblems({});
     setError(null);
-    toTop();
   }
 
   /** What the screen still needs before Next, by path. */
@@ -269,7 +269,6 @@ export function AiQuickSetup({
         setAnswers(clean);
         if (state.teammate && !confirming) {
           setConfirming(true);
-          toTop();
         } else await finish(clean);
       } else {
         const saved = await calls.save({ step, answers: clean });
