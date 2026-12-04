@@ -1,6 +1,7 @@
 /**
- * A stand-in business website for the website chat specs, for a calendar's embed (booking-embed.spec.ts), and for a
- * form's or calendar's pop-up (booking-pictures-popup.spec.ts):
+ * A stand-in business website for the website chat specs, for a calendar's embed (booking-embed.spec.ts), for a
+ * form's or calendar's pop-up (booking-pictures-popup.spec.ts), and for a floating badge or pop-up of reviews
+ * (reviews.spec.ts):
  * `node e2e/fixtures/chat-site.mjs <port>`. Playwright serves one on 127.0.0.1:4191 (a site the widget or calendar
  * allows) and one on 127.0.0.1:4192 (a site it doesn't). They're on 127.0.0.1, a different site from the app's
  * localhost, so the chat window and the calendar run as a third party, as on a real site.
@@ -32,6 +33,11 @@ const POPUP_SCRIPT = new RegExp(
   String.raw`^<script src="http:\/\/localhost:3000\/embed\/v1\/popup\.js" data-hfos-popup="${POPUP_PAGE}" data-hfos-title="([^"<>&]*)" data-hfos-open="(after|leave)"(?: data-hfos-seconds="(\d{1,3})")? async><\/script>$`,
 );
 
+/** A floating badge or pop-up of reviews (core's reviewWidgetSnippet): one line, with the layout's page. */
+const REVIEWS_FLOAT = new RegExp(
+  String.raw`^<script src="http:\/\/localhost:3000\/embed\/v1\/reviews-float\.js" data-src="http:\/\/localhost:3000\/r\/([a-z0-9-]+)\/w\/([0-9a-f-]{36})\?embed=1" data-title="([^"<>&]*)" async><\/script>$`,
+);
+
 /** A value inside an attribute: the browser reads the entities back, so links and names come out as they went in. */
 const attr = (v) =>
   v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -48,6 +54,11 @@ function pasted(snippet) {
   if (button) {
     const [, kind, site, slug, title, style, words] = button;
     return `<button type="button" data-hfos-popup="${APP}/${kind}/${attr(site)}/${attr(slug)}?embed=1" data-hfos-title="${attr(title)}" style="${attr(style)}">${attr(words)}</button>\n<script src="${APP}/embed/v1/popup.js" async></script>`;
+  }
+  const reviews = REVIEWS_FLOAT.exec(snippet);
+  if (reviews) {
+    const [, site, widget, title] = reviews;
+    return `<script src="${APP}/embed/v1/reviews-float.js" data-src="${APP}/r/${attr(site)}/w/${attr(widget)}?embed=1" data-title="${attr(title)}" async></script>`;
   }
   const script = POPUP_SCRIPT.exec(snippet);
   if (script) {

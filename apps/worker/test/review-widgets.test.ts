@@ -8,7 +8,10 @@
  *   - the website never gets private feedback, a hidden review, or anybody's contact details;
  *   - reviews picked to go first come first, still only if they pass, and only this business's public ones are kept;
  *   - the sites it may show on are kept as exact addresses with their www twins, and a bad one is refused by name;
- *   - taking it down takes it off the website at once, and putting it back brings it back.
+ *   - taking it down takes it off the website at once, and putting it back brings it back;
+ *   - the extras: a floating badge or a pop-up says its corner; "that mention" shows only reviews naming a word or a
+ *     team member, whole and in any case, and the average stays the true one; views and clicks on websites are
+ *     counted a day at a time, nothing for a layout taken down, and the editor reads the last 30 days.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -22,7 +25,17 @@ import {
 import { rows, sql } from '@hfos/db/client';
 import { closeTestDbs } from '@hfos/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { admin, BUSINESS, errorOf, get, makeWorld, query, run, type World } from './booking-world';
+import {
+  admin,
+  BUSINESS,
+  errorOf,
+  get,
+  makeWorld,
+  post,
+  query,
+  run,
+  type World,
+} from './booking-world';
 
 let w: World;
 const ids: Record<string, string> = {};
@@ -30,7 +43,14 @@ const ids: Record<string, string> = {};
 interface PublicOut {
   business: { name: string };
   site: string;
-  widget: { layout: string; minStars: number; leaveReview: boolean; design: unknown };
+  widget: {
+    layout: string;
+    minStars: number;
+    leaveReview: boolean;
+    design: unknown;
+    corner: string;
+    keywords: string[];
+  };
   summary: {
     average: number | null;
     starred: number;
@@ -277,12 +297,75 @@ describe('changing it', () => {
   });
 });
 
+describe('the embedding extras', () => {
+  it('a floating badge or a pop-up says which corner it sits in', async () => {
+    await run(w, reviewWidgetUpdate, {
+      workspaceId: w.workspaceId,
+      widgetId,
+      settings: { layout: 'popup', corner: 'left' },
+    });
+    const body = (await get(w, publicUrl(widgetId))).json() as PublicOut;
+    expect(body.widget).toMatchObject({ layout: 'popup', corner: 'left' });
+  });
+
+  it('shows only reviews that mention a word, once each whatever its case, and keeps the true average', async () => {
+    await run(w, reviewWidgetUpdate, {
+      workspaceId: w.workspaceId,
+      widgetId,
+      settings: {
+        sources: ['google', 'facebook', 'own'],
+        wordsOnly: false,
+        keywords: ['great', ' GREAT ', 'Loved'],
+      },
+    });
+    const got = await query(w, reviewWidgetGet, { workspaceId: w.workspaceId, widgetId });
+    expect(got.widget.keywords).toEqual(['great', 'Loved']);
+    const body = (await get(w, publicUrl(widgetId))).json() as PublicOut;
+    expect(body.widget.keywords).toEqual(['great', 'Loved']);
+    expect(body.reviews.map((r) => r['id'])).toEqual(['great', 'loved'].map((k) => ids[k]));
+    expect(body.summary).toMatchObject({ average: 3.4, total: 6 });
+    await run(w, reviewWidgetUpdate, {
+      workspaceId: w.workspaceId,
+      widgetId,
+      settings: { keywords: [] },
+    });
+  });
+
+  it('counts views and clicks on websites a day at a time, and the editor reads them', async () => {
+    const seenUrl = `${publicUrl(widgetId)}/seen`;
+    for (const what of ['view', 'view', 'view', 'click']) {
+      const res = await post(w, seenUrl, { what });
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json()).toEqual({ counted: true });
+    }
+    const got = await query(w, reviewWidgetGet, { workspaceId: w.workspaceId, widgetId });
+    expect(got.widget.seen).toEqual({ views: 3, clicks: 1 });
+    const { widgets } = await query(w, reviewWidgetList, { workspaceId: w.workspaceId });
+    expect(widgets.find((x) => x.id === widgetId)?.seen).toEqual({ views: 3, clicks: 1 });
+    const [day] = await rows<{ n: number }>(
+      admin(),
+      sql`select count(*)::int as n from app.review_widget_days where widget_id = ${widgetId}::uuid`,
+    );
+    expect(day!.n).toBe(1);
+
+    // Anything else is the page sending wrong; a layout that isn't there counts nothing.
+    const wrong = await post(w, seenUrl, { what: 'like' });
+    expect(wrong.statusCode).toBe(400);
+    const nobody = await post(w, `${publicUrl(randomUUID())}/seen`, { what: 'view' });
+    expect(nobody.json()).toEqual({ counted: false });
+  });
+});
+
 describe('taking it down', () => {
   it('takes it off the website at once, and putting it back brings it back', async () => {
     await run(w, reviewWidgetArchive, { workspaceId: w.workspaceId, widgetId, archived: true });
     const gone = await get(w, publicUrl(widgetId));
     expect(gone.statusCode).toBe(404);
     expect(errorOf(gone).message).toContain('aren’t here anymore');
+    // Taken down, it counts nothing.
+    expect((await post(w, `${publicUrl(widgetId)}/seen`, { what: 'view' })).json()).toEqual({
+      counted: false,
+    });
 
     await run(w, reviewWidgetArchive, { workspaceId: w.workspaceId, widgetId, archived: false });
     expect((await get(w, publicUrl(widgetId))).statusCode).toBe(200);

@@ -108,6 +108,10 @@ so that they can be embedded on a website."
 - One snippet anywhere. WordPress gets a small plugin; Wix and Squarespace take no outside blocks without their own
   app review, so they get click-by-click "paste it here" guides.
 - View and click counts for each layout.
+- **Built 4 Dec 2026** (the owner picked these first, then AI answer drafts, then 5-star posts): the floating badge and
+  the pop-up (left or right corner), "that mention" words and team members, view and click counts, the WordPress plugin
+  and the site builders' steps. The slider, grid and wall were already the carousel and grid; light and dark and the
+  brand kit came with part 4. See "On your website" in `docs/reviews.md`.
 - Google star snippets: **skipped (the owner's pick, 2026-12-04, card).** Google has ignored review markup a business
   puts on its own site about itself (LocalBusiness and Organization) since September 2019, so the stars wouldn't show.
   Don't add review markup to the layouts.

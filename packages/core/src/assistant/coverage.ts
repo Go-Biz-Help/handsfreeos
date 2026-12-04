@@ -241,11 +241,11 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   // Reviews → On your website: layouts of reviews for the business's own site (the reviews plan, part 4).
   'review_widget.create': {
     about:
-      'Makes a layout that starts with every public review, newest first, in the business’s look, with a Leave a review button. layout is grid, carousel, list, spotlight or badge. Nothing shows on a website until its code is pasted there and the site is listed (review_widget.update’s embedOrigins).',
+      'Makes a layout that starts with every public review, newest first, in the business’s look, with a Leave a review button. layout is grid, carousel, list, spotlight or badge (in one spot on a page), or floating (a badge in a corner of every page that opens the reviews) or popup (recent reviews popping up in a corner, one at a time). Nothing shows on a website until its code is pasted there and the site is listed (review_widget.update’s embedOrigins).',
   },
   'review_widget.update': {
     about:
-      'Read read_review_widget_get first. Pass only the settings to change. sources are google, facebook and own (at least one). minStars 1 to 5 shows only reviews with at least that many stars (a Facebook recommendation passes); the average and count shown always stay every review’s. maxCount 1 to 50. pinned are review ids to show first, in order. design is a form’s design (scheme, colors, font, textSize, corners, spacing, button), null for the business’s look; pass the whole design. embedOrigins are the sites allowed to show it, like acme.com. Live on the website at once.',
+      'Read read_review_widget_get first. Pass only the settings to change. sources are google, facebook and own (at least one). minStars 1 to 5 shows only reviews with at least that many stars (a Facebook recommendation passes); the average and count shown always stay every review’s. maxCount 1 to 50. pinned are review ids to show first, in order. keywords (up to 10, each under 40 letters) shows only reviews that mention one of them as a whole word, any case, like a team member’s first name or “fast”; [] for any; the average and count stay every review’s. corner is left or right, for floating and popup. Switching between floating or popup and the others needs the new code pasted on the site: say so. design is a form’s design (scheme, colors, font, textSize, corners, spacing, button), null for the business’s look; pass the whole design. embedOrigins are the sites allowed to show it, like acme.com. Live on the website at once.',
   },
   'review_widget.archive': {},
   // ---- Ideas ----

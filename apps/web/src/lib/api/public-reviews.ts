@@ -9,6 +9,7 @@
 import type {
   FormDesign,
   ReviewSourceName,
+  ReviewWidgetCornerName,
   ReviewWidgetLayoutName,
   WidgetSummary,
 } from '@hfos/core';
@@ -69,6 +70,10 @@ export interface PublicReviewWidget {
     readonly sources: readonly ReviewSourceName[];
     readonly minStars: number;
     readonly wordsOnly: boolean;
+    /** Only reviews that mention one of these; said under it, so it never passes for all of them. */
+    readonly keywords: readonly string[];
+    /** Which corner a floating badge or a pop-up sits in. */
+    readonly corner: ReviewWidgetCornerName;
     readonly leaveReview: boolean;
     readonly design: FormDesign | null;
   };
@@ -181,5 +186,20 @@ export function noteAsk(site: string, ask: string, what: 'opened' | 'google'): v
     keepalive: true,
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ ask, what }),
+  }).catch(() => undefined);
+}
+
+/**
+ * A layout was seen on a website, or clicked through: its count of views and clicks, said from the visitor's own
+ * browser. `keepalive`, so a click still counts as the browser leaves for Google or the review page. Nothing to show
+ * when it doesn't: it's only counting.
+ */
+export function countWidgetSeen(site: string, widgetId: string, what: 'view' | 'click'): void {
+  void fetch(`${publicEnv.workerUrl}${pagePath(site)}/w/${encodeURIComponent(widgetId)}/seen`, {
+    cache: 'no-store',
+    method: 'POST',
+    keepalive: true,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ what }),
   }).catch(() => undefined);
 }

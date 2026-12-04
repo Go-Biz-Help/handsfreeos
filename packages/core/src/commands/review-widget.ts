@@ -51,7 +51,7 @@ function sitesOrThrow(typed: readonly string[]): string[] {
 export const reviewWidgetCreate = defineCommand({
   name: 'review_widget.create',
   description:
-    'Make a layout of reviews for the business’s own website (Reviews → On your website): a grid, a carousel, a list, a badge or a spotlight. It starts showing every public review, newest first, in the business’s own look, with a Leave a review button; nothing shows on a website until its code is pasted there.',
+    'Make a layout of reviews for the business’s own website (Reviews → On your website): a grid, a carousel, a list, a badge or a spotlight in one spot on a page, or a floating badge or a pop-up of recent reviews in a corner of every page. It starts showing every public review, newest first, in the business’s own look, with a Leave a review button; nothing shows on a website until its code is pasted there.',
   risk: 1,
   input: ReviewWidgetCreateInput,
   output: ReviewWidgetOutput,
@@ -72,6 +72,8 @@ export const reviewWidgetCreate = defineCommand({
         wordsOnly: d.wordsOnly,
         maxCount: d.maxCount,
         pinned: [],
+        keywords: [],
+        corner: d.corner,
         leaveReview: d.leaveReview,
         design: null,
         embedOrigins: [],
@@ -92,7 +94,7 @@ export const reviewWidgetCreate = defineCommand({
 export const reviewWidgetUpdate = defineCommand({
   name: 'review_widget.update',
   description:
-    'Change a layout of reviews on the business’s website, live at once: its name; its layout; which sources it shows (Google, Facebook, the business’s own page); only reviews with at least so many stars; only ones with words; how many; reviews picked to go first; the Leave a review button; its look (colours, font, corners, light or dark, like a form’s Design tab); and the sites allowed to show it. The average and count beside the reviews always stay the true ones.',
+    'Change a layout of reviews on the business’s website, live at once: its name; its layout (grid, carousel, list, spotlight, badge, or a floating badge or pop-up in a corner of every page); which corner a floating badge or pop-up sits in; which sources it shows (Google, Facebook, the business’s own page); only reviews with at least so many stars; only ones with words; only ones that mention certain words or team members’ names (whole words, any of them; an empty list for any); how many; reviews picked to go first; the Leave a review button; its look (colours, font, corners, light or dark, like a form’s Design tab); and the sites allowed to show it. The average and count beside the reviews always stay the true ones. Switching between a corner layout and one in a spot on a page needs its new code pasted on the site.',
   risk: 2,
   input: ReviewWidgetUpdateInput,
   output: ReviewWidgetOutput,
@@ -111,6 +113,19 @@ export const reviewWidgetUpdate = defineCommand({
     if (s.minStars !== undefined) set.minStars = s.minStars;
     if (s.wordsOnly !== undefined) set.wordsOnly = s.wordsOnly;
     if (s.maxCount !== undefined) set.maxCount = s.maxCount;
+    if (s.corner !== undefined) set.corner = s.corner;
+    if (s.keywords !== undefined) {
+      // Each once, whatever its case: "mike" after "Mike" adds nothing.
+      const seen = new Set<string>();
+      set.keywords = s.keywords
+        .map((k) => k.replace(/\s+/g, ' ').trim())
+        .filter((k) => {
+          const key = k.toLocaleLowerCase('en-US');
+          if (!k || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+    }
     if (s.leaveReview !== undefined) set.leaveReview = s.leaveReview;
     if (s.design !== undefined) set.design = s.design;
     if (s.embedOrigins !== undefined) set.embedOrigins = sitesOrThrow(s.embedOrigins);

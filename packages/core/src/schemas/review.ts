@@ -266,10 +266,22 @@ export const ReviewAskOutput = z.object({ askId: uuid });
 
 // ---------- reviews on the business's website (part 4) ----------
 
-export const reviewWidgetLayout = z.enum(['grid', 'carousel', 'list', 'badge', 'spotlight']);
+export const reviewWidgetLayout = z.enum([
+  'grid',
+  'carousel',
+  'list',
+  'badge',
+  'spotlight',
+  // In a corner of every page of the site, rather than in one spot: core's reviews/widgets.ts.
+  'floating',
+  'popup',
+]);
 export type ReviewWidgetLayoutName = z.infer<typeof reviewWidgetLayout>;
+export const reviewWidgetCorner = z.enum(['left', 'right']);
+export type ReviewWidgetCornerName = z.infer<typeof reviewWidgetCorner>;
 export const REVIEW_WIDGET_MAX_COUNT = 50;
 export const REVIEW_WIDGET_MAX_PINNED = 20;
+export const REVIEW_WIDGET_MAX_KEYWORDS = 10;
 
 /** What a layout shows, and how: everything Reviews → On your website sets but its name. */
 export const ReviewWidgetSettings = z.object({
@@ -287,6 +299,20 @@ export const ReviewWidgetSettings = z.object({
   maxCount: z.int().min(1).max(REVIEW_WIDGET_MAX_COUNT),
   /** Reviews picked to show first, in this order. */
   pinned: z.array(uuid).max(REVIEW_WIDGET_MAX_PINNED),
+  /** Only reviews that mention one of these words or a team member's name; empty for any. */
+  keywords: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1, { error: 'A word to look for can’t be empty.' })
+        .max(40, { error: 'Keep each word to look for under 40 letters.' }),
+    )
+    .max(REVIEW_WIDGET_MAX_KEYWORDS, {
+      error: `Look for ${REVIEW_WIDGET_MAX_KEYWORDS} words or names at most.`,
+    }),
+  /** Which corner a floating badge or a pop-up sits in. */
+  corner: reviewWidgetCorner,
   /** A Leave a review button, to the business's own review page. */
   leaveReview: z.boolean(),
   /** A form's design; null follows the business's colour and brand kit. */
@@ -320,11 +346,19 @@ export const ReviewWidgetArchiveInput = z.object({
 });
 export const ReviewWidgetOutput = z.object({ widgetId: uuid });
 
+/** How often a layout showed on a website and was clicked through, over the last 30 days. */
+export const ReviewWidgetSeen = z.object({
+  views: z.number().int(),
+  clicks: z.number().int(),
+});
+export const REVIEW_WIDGET_SEEN_DAYS = 30;
+
 export const ReviewWidgetRow = ReviewWidgetSettings.extend({
   id: uuid,
   name: z.string(),
   archivedAt: isoDateTime.nullable(),
   updatedAt: isoDateTime,
+  seen: ReviewWidgetSeen,
 });
 export const ReviewWidgetListInput = z.object({ workspaceId: uuid });
 export const ReviewWidgetListOutput = z.object({ widgets: z.array(ReviewWidgetRow) });
