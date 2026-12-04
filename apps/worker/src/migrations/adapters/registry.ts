@@ -6,6 +6,7 @@ import type { CrmSourceAdapter } from '@hfos/core/server';
 import { createCopperAdapter } from './copper';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
+import { createPipedriveAdapter } from './pipedrive';
 
 export interface MigrationAdapters {
   get(system: string): CrmSourceAdapter | undefined;
@@ -34,6 +35,7 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
     // An API key and its user's email, pasted; nothing to configure on this side.
     ['copper', createCopperAdapter()],
+    ['pipedrive', createPipedriveAdapter()],
   ]);
   return { get: (s) => byName.get(s), systems: [...byName.keys()], fake: null };
 }
