@@ -29,6 +29,7 @@ Three rules shape the design:
 | What the pages say, and Home's pick     | `packages/core/src/addons/words.ts` (words and move rules both apps use), `suggest.ts`                                                                                                                                                   |
 | The Add-ons page and Home's card        | web: `apps/web/src/components/settings/add-ons/`, `components/home/addon-suggestion.tsx`; phone: `apps/mobile/src/add-ons/`, `components/add-ons/`                                                                                       |
 | Add-ons working together                | `packages/core/src/addons/together.ts` (briefs, `askAddonQuery`, `askAddonCommand`, `addonTeamworkIssues`); each add-on's `ops/brief.ts`                                                                                                 |
+| Ideas from add-ons' AIs                 | `packages/core/src/addons/ideas.ts` (limits, words), `commands/addon-idea.ts`, `queries/addon-idea.ts`; web: `apps/web/src/components/addons/ideas.tsx`, the page `addons/[addonId]/ideas`                                               |
 | Answering Search everything             | `packages/core/src/search/addon.ts` (what its query takes and answers), `search/server/addons.ts` (running it); `executeQueryWithin` in `kernel/execute.ts`                                                                              |
 | AI tools and `find_capabilities`        | `packages/core/src/addons/ai.ts`, `assistant/tools-addons.ts`; `apps/worker/src/assistant/tools-addons.ts`                                                                                                                               |
 | Worker: reconcile, delivery, guards     | `apps/worker/src/addons/`; the guards in `jobs.ts` and `deliveries.ts`                                                                                                                                                                   |
@@ -285,6 +286,27 @@ Each is registered by one line in an explicit list (`ADDON_CATALOG`, `ADDON_SERV
   - `addonTeamworkIssues` holds every add-on to this: a brief of the right shape, shared queries and asks that are its
     own operations and run for the system, nothing a customer or a signed-out visitor runs, and no ask above risk 3 or
     on `notForTheAssistant`.
+- **Ideas** (round 2 of the same plan): what an add-on's AI leaves for the team, kept in `app.addon_ideas`. No AI
+  writes one yet; round 3 does, through `addon_idea.keep`.
+  - **Keeping one** is the worker's alone, as the system acting for the add-on (`actor.addon`), while the add-on is on
+    and its ideas are on here (`addon_ideas_off`). It has a title, words, its sources (records, customers and
+    conversations it was made from), its steps (once AIs hand work to each other), urgent or not, a `likeKey` and what
+    it cost. What Yes runs is one command and its input: one of the add-on's own, or one another add-on takes asks for,
+    risk 3 at most, that a person runs (`ideaActionCommand`; refused `addon_idea_action_gone`), with an input that
+    command takes. One with the same `likeKey` still waiting, or answered in the last 30 days, isn't kept
+    (`why: 'repeat'`). Untouched ones expire after 14 days.
+  - **Who sees one**: people who hold the add-on's brief permission and can see every one of its sources, by those
+    tables' own row security (`private.addon_idea_sources_seen`). Nobody while the add-on is off.
+  - **Answering**: `addon_idea.yes` runs what it suggests as the person who pressed it, with their permission checked
+    then (another add-on's command hears who asked, `_askedBy`), and marks it done; a refusal changes nothing. With
+    nothing to run it's Got it. `addon_idea.not_now` sets it aside. Both tell the add-on alone (`addon_idea.answered`).
+    One answered, or gone, isn't answered again (`addon_idea_answered`).
+  - **Where they show**: Home's card (the new ones a person may see) and each add-on's **AI ideas** page, core's page
+    at `/addons/<id>/ideas`, last in every add-on's menu pages, so no add-on builds its own.
+  - **The switch and the cap**: each add-on's ideas are on until someone who manages add-ons turns them off in its
+    settings (`addon.set_ideas`). AI spent on ideas is counted apart (`ai_usage_source` `ideas`, with the add-on),
+    inside the daily AI limit, under its own cap (`ai_ideas_daily_cap_cents`, $1 a day, on Settings → Billing &
+    Usage). Deleting an add-on's data deletes its ideas.
 - **Connections to other services** (Real Estate round five, step 1): an add-on's manifest names what it connects
   (`connectors`: a key such as `listing_data`, the permission it takes to manage it, `many` when a business may
   connect more than one at a time) and the services for each (`providers`: an id, a label, how each connects —
@@ -707,10 +729,10 @@ the manifest too), panels in the web registry, its own tables with `private.addo
 
 What's decided but not built, with the owner's decisions (2026-09-28) that shape each:
 
-- **Each add-on's own AI, and its ideas.** Round 1 of HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md is built
-  (briefs, reading, asking, hearing). Each add-on's AI that looks around and suggests (`brain`), hand-offs between
-  them, the Ideas list and Home card, `ask_addon_ai` behind the Assistant and the ideas spending cap are its later
-  rounds, in that plan's order. No AI idea reaches a business yet.
+- **Each add-on's own AI.** Rounds 1 and 2 of HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md are built (briefs,
+  reading, asking, hearing; where ideas live, how people answer them, the switch and the cap). Each add-on's AI that
+  looks around and suggests (`brain`), hand-offs between them, `ask_addon_ai` behind the Assistant and the phone's
+  ideas are its later rounds, in that plan's order. No AI idea reaches a business yet.
 - **Downloading a turned-off add-on's records.** Its records are hidden until it's back on, and owners may still
   take a copy; the download isn't built.
 - **Add-on workflow steps and triggers.** Workflows can't use an add-on's steps yet. When they can, a workflow

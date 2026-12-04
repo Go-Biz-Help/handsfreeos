@@ -1,5 +1,5 @@
 'use client';
-import { ADDON_PAGE_WORDS as W, type AddonManifest } from '@hfos/core';
+import { ADDON_IDEA_WORDS, ADDON_PAGE_WORDS as W, type AddonManifest } from '@hfos/core';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { ADDON_UI } from '@/addons/registry';
@@ -13,9 +13,16 @@ import type { AddonSettingsOut } from '@/lib/api/types';
 import { ADDON_INACTIVE } from '@/lib/api/page-refusals';
 import { SetRow } from '../set-row';
 
-/** Whether an add-on has anything to set here: switches in its manifest, or a settings form in the web's registry. */
+/** Whether an add-on's AI leaves ideas (the add-on teamwork plan): every add-on that shares its brief. */
+const leavesIdeas = (m: AddonManifest): boolean =>
+  (m.shares ?? []).some((s) => s.name === `${m.id}.brief`);
+
+/**
+ * Whether an add-on has anything to set here: switches in its manifest, a settings form in the web's registry, or its
+ * AI's ideas switch.
+ */
 export const hasSettings = (m: AddonManifest): boolean =>
-  Object.keys(m.settings?.flags ?? {}).length > 0 || !!ADDON_UI[m.id]?.settings;
+  Object.keys(m.settings?.flags ?? {}).length > 0 || !!ADDON_UI[m.id]?.settings || leavesIdeas(m);
 
 /**
  * An add-on's settings, from its card on the Add-ons page, while it's on (its settings are hidden while it's off,
@@ -118,6 +125,27 @@ function SettingsBody({
     }
   }
 
+  /** Its AI's ideas, on or off here (`addon.set_ideas`), saved the moment it's flipped. */
+  async function flipIdeas(on: boolean) {
+    if (!loaded || loaded.ideasOn === null) return;
+    const before = loaded;
+    setLoaded({ ...loaded, ideasOn: on });
+    setSaving('ideas');
+    try {
+      unwrap(
+        await apiBrowser().POST('/v1/commands/addon.set_ideas', {
+          body: { workspaceId, addonId: addon.id, on },
+        }),
+      );
+      toast.success(ADDON_IDEA_WORDS.switched(addon.name, on));
+    } catch (e) {
+      setLoaded(before);
+      if (!turnedOff(e)) toast.error(errorMessage(e));
+    } finally {
+      setSaving(null);
+    }
+  }
+
   /** A save from the add-on's own form: a refusal goes back to the form to show, field by field. */
   const saveSettings = async (settings: Record<string, unknown>) => {
     try {
@@ -164,6 +192,24 @@ function SettingsBody({
 
   return (
     <div className="flex flex-col gap-5" data-testid={`addon-settings-${addon.id}`}>
+      {leavesIdeas(addon) && loaded.ideasOn !== null ? (
+        <div>
+          <SetRow
+            title={ADDON_IDEA_WORDS.switchLabel}
+            description={ADDON_IDEA_WORDS.switchDetail}
+            first
+            center
+          >
+            <Switch
+              checked={loaded.ideasOn}
+              onChange={(on) => void flipIdeas(on)}
+              label={ADDON_IDEA_WORDS.switchLabel}
+              disabled={saving !== null}
+              testId="addon-ideas-switch"
+            />
+          </SetRow>
+        </div>
+      ) : null}
       {declared.length ? (
         loaded.flags ? (
           <div>

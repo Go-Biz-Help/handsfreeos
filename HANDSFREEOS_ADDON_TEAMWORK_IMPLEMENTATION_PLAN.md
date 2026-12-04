@@ -10,24 +10,26 @@ This takes the wall down. Add-ons read each other's info and the rest of the bus
 AI that looks around, leaves ideas for the team, does small inside work on its own, and hands work to other add-ons'
 AIs.
 
-Status: **agreed by the owner (2026-12-04); round 1 built** (shares, briefs, reading, asking and hearing; see
-"Working together" in docs/addon-architecture.md). Rounds 2 to 8 are next.
+Status: **agreed by the owner (2026-12-04); rounds 1 and 2 built** (shares, briefs, reading, asking and hearing;
+where ideas live and how people answer them; see "Working together" and "Ideas" in docs/addon-architecture.md).
+Rounds 3 to 8 are next.
 
 ## Decisions (the owner, 2026-12-04)
 
-| Question                          | Answer                                                                                                                                                                                                         |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read or change each other's info  | **Read everything; change only through the other add-on.** Content Creator sees a new Real Estate listing. To change the listing it asks Real Estate, whose own rules and permission checks apply.             |
-| Ideas about private things        | **Only people who can already see the thing.** An idea about a deal kept to Dana's team goes to Dana's team alone. Owners and admins get no wider view than they have today.                                   |
-| Acting alone or suggesting        | **Small inside steps alone; the rest waits.** An add-on AI adds a task, a note or a draft by itself. Anything a customer sees, or that costs money, waits for a person's Yes. It never deletes.                |
-| When the AIs look                 | **When things happen, plus once a day.** A new listing or a big job wakes the AIs that care, right away. Each also takes one look around every morning.                                                        |
-| Where ideas show up               | **A Home card, and an Ideas list in each add-on.** Each idea is a Home card with Yes and Not now; the add-on's page keeps a list of its ideas. Phones get a push only for urgent ones.                         |
-| How the AIs work with each other  | **Hand work off; one idea comes back.** Real Estate's AI asks Content Creator's AI for a Just Listed post. People get one idea with the post ready, and can open it to see which AI did what.                  |
-| How they fit with Ask HandsFreeOS | **One Assistant, add-on AIs behind it.** People chat with Ask HandsFreeOS only, and it calls on the right add-on AI. No chat box of each add-on's own. The add-on AIs still look around and leave ideas alone. |
-| Who pays, and how much            | **The business pays, with its own $1 a day cap.** Each look costs the business about 5–10¢ from its AI wallet. Ideas get their own $1 a day cap inside the business's daily AI limit; an owner can change it.  |
-| On or off when a business starts  | **On for every business right away.** Ideas start as soon as a business has an add-on, spending up to $1 a day. Owners turn them off in each add-on's settings.                                                |
-| Which add-ons team up first       | **All add-ons at once.** Every built add-on (Real Estate, Contractor Operations, Design Studio, Social Outreach, AI Sales Coach, Content Creator) gets its AI in the first release; none goes first.           |
-| Add-ons made outside HandsFreeOS  | **Only HandsFreeOS's own add-ons.** Every add-on today is built by HandsFreeOS, so all join in. If outside add-ons ever come, they get their own narrower, ask-first rules, decided then.                      |
+| Question                          | Answer                                                                                                                                                                                                                         |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Read or change each other's info  | **Read everything; change only through the other add-on.** Content Creator sees a new Real Estate listing. To change the listing it asks Real Estate, whose own rules and permission checks apply.                             |
+| Ideas about private things        | **Only people who can already see the thing.** An idea about a deal kept to Dana's team goes to Dana's team alone. Owners and admins get no wider view than they have today.                                                   |
+| Acting alone or suggesting        | **Small inside steps alone; the rest waits.** An add-on AI adds a task, a note or a draft by itself. Anything a customer sees, or that costs money, waits for a person's Yes. It never deletes.                                |
+| When the AIs look                 | **When things happen, plus once a day.** A new listing or a big job wakes the AIs that care, right away. Each also takes one look around every morning.                                                                        |
+| Where ideas show up               | **A Home card, and an Ideas list in each add-on.** Each idea is a Home card with Yes and Not now; the add-on's page keeps a list of its ideas. Phones get a push only for urgent ones.                                         |
+| How the AIs work with each other  | **Hand work off; one idea comes back.** Real Estate's AI asks Content Creator's AI for a Just Listed post. People get one idea with the post ready, and can open it to see which AI did what.                                  |
+| How they fit with Ask HandsFreeOS | **One Assistant, add-on AIs behind it.** People chat with Ask HandsFreeOS only, and it calls on the right add-on AI. No chat box of each add-on's own. The add-on AIs still look around and leave ideas alone.                 |
+| Who pays, and how much            | **The business pays, with its own $1 a day cap.** Each look costs the business about 5–10¢ from its AI wallet. Ideas get their own $1 a day cap inside the business's daily AI limit; an owner can change it.                  |
+| On or off when a business starts  | **On for every business right away.** Ideas start as soon as a business has an add-on, spending up to $1 a day. Owners turn them off in each add-on's settings.                                                                |
+| Which add-ons team up first       | **All add-ons at once.** Every built add-on (Real Estate, Contractor Operations, Design Studio, Social Outreach, AI Sales Coach, Content Creator) gets its AI in the first release; none goes first.                           |
+| Add-ons made outside HandsFreeOS  | **Only HandsFreeOS's own add-ons.** Every add-on today is built by HandsFreeOS, so all join in. If outside add-ons ever come, they get their own narrower, ask-first rules, decided then.                                      |
+| What changed since the last look  | **A list, built from events.** Each look starts with what's changed across the business and the other add-ons since that AI last looked. Code builds it from the events, so it costs no AI. AIs don't broadcast to each other. |
 
 Kept from earlier decisions, not re-asked:
 
@@ -116,6 +118,16 @@ brief and the briefs of the other add-ons that are on, and the last 30 days of i
 work off (section 5), and finish with up to three ideas. The morning look runs at 6:30 AM where the business is,
 before the 7 AM summary.
 
+**What changed since its last look** (the owner, 2026-12-04). A brief says what's going on now; this says what
+changed. Each look's prompt carries a short list of the notable things that happened in the business and the other
+add-ons since that AI's last look in it ("Oak St went under contract", "the Miller job was marked done", "a Just
+Listed post went out"): the events since then that the AI's `brain.wakesOn` names, plus a small set core marks
+notable for everyone, each written as one plain line by code from the event (`notableLine`), newest first, at most
+30 lines. It costs no AI and needs no broadcasts: AIs never send each other messages, so there's nothing to pay
+for twice and nothing to loop. Each line keeps the record, customer or conversation it's about, and an idea made from
+one counts it among its sources, so the privacy rule below holds. The first look in a business, or one after a week
+away, gets the last 7 days.
+
 **Privacy.** A look reads as the system acting for the add-on, which can see the whole business. So every idea keeps
 its sources: each customer, record and conversation the AI read to make it. An idea (its Home card, its list row,
 its push) reaches only people who hold the add-on's permission **and** can see every one of its sources
@@ -199,9 +211,10 @@ Each round is its own PR; any migration goes on the hosted database before its P
 
 1. **Foundations** (built): `shares` and each add-on's `brief`, consuming another add-on's events, `takesAsks` and
    asking another add-on through the kernel; the rule changes and their tests.
-2. **Ideas**: `app.addon_ideas`, the Home card, the Ideas list on the web, the per-add-on switch, the $1 cap and the
-   `ideas` usage source, and Ask HandsFreeOS's `list_ideas`.
-3. **The add-on AI runner**: `brain`, event and morning looks, inside work alone, the privacy rule, the limits.
+2. **Ideas** (built): `app.addon_ideas`, the Home card, the Ideas list on the web, the per-add-on switch, the $1 cap
+   and the `ideas` usage source, and Ask HandsFreeOS's `list_ideas` (`read_addon_idea_list`, with Yes and Not now).
+3. **The add-on AI runner**: `brain`, event and morning looks, what changed since each AI's last look, inside work
+   alone, the privacy rule, the limits.
 4. **Hand-offs** between AIs.
 5. **Ask HandsFreeOS's `ask_addon_ai`**.
 6. **Every built add-on's `brain` and `brief`**: Real Estate, Contractor Operations, Design Studio, Social Outreach,
@@ -226,3 +239,11 @@ Small calls made while writing this up, each easy to change:
   looks, not its help (section 5).
 - Ideas about to go out to everyone wait behind a staff switch until all six add-ons' AIs are built (round 7).
 - The starting limits in section 8.
+- Round 2: Home's ideas card is a card of its own beside Home's other add-on cards, not an Action Center item, so a
+  private idea never rides the phone's copy of the Action Center; Not now is how one is cleared.
+- Round 2: each add-on's Ideas list is core's page, "AI ideas", last among the add-on's own pages in the menu (Content
+  Creator already has an Ideas page of its own, for posts).
+- Round 2: until the AIs' `brain.suggests` exists (round 3), Yes may run any command of the add-on's own, or one
+  another add-on takes asks for, that a person runs and that is risk 3 at most.
+- Round 2: an idea is seen by people who hold the add-on's brief permission (`<id>.use` for all six); turning an
+  add-on's ideas off keeps the ones already left, which people still answer or let expire.

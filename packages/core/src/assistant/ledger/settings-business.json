@@ -1,7 +1,7 @@
 {
   "area": "settings-business",
   "title": "Settings: the business, branded domain, pipelines, tags, fields, relationships, Deleted bin, usage, action center and automations",
-  "checkedOn": "2026-12-02",
+  "checkedOn": "2026-12-04",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/businesses.tsx": "7ec6af7d1307",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "1bc740e47407",
@@ -61,7 +61,7 @@
     "apps/web/src/components/settings/relationships-settings.tsx": "1a7a814642b6",
     "apps/web/src/components/settings/settings-nav.tsx": "ff39499c4bbd",
     "apps/web/src/components/settings/settings-search.tsx": "31c3fc65ff90",
-    "apps/web/src/components/settings/usage-page.tsx": "7919a8e13e3b",
+    "apps/web/src/components/settings/usage-page.tsx": "639570e18c1f",
     "apps/web/src/components/settings/workspace-form.tsx": "0a3aedbc116c",
     "apps/web/src/components/shell/menu-editor.tsx": "bd19438cf152",
     "packages/core/src/automations/catalog.ts": "e61bb9bc9c68",
@@ -2461,6 +2461,20 @@
       "file": "apps/web/src/components/ui/leave-guard.tsx:14",
       "covered": "never",
       "by": "A warning before leaving a page with changes on it; the Assistant saves through its own Confirm cards"
+    },
+    {
+      "path": "Usage → Ideas from add-ons: spend up to a day",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/usage-page.tsx:381",
+      "covered": "yes",
+      "by": "do_wallet_set_ai_ideas_cap"
+    },
+    {
+      "path": "Usage → Ideas from add-ons: used today",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/usage-page.tsx:387",
+      "covered": "yes",
+      "by": "get_settings usage aiIdeasSpentTodayCents"
     }
   ],
   "gaps": [

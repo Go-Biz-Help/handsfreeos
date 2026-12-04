@@ -43,6 +43,7 @@ import {
   WalletTopUpInput,
 } from '../schemas/wallet';
 import { WalletSetStageInput, WalletSetStageOutput, WalletStageValue } from '../schemas/support';
+import { WalletAiIdeasCapInput, WalletAiIdeasCapOutput } from '../schemas/addon-idea';
 import type { CommandContext } from '../kernel/types';
 
 const inWorkspace = (i: { workspaceId: string }) => ({
@@ -188,6 +189,42 @@ export const walletSetAiLimit = defineCommand({
       after: { aiDailyLimitCents: input.aiDailyLimitCents },
     });
     return { workspaceId: before.workspaceId, aiDailyLimitCents: input.aiDailyLimitCents };
+  },
+});
+
+/**
+ * What the add-ons' AIs may spend on ideas in a day (20261027040700, the add-on teamwork plan's section 8): part of the
+ * daily AI limit, not added to it. $1 until the business changes it; zero pauses ideas.
+ */
+export const walletSetAiIdeasCap = defineCommand({
+  name: 'wallet.set_ai_ideas_cap',
+  description:
+    'Set what the add-ons’ AIs may spend in a day looking around and leaving ideas. It’s part of the daily AI limit; zero pauses ideas.',
+  risk: 2,
+  input: WalletAiIdeasCapInput,
+  output: WalletAiIdeasCapOutput,
+  permission: 'money.manage',
+  scope: inWorkspace,
+  emits: ['wallet.ai_ideas_cap_changed'],
+  /** How much money the AI may spend, like the daily limit: never replayed from a phone that waited. */
+  offline: 'online',
+  async handler(ctx, input) {
+    const before = await wallet(ctx);
+    if (before.aiIdeasDailyCapCents === input.aiIdeasDailyCapCents)
+      return { workspaceId: before.workspaceId, aiIdeasDailyCapCents: before.aiIdeasDailyCapCents };
+    await ctx.tx
+      .update(usageWallets)
+      .set({ aiIdeasDailyCapCents: input.aiIdeasDailyCapCents })
+      .where(eq(usageWallets.workspaceId, before.workspaceId));
+    await ctx.emit({
+      type: 'wallet.ai_ideas_cap_changed',
+      entityType: 'usage_wallet',
+      entityId: before.workspaceId,
+      payload: { aiIdeasDailyCapCents: input.aiIdeasDailyCapCents },
+      before: { aiIdeasDailyCapCents: before.aiIdeasDailyCapCents },
+      after: { aiIdeasDailyCapCents: input.aiIdeasDailyCapCents },
+    });
+    return { workspaceId: before.workspaceId, aiIdeasDailyCapCents: input.aiIdeasDailyCapCents };
   },
 });
 
@@ -799,6 +836,7 @@ export const walletSetStage = defineCommand({
 export const walletCommands = [
   walletSetAutoTopup,
   walletSetAiLimit,
+  walletSetAiIdeasCap,
   walletRequestCard,
   walletForgetCard,
   walletTopUp,

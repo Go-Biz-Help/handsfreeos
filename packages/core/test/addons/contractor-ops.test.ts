@@ -1128,16 +1128,15 @@ describe('crews, work orders and dispatch (the owner’s decisions 7 and 8)', ()
     );
     const day = await as(member, 'contractor.dispatch');
     expect(day.day).toBe(day.today);
-    const byId = new Map<string, Any>(day.visits.map((v: Any) => [v.appointmentId, v]));
-    // Booked a minute or two from now, they're on today or, run at midnight, tomorrow: ask for the day they're on.
-    const shown = byId.has(mine)
-      ? day
-      : await as(member, 'contractor.dispatch', {
-          day: new Date(Date.parse(`${day.today}T00:00:00Z`) + 86_400_000)
-            .toISOString()
-            .slice(0, 10),
-        });
-    const visits = new Map<string, Any>(shown.visits.map((v: Any) => [v.appointmentId, v]));
+    // Booked a minute or two from now, each is on today or, run at midnight, tomorrow: one can be on each, so look on
+    // both days.
+    const next = await as(member, 'contractor.dispatch', {
+      day: new Date(Date.parse(`${day.today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10),
+    });
+    const shown = day.visits.some((v: Any) => v.appointmentId === mine) ? day : next;
+    const visits = new Map<string, Any>(
+      [...day.visits, ...next.visits].map((v: Any) => [v.appointmentId, v]),
+    );
     expect(visits.get(mine)).toMatchObject({
       job: { id: today, name: 'On today' },
       stage: 'scheduled',

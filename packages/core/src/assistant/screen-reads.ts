@@ -24,6 +24,8 @@ export const SCREEN_READS = [
   'addon.settings',
   'addon.suggestion',
   'addon_connection.list',
+  // Ideas from add-ons' AIs: Home's card and each add-on's AI ideas page (the add-on teamwork plan, round 2).
+  'addon_idea.list',
   'affiliate.mine',
   // A message from HandsFreeOS, as the page its line under the bell opens (Admin → Broadcasts, 20261027039900).
   'announcement.get',

@@ -367,6 +367,9 @@ export type AddonSuggestion = NonNullable<Ok<'/v1/queries/addon.suggestion'>['su
 export type AddonRoadmap = Ok<'/v1/queries/addon.roadmap'>;
 export type ComingSoonAddon = AddonRoadmap['comingSoon'][number];
 export type AddonNews = NonNullable<Ok<'/v1/queries/addon.news'>['news']>;
+/** Ideas from add-ons' AIs (the add-on teamwork plan, round 2): Home's card and each add-on's AI ideas page. */
+export type AddonIdeaList = Ok<'/v1/queries/addon_idea.list'>;
+export type AddonIdea = AddonIdeaList['ideas'][number];
 export type AddonPickOverview = Ok<'/v1/queries/addon_pick.overview'>;
 /** Admin → Add-on prices (20261027040200): every built add-on with its prices, who can add it and its counts. */
 export type AddonOfferList = Ok<'/v1/queries/addon_offer.list'>;

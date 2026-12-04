@@ -42,8 +42,9 @@
     "apps/web/src/app/app/w/[workspaceId]/announcements/[broadcastId]/page.tsx": "6f803375e35a",
     "apps/web/src/app/app/w/[workspaceId]/assistant/page.tsx": "d7df2e66b948",
     "apps/web/src/app/app/w/[workspaceId]/audit/page.tsx": "5db2ac771c35",
-    "apps/web/src/app/app/w/[workspaceId]/page.tsx": "756b080539a0",
+    "apps/web/src/app/app/w/[workspaceId]/page.tsx": "e47b709e4c1a",
     "apps/web/src/app/app/w/[workspaceId]/search/page.tsx": "f23d0369d4f7",
+    "apps/web/src/components/addons/ideas.tsx": "6857185869b1",
     "apps/web/src/components/announcements/announcement.tsx": "97e45d8b4f20",
     "apps/web/src/components/assistant/ask-button.tsx": "1189fdcab4d4",
     "apps/web/src/components/assistant/assistant-panel.tsx": "b97d3735b38e",
@@ -106,7 +107,7 @@
     "apps/web/src/components/shell/menu-editor.tsx": "bd19438cf152",
     "apps/web/src/components/shell/missing-page.tsx": "fb8ed3e50256",
     "apps/web/src/components/shell/mobile-shell.tsx": "0c40a6d6bdf1",
-    "apps/web/src/components/shell/nav-links.tsx": "fd509f8ebb5b",
+    "apps/web/src/components/shell/nav-links.tsx": "adb47af197e2",
     "apps/web/src/components/shell/new-menu.tsx": "db599a5ce6d9",
     "apps/web/src/components/shell/notifications-bell.tsx": "7ff309782f30",
     "apps/web/src/components/shell/sidebar.tsx": "fe3e5ed34b45",
@@ -2823,6 +2824,34 @@
       "file": "apps/mobile/src/app/app/announcements/[broadcastId].tsx:49",
       "covered": "yes",
       "by": "read_announcement_get refuses it with the same words"
+    },
+    {
+      "path": "Home → Ideas from your add-ons → each idea: from which add-on, title, words, Soon, If you say yes, How it came about",
+      "kind": "see",
+      "file": "apps/web/src/components/addons/ideas.tsx:71",
+      "covered": "yes",
+      "by": "read_addon_idea_list (only new)"
+    },
+    {
+      "path": "Home → Ideas from your add-ons → Yes / Got it",
+      "kind": "do",
+      "file": "apps/web/src/components/addons/ideas.tsx:130",
+      "covered": "yes",
+      "by": "do_addon_idea_yes"
+    },
+    {
+      "path": "Home → Ideas from your add-ons → Not now",
+      "kind": "do",
+      "file": "apps/web/src/components/addons/ideas.tsx:141",
+      "covered": "yes",
+      "by": "do_addon_idea_not_now"
+    },
+    {
+      "path": "Home → Ideas from your add-ons → From X opens its AI ideas",
+      "kind": "see",
+      "file": "apps/web/src/components/addons/ideas.tsx:84",
+      "covered": "yes",
+      "by": "read_addon_idea_list addonId"
     }
   ],
   "gaps": [

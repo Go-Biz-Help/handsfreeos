@@ -77,6 +77,7 @@ export * from './record-hold';
 export * from './bin';
 export * from './safety';
 export * from './addon-alert';
+export * from './addon-idea';
 export * from './ai-call';
 // Add-ons (0108).
 export * from './addon';

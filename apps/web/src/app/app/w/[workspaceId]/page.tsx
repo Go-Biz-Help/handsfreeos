@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { Plus, UserPlus } from 'lucide-react';
 import { ActionCenter } from '@/components/home/action-center';
 import { ActionCenterIntro } from '@/components/home/action-center-intro';
+import { AddonIdeasHomeCard } from '@/components/addons/ideas';
 import { AddonNewsCard } from '@/components/home/addon-news';
 import { AddonSuggestionCard } from '@/components/home/addon-suggestion';
 import type { MemberOption } from '@/components/home/attention-context';
@@ -88,7 +89,7 @@ export default async function WorkspaceHomePage({
   ]);
   // Whichever way it goes, nothing is left failing unwatched.
   center.catch(() => undefined);
-  const [me, got, summary, list, suggested, news, onboarding, email] = await Promise.all([
+  const [me, got, summary, list, suggested, news, onboarding, email, ideas] = await Promise.all([
     getMe(),
     workspace,
     api.POST('/v1/queries/crm.summary', { body: { workspaceId } }).then((r) => unwrapPage(r)),
@@ -132,11 +133,22 @@ export default async function WorkspaceHomePage({
             .catch(() => null)
         : null;
     }),
+    // Ideas from add-ons' AIs (the add-on teamwork plan, round 2), for a business with an add-on on: the new ones this
+    // person may see. A nicety too.
+    getWorkspaceShell(workspaceId).then(({ current }) =>
+      current.addons.length
+        ? api
+            .POST('/v1/queries/addon_idea.list', { body: { workspaceId, only: 'new', limit: 3 } })
+            .then((r) => r.data?.ideas ?? [])
+            .catch(() => [])
+        : [],
+    ),
   ]);
   const ws = got.workspace;
   const suggestion =
-    suggested || news || email ? (
+    suggested || news || email || ideas.length ? (
       <div className="flex flex-col gap-3">
+        {ideas.length ? <AddonIdeasHomeCard workspaceId={ws.id} initial={ideas} /> : null}
         {email ? <EmailSetupCard workspaceId={ws.id} home={email} /> : null}
         {news ? <AddonNewsCard workspaceId={ws.id} news={news} /> : null}
         {suggested ? <AddonSuggestionCard workspaceId={ws.id} suggestion={suggested} /> : null}
