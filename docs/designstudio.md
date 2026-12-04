@@ -1733,11 +1733,22 @@ lays it out. Nobody drags anything.
   goes with it and what each page says. A "post" there is a size, so the card names the place: it isn't a post on
   Content Creator's calendar. The new design opens in the editor, to finish by eye.
 - **Asked while a design is open in the editor, it's made on that one** (the owner's ask, 3 Dec 2026), not on a new
-  one. The Assistant passes the open design's `designId`; the made pages take the place of its pages, in its own
-  size and with its own name, and any size asked for is left aside. What was on it is kept in Earlier versions first
-  (a blank one isn't worth keeping), so the card's title is "Make it on <name>?" and it warns when something is
-  there now (`replaced`). It's told as `design.design.changed`, not `made`, and the open editor shows it at once, as
-  it does any change the Assistant makes. `design.design.made` is the event.
+  one. The made pages take the place of its pages, in its own size and with its own name, and any size asked for is
+  left aside. What was on it is kept in Earlier versions first (a blank one isn't worth keeping), so the card's title
+  is "Make it on <name>?" and it warns when something is there now (`replaced`). It's told as
+  `design.design.changed`, not `made`, and the open editor shows it at once, as it does any change the Assistant
+  makes. `design.design.made` is the event.
+- **The open design is filled in by the worker, not left to the model** (the owner's ask again, 4 Dec 2026: asked on
+  a blank design, it had made a new one in another size). `ai.fromScreen` on `design_make_design`,
+  `design_use_ready_made` and `design_use_template` gives the call the screen's design id whenever the model left
+  `designId` out (`withScreenId` in `addons/ai.ts`). Only `newDesign: true` makes a new design while one is open,
+  which the model sets when the person asks for a new or separate design, or another size; a `designId` given with it
+  is left aside. `design_start_design` is told not to start another blank one there.
+- **A template asked for on the open design goes on it too.** `design.starter.use` and `design.template.use` take
+  the open `designId` (`templateOnOpen`): the template's pages are laid out again for the open design's size the way
+  Change size does it (`withPagesSized`), the design keeps its name, what was on it is kept in Earlier versions, and
+  the card says "Put it on <name>?", where, the size, and the same warning. Told as `design.design.changed`, not
+  `starter.used` or `template.used`, which stay the events of a new design from a template.
 
 ## The Assistant changes a design
 

@@ -400,9 +400,44 @@ const bookSpaVisit = defineAddonCommand(spa, {
   },
 });
 
+/**
+ * A change that takes the visit open on screen when the model leaves it out (`ai.fromScreen`), as Design Studio's
+ * make-a-design takes the open design, unless the model asks for a new one.
+ */
+const redone: { visitId: string | null }[] = [];
+const redoSpaVisit = defineAddonCommand(spa, {
+  name: `${SPA}.visit.redo`,
+  description: 'Write a spa visit’s notes again.',
+  risk: 1,
+  input: z.object({
+    workspaceId: z.uuid(),
+    visitId: z.uuid().optional(),
+    newVisit: z.boolean().optional(),
+    note: z.string().min(1).max(80),
+  }),
+  output: z.object({ visitId: z.uuid().nullable() }),
+  permission: `${SPA}.read`,
+  scope,
+  emits: [],
+  ai: {
+    tool: `${SPA}_redo_visit`,
+    autonomy: 'confirm',
+    fromScreen: { id: 'visit', input: 'visitId', unless: 'newVisit' },
+  },
+  handler: async (_ctx, input) => {
+    const visitId = input.newVisit ? null : (input.visitId ?? null);
+    redone.push({ visitId });
+    return { visitId };
+  },
+});
+
 const MODULES: readonly AddonServerModule[] = [
   { manifest: pool, queries: [listVisits], commands: [noteVisit, cancelVisit, wipeVisits] },
-  { manifest: spa, queries: [spaVisits, spaReadings], commands: [moveSpaVisit, bookSpaVisit] },
+  {
+    manifest: spa,
+    queries: [spaVisits, spaReadings],
+    commands: [moveSpaVisit, bookSpaVisit, redoSpaVisit],
+  },
 ];
 
 // ---------- the stand-in model ----------
@@ -498,6 +533,17 @@ const rules: ScriptRule[] = [
     ],
     reply: said(`${SPA}_book_visit`),
   },
+  {
+    // Never names the visit: the screen it's asked from does.
+    when: /^write the spa notes again( as a new visit)?/i,
+    calls: (q) => [
+      {
+        name: `${SPA}_redo_visit`,
+        arguments: { note: 'Again', ...(/new visit/i.test(q) ? { newVisit: true } : {}) },
+      },
+    ],
+    reply: said(`${SPA}_redo_visit`),
+  },
   { when: /^how many new leads/i, reply: () => 'Three new leads came in this week.' },
 ];
 
@@ -552,13 +598,13 @@ function build(provider: AiProvider = new ScriptedProvider(rules)): Promise<Fast
   });
 }
 
-/** Asks one question over HTTP and returns the events it streamed. */
-async function ask(token: string, text: string): Promise<AssistantEvent[]> {
+/** Asks one question over HTTP, from the screen at `path` when one is given, and returns the events it streamed. */
+async function ask(token: string, text: string, path?: string): Promise<AssistantEvent[]> {
   const res = await app.inject({
     method: 'POST',
     url: '/v1/assistant/messages',
     headers: { authorization: `Bearer ${token}` },
-    payload: { workspaceId: wsA, text },
+    payload: { workspaceId: wsA, text, ...(path ? { path } : {}) },
   });
   expect(res.statusCode).toBe(200);
   return res.body
@@ -1176,6 +1222,39 @@ describe('an add-on’s own words for what it found and did', () => {
       status: 'confirmed',
     });
     expect(booked).toBe(before + 2);
+    await setAddonState(wsA, SPA, 'disabled');
+  });
+});
+
+describe('what’s open on screen', () => {
+  it('gives a call the id the screen holds when the model left it out, unless it asked for a new one', async () => {
+    await setAddonState(wsA, SPA, 'enabled');
+    const open = randomUUID();
+    const asked = await ask(ownerToken, 'Write the spa notes again', `/visits/${open}`);
+    const card = confirmCard(asked);
+    expect(card).toMatchObject({ tool: `${SPA}_redo_visit` });
+    // Kept with the call, so the card and its Confirm both work on the visit that was open.
+    expect(await callsIn(runOf(asked))).toEqual([
+      expect.objectContaining({
+        tool: `${SPA}_redo_visit`,
+        arguments: { note: 'Again', visitId: open },
+      }),
+    ]);
+    redone.length = 0;
+    expect((await decide(card.toolCallId, 'confirm')).json()).toMatchObject({
+      status: 'confirmed',
+    });
+    expect(redone).toEqual([{ visitId: open }]);
+
+    // Asked for a new one, the screen's isn't put on; asked from a screen without one, nothing is.
+    const fresh = await ask(
+      ownerToken,
+      'Write the spa notes again as a new visit',
+      `/visits/${open}`,
+    );
+    expect((await callsIn(runOf(fresh)))[0]?.arguments).toEqual({ note: 'Again', newVisit: true });
+    const home = await ask(ownerToken, 'Write the spa notes again', '/');
+    expect((await callsIn(runOf(home)))[0]?.arguments).toEqual({ note: 'Again' });
     await setAddonState(wsA, SPA, 'disabled');
   });
 });

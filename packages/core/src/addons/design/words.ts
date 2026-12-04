@@ -112,6 +112,15 @@ export const DESIGN_WORDS = {
     saved: (name: string) => `${name} is in Templates now. Your design is still in Designs.`,
     used: (name: string) => `${name} is in Designs, ready to change.`,
     goToDesigns: 'Go to Designs',
+    /** Put on the design open in the editor by the Assistant, in place of a new design. */
+    whatOn: 'Put the template on the design that’s open',
+    whatStarterOn: (template: string | null) =>
+      template
+        ? `Put the ${template} template on the design that’s open`
+        : 'Put a ready-made template on the design that’s open',
+    cardTitleOn: (name: string) => `Put it on ${name}?`,
+    /** The change it is, in the business's history. */
+    putOn: (template: string) => `laid out again from the ${template} template`,
   },
 
   /** The New design box. */

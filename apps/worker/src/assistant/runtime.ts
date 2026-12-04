@@ -19,6 +19,7 @@ import {
   isScreenActionTool,
   isScreenReadTool,
   toolInputSchema,
+  withScreenId,
   type AddonAiTool,
   type AssistantCard,
   type AssistantEvent,
@@ -555,11 +556,16 @@ export async function ask(
     }
     // An add-on's tool, or a screen's command as it is, hands the operation the model's own arguments (only what the
     // tool declares, never the business's ids): the kernel parses them once, with the operation's schema, when it runs.
-    const args = (
+    const given = (
       isAddonTool(tool) || isScreenActionTool(tool)
         ? addonToolArguments(tool, call.arguments)
         : parsed.data
     ) as Record<string, unknown>;
+    // An id the operation takes from the screen, when the model left it out (`ai.fromScreen`): kept with the call, so
+    // its card and its Confirm both work on the design that was open.
+    const args = isAddonAiTool(tool)
+      ? withScreenId(tool, given, input.prompt.place?.ids ?? [])
+      : given;
     emit({ type: 'step', id: call.id, label: stepLabel(tool), status: 'running' });
     const base = {
       userId: input.actor.userId,

@@ -26,7 +26,9 @@ import {
   DesignMakeInput,
   type DesignStep,
 } from '../../src/addons/design/schemas';
+import { addonAiToolByName, addonPlaces, withScreenId } from '../../src/addons/ai';
 import { designAddonServer } from '../../src/addons/design/server';
+import { screenPlace } from '../../src/assistant/screen-place';
 import { DESIGN_SIZES, pageSizeOf } from '../../src/addons/design/sizes';
 import type { StarterFill } from '../../src/addons/design/starters/sketch';
 import {
@@ -298,7 +300,10 @@ describe('a design from words', () => {
     expect(what({ designId: '33333333-3333-4333-8333-333333333333' })).toBe(
       DESIGN_WORDS.make.whatOn,
     );
-    expect(make.ai!.description).toContain('designId');
+    expect(make.ai!.description).toContain('newDesign');
+    expect(what({ designId: '33333333-3333-4333-8333-333333333333', newDesign: true })).not.toBe(
+      DESIGN_WORDS.make.whatOn,
+    );
     // A blank one asks no warning, and says so when done.
     const blankOpen = make.ai!.card!(
       { name: 'Post', size: 'Post · 1080 × 1350', look: 'bold', onOpen: true, replaced: false },
@@ -308,6 +313,68 @@ describe('a design from words', () => {
     expect(make.ai!.outcome!({ name: 'Post', onOpen: true, replaced: false }, {})!.words).toBe(
       DESIGN_WORDS.make.doneOn('Post', false),
     );
+  });
+
+  it('works on the design open beside the Assistant, unless they ask for a new one', () => {
+    const designId = '33333333-3333-4333-8333-333333333333';
+    const modules = [designAddonServer];
+    const places = addonPlaces(modules, ['design'], ['design.use']);
+    // The editor's address names the design that's open; Designs has none.
+    const screen = screenPlace(`/a/design/${designId}`, places)!;
+    expect(screen.ids).toEqual([{ name: 'design', id: designId }]);
+    expect(screenPlace('/a/design', places)!.ids).toEqual([]);
+    // Whichever way the model writes a call to make one, or to start one from a template, it gets the open design.
+    for (const name of ['design.design.make', 'design.starter.use', 'design.template.use']) {
+      const op = (designAddonServer.commands ?? []).find((c) => c.name === name)!;
+      const tool = addonAiToolByName(modules, op.ai!.tool)!;
+      expect(withScreenId(tool, { sizeKey: 'flyer' }, screen.ids)).toEqual({
+        sizeKey: 'flyer',
+        designId,
+      });
+      expect(withScreenId(tool, { newDesign: true }, screen.ids)).toEqual({ newDesign: true });
+      expect(op.ai!.description).toContain('newDesign');
+    }
+    // Starting a blank one is told not to, while one is open.
+    const start = (designAddonServer.commands ?? []).find(
+      (c) => c.name === 'design.design.create',
+    )!;
+    expect(start.ai!.description).toContain('don’t start another');
+  });
+
+  it('says on the card when a template goes on the design that’s open', () => {
+    const designId = '33333333-3333-4333-8333-333333333333';
+    for (const name of ['design.starter.use', 'design.template.use']) {
+      const op = (designAddonServer.commands ?? []).find((c) => c.name === name)!;
+      const card = op.ai!.card!(
+        {
+          designId,
+          name: 'Post',
+          template: false,
+          size: 'Post · 1080 × 1350',
+          onOpen: true,
+          replaced: true,
+        },
+        { designId, starterKey: 'flyer-special' },
+      )!;
+      expect(card.title).toBe(DESIGN_WORDS.templates.cardTitleOn('Post'));
+      expect(card.lines).toEqual([
+        { label: DESIGN_WORDS.make.where, value: DESIGN_WORDS.make.whereOn('Post') },
+        { label: DESIGN_WORDS.make.size, value: 'Post · 1080 × 1350' },
+      ]);
+      expect(card.warning).toBe(DESIGN_WORDS.make.replaces);
+      // Blank: no warning. A new design: the usual lines.
+      expect(
+        op.ai!.card!({ designId, name: 'Post', size: 'Post', onOpen: true, replaced: false }, {})!
+          .warning,
+      ).toBeUndefined();
+      expect(op.ai!.card!({ designId, name: 'Flyer', onOpen: false }, {})).toBeNull();
+      const what = op.ai!.what as (input: unknown) => string;
+      expect(what({ designId, starterKey: 'flyer-special' })).toMatch(/design that’s open$/);
+      expect(what({ designId, newDesign: true, starterKey: 'flyer-special' })).toMatch(/^Start/);
+      expect(
+        op.ai!.outcome!({ designId, name: 'Post', onOpen: true, replaced: true }, {})!.words,
+      ).toBe(DESIGN_WORDS.make.doneOn('Post', true));
+    }
   });
 
   it('picks a look for where it’s going when none is asked for', () => {
