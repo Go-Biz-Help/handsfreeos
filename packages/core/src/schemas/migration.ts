@@ -131,6 +131,22 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
     },
   },
   /**
+   * The personal API token only (2026-12-03). Pipedrive's sign-in needs a Marketplace app, and a token reaches
+   * the one company it was made in. It sees what its person may see, so an admin's is the one to use.
+   */
+  pipedrive: {
+    blurb:
+      'People, organizations, deals, leads, activities, notes, products and files, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'API token',
+      hint: 'In Pipedrive: your **profile picture** → **Personal preferences** → **API**, and copy your personal API token. Use an admin’s, so everybody’s records come across.',
+      account: null,
+      reach:
+        'A token reaches one Pipedrive company. Moving several? Connect each one with its own token, then choose where each one lands.',
+    },
+  },
+  /**
    * A key only (2026-12-03): Keap's Personal Access Tokens and Service Account Keys read the whole app they were
    * made in, need no developer app of ours, and do not expire. The key is the account, so nothing else is asked.
    */
