@@ -283,8 +283,10 @@ describe('an add-on’s AI', () => {
     await outbox();
     await runAiJobs();
     const context = ai.requests[0]!.context ?? '';
-    expect(context).toContain('New contact: Rita Moreno');
-    expect(context).not.toContain('Dale Burroughs');
+    // Dale is still in its own recent ideas (Welcome Dale Burroughs), but no longer in what changed.
+    const changed = context.slice(context.indexOf('What changed'), context.indexOf('Your brief'));
+    expect(changed).toContain('New contact: Rita Moreno');
+    expect(changed).not.toContain('Dale Burroughs');
   });
 });
 
