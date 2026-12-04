@@ -268,6 +268,23 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
     signIn: { agency: false },
     token: null,
   },
+  /**
+   * An API key only: Close's sign-in is for apps listed with Close, and a key reaches the whole organization it
+   * was made in, which Close names when asked (2026-12-03).
+   */
+  close: {
+    blurb:
+      'Leads and the people on them, deals, calls, emails, texts, notes, tasks and files, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      placeholder: 'api_…',
+      hint: 'In Close: **Settings** → **Developer** → **API Keys** → **New API Key**, then copy the key.',
+      account: null,
+      reach:
+        'A key reaches the one Close organization it was made in. Moving several? Connect each one with its own key.',
+    },
+  },
 };
 
 /** The adapters that actually work today: the ones with a way in. The rest are named so the seam is the same. */

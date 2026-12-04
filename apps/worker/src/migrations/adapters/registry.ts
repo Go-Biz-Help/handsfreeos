@@ -4,6 +4,7 @@
  */
 import type { CrmSourceAdapter } from '@hfos/core/server';
 import { createActiveCampaignAdapter } from './activecampaign';
+import { createCloseAdapter } from './close';
 import { createCopperAdapter } from './copper';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
 import { createFreshsalesAdapter } from './freshsales';
@@ -63,6 +64,8 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
       'zoho',
       createZohoAdapter(config.zoho ?? { clientId: '', clientSecret: '', configured: false }),
     ],
+    // A pasted API key, one Close organization each: nothing to configure on the server.
+    ['close', createCloseAdapter()],
   ]);
   return { get: (s) => byName.get(s), systems: [...byName.keys()], fake: null };
 }
