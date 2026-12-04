@@ -105,6 +105,13 @@ export const socialcontentAddon = defineAddon({
     },
   ],
   tables: ['content', 'creators', 'ideas', 'niches', 'playbook', 'posts', 'settings', 'work'],
+  // What it shares with other add-ons (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md): its brief, read first.
+  shares: [
+    {
+      name: 'socialcontent.brief',
+      what: 'What’s going on in Content Creator now: drafts, posts ready and when the next goes, what posted, new ideas.',
+    },
+  ],
   events: {
     emits: [
       'socialcontent.settings.saved',

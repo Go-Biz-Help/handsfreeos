@@ -2567,6 +2567,13 @@ describe('the AI helpers (part 7; the owner’s rule, and decisions 6 and 11)', 
       expect(await refused(as(member, 'contractor.job.costing', { jobId }))).toBe('forbidden');
       expect(await seen(member, 'budget_watch')).toBe(0);
       expect(await seen(estimator, 'budget_watch')).toBeGreaterThan(0);
+      // Other add-ons read it in its brief, which names a job's money only to people who may see job costs.
+      expect((await as(estimator, 'contractor.brief')).lines).toContain(
+        '“Over budget” is over budget: Other costs are $200 over the $1,000 planned.',
+      );
+      expect((await as(member, 'contractor.brief')).lines).not.toContainEqual(
+        expect.stringContaining('“Over budget”'),
+      );
 
       // Another step over is news again, and what the AI said about how things stood is asked afresh.
       await cost(jobId, 'Second permit', 100_00);

@@ -234,6 +234,34 @@ export const MIGRATION_CATEGORIES: readonly MigrationCategory[] = [
     selection: 'category',
     release: 'ready',
   }),
+  /**
+   * The work done for customers, in the systems trades businesses use (Jobber, Housecall Pro): one job, and the
+   * visits made to do it. A job lands as a job here (M18's `app.jobs`, the one every booked visit already has),
+   * and its visits land on it, so a three-visit job is one job with three visits rather than three jobs.
+   */
+  c({
+    id: 'jobs',
+    label: 'Jobs',
+    blurb: 'The work you did and are doing for each customer, and where each job stands.',
+    pass: MIGRATION_PASSES.records,
+    dependsOn: ['contacts'],
+    prefers: ['users'],
+    comesWith: ['visits'],
+    targetType: 'job',
+    selection: 'category',
+    release: 'ready',
+  }),
+  c({
+    id: 'visits',
+    label: 'Visits',
+    blurb: 'Each trip to do a job, at the time it was booked for, on the job it belongs to.',
+    pass: MIGRATION_PASSES.children,
+    dependsOn: ['jobs', 'calendars'],
+    prefers: ['users'],
+    targetType: 'appointment',
+    selection: 'category',
+    release: 'ready',
+  }),
   c({
     id: 'tasks',
     label: 'Tasks and notes',

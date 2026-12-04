@@ -5,7 +5,9 @@
 import type { CrmSourceAdapter } from '@hfos/core/server';
 import { createActiveCampaignAdapter } from './activecampaign';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
+import { createFreshsalesAdapter } from './freshsales';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
+import { createHousecallProAdapter } from './housecall-pro';
 import { createPipedriveAdapter } from './pipedrive';
 import { createZohoAdapter, type ZohoConfig } from './zoho';
 
@@ -36,9 +38,12 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   }
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
+    ['housecall_pro', createHousecallProAdapter()],
     ['pipedrive', createPipedriveAdapter()],
     // A pasted API URL and key, one account each: nothing to configure on the server.
     ['activecampaign', createActiveCampaignAdapter()],
+    // A pasted address and API key: nothing to configure here.
+    ['freshsales', createFreshsalesAdapter()],
     [
       'zoho',
       createZohoAdapter(config.zoho ?? { clientId: '', clientSecret: '', configured: false }),

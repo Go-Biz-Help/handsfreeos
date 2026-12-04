@@ -131,6 +131,23 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
     },
   },
   /**
+   * The key only: Housecall Pro offers a sign-in to its own partners alone. Its API is on the MAX plan only, and
+   * only an admin can make a key, so both are said before anyone goes looking (2026-12-03).
+   */
+  housecall_pro: {
+    blurb: 'Customers, jobs and visits, estimates, invoices and notes. Needs the MAX plan.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      hint: 'In Housecall Pro: **My Apps** → **All Apps** → **API Key Management** → **Generate API Key**, choose **Read-only**, and copy the key. Only an admin can make one, and Housecall Pro’s API works only on its **MAX plan**.',
+      blurb:
+        'You make a read-only API key in Housecall Pro and paste it here. Housecall Pro offers its API only on the MAX plan, so check your plan first.',
+      account: null,
+      reach:
+        'One key reaches the company it was made in and every location under it. Choose where each location lands — several can share one business.',
+    },
+  },
+  /**
    * The personal API token only (2026-12-03). Pipedrive's sign-in needs a Marketplace app, and a token reaches
    * the one company it was made in. It sees what its person may see, so an admin's is the one to use.
    */
@@ -165,6 +182,21 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
       },
       reach:
         'A key reaches one ActiveCampaign account. Moving several? Connect each with its own key.',
+    },
+  },
+  /** An API key and the account's own address (2026-12-03). Freshsales has no sign-in for an outside app to use. */
+  freshsales: {
+    blurb: 'Paste an API key and your Freshsales address.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      hint: 'In Freshsales: click your picture → **Profile settings** → **API settings**, and copy **Your API key**. Use an admin’s key, so every record can be read.',
+      account: {
+        label: 'Freshsales address',
+        placeholder: 'yourcompany.myfreshworks.com',
+        hint: 'The start of your browser’s address bar when you’re signed in to Freshsales.',
+      },
+      reach: 'One key reaches one Freshsales account.',
     },
   },
   /**
