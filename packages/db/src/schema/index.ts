@@ -7668,7 +7668,7 @@ export const reviews = app.table('reviews', {
   ...timestamps(),
 });
 
-// Asking for reviews on their own (20261027040820, HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 2).
+// Asking for reviews on their own (20261027041000, HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 2).
 
 export type ReviewAskMoment = 'appointment_completed' | 'invoice_paid' | 'order_done' | 'lead_won';
 
