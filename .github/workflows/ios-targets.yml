@@ -4,8 +4,10 @@ name: Phone app's iPhone extensions
 # the home-screen widgets) on a Mac, so a Swift mistake is found on the pull request rather than in a store build
 # weeks later. Nobody working here has a Mac, and an EAS build costs build minutes and an hour.
 #
-# Only each extension, not the whole app: `expo prebuild` writes the Xcode project, and each extension target builds
-# for the simulator, unsigned, in a few minutes. The app itself still builds only on EAS.
+# `expo prebuild` writes the Xcode project, and each extension target builds for the simulator, unsigned, in a few
+# minutes. Then the app itself builds the same way (Debug, so without its JavaScript), because app.config.ts writes
+# Swift into its AppDelegate (`withSceneLessLaunch`) and a mistake there would otherwise first show as a failed store
+# build. That takes longer, so the job's limit is an hour.
 #
 # The pods are installed with ccache on, as on EAS's Macs, because that is what hands every target in the project
 # React Native's ccache compiler and linker. Without it, this built fine while the first 1.0.1 store build failed at
@@ -32,8 +34,10 @@ permissions:
 jobs:
   extensions:
     name: Build each iPhone extension
-    runs-on: macos-15
-    timeout-minutes: 30
+    # macos-26, not macos-15: its default Xcode 26.6 brings Swift 6.2, which a Swift package the app pulls in needs
+    # ("package 'apple' is using Swift tools version 6.2.0"). macos-15 defaults to Xcode 16.4 and Swift 6.1.
+    runs-on: macos-26
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -80,3 +84,19 @@ jobs:
             }
             tail -n 3 "$RUNNER_TEMP/$target.log"
           done
+
+      # The app target, with the AppDelegate app.config.ts writes Swift into (see the top of this file).
+      - name: Build the app itself for the simulator
+        working-directory: apps/mobile/ios
+        run: |
+          xcodebuild -workspace HandsFreeOS.xcworkspace -scheme HandsFreeOS -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/HandsFreeOS.log" 2>&1 || {
+            if grep -q "error:" "$RUNNER_TEMP/HandsFreeOS.log"; then
+              grep -E "error:" -A3 "$RUNNER_TEMP/HandsFreeOS.log" | head -n 120
+            else
+              tail -n 120 "$RUNNER_TEMP/HandsFreeOS.log"
+            fi
+            echo "::error::The app didn't build. Its errors are above."
+            exit 1
+          }
+          tail -n 3 "$RUNNER_TEMP/HandsFreeOS.log"

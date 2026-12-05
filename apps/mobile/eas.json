@@ -28,7 +28,7 @@
       },
       "ios": {
         "simulator": false,
-        "image": "sdk-57"
+        "image": "macos-tahoe-26.6-xcode-27.1"
       }
     },
     "production": {
@@ -42,7 +42,7 @@
       },
       "ios": {
         "buildConfiguration": "Release",
-        "image": "sdk-57"
+        "image": "macos-tahoe-26.6-xcode-27.1"
       }
     }
   },
