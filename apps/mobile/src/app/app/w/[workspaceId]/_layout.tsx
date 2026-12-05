@@ -105,7 +105,7 @@ function Business({ userId }: { userId: string }) {
               contentStyle: { backgroundColor: colors[theme].bg, ...sides },
             }}
           >
-            {/* The tabs reach the edge: Apple's tab bar sits in the column, and each tab keeps clear of it. */}
+            {/* The tabs reach the edge: their own bar stands in the column (components/shell/tab-bar.tsx). */}
             <Stack.Screen
               name="(tabs)"
               options={{ contentStyle: { backgroundColor: colors[theme].bg } }}

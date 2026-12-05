@@ -45,9 +45,9 @@ type ScreenProps = {
  * the page colour. Scrolls unless `scroll={false}`. It tells the strip when a finger is on the screen, so the strip
  * opens and closes only once the finger lifts.
  *
- * On the iPhone Duo (src/lib/duo.ts) every screen in a tab shows Apple's top bar instead (./duo-header.tsx), so iOS
- * can put Back and the buttons in the column down the edge, and keeps clear of Apple's tab bar, wherever iOS has put
- * it, and of that column. Screens outside the tabs are kept clear of the column by the stack they're in.
+ * On the iPhone Duo (src/lib/duo.ts) every screen in a tab shows Apple's top bar instead (./duo-header.tsx), and
+ * keeps clear of whatever iOS keeps at the screen's edges. Screens outside the tabs are kept clear of the Duo's column
+ * by the stack they're in.
  */
 export function Screen(props: ScreenProps) {
   const place = React.useContext(TabPlace);

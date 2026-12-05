@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { Dimensions, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,10 +8,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
  * and a build made before Xcode 27.1 runs on the Duo in a 375 × 667 box, which is too tall to count. So a squarish
  * screen on iOS is the Duo running a build that fills it.
  *
- * On the Duo, Apple's tab bar and the buttons of the top bar go in a column down the right edge, beside the time and
- * signal, on the outer screen and on the inner one held sideways; held upright they go back to the top and bottom
- * (Apple's "Designing for iPhone Duo"). iOS moves its own bars there itself, so the phone app uses them on the Duo
- * (./components/shell/duo-tabs.tsx, ./components/shell/duo-header.tsx) and keeps its own bars everywhere else.
+ * On the Duo, iOS keeps a column down one edge for the time and signal, and for an app's bars, on the outer screen
+ * and on the inner one held sideways; held upright there's none (Apple's "Designing for iPhone Duo"). The five tabs go
+ * in that column, drawn by the app (./components/shell/tab-bar.tsx): Apple's own tab bar stayed at the bottom in this
+ * app on the owner's Duo, in two test builds, with nothing to say why. The top bar in a tab is Apple's
+ * (./components/shell/duo-header.tsx).
  */
 const SQUARISH = 1.6;
 
@@ -53,6 +55,27 @@ export const DUO_TOP_ROOM = 20;
 /** The top of the safe area as the app's own bars use it: on the Duo at least `DUO_TOP_ROOM`. */
 export function duoTop(top: number): number {
   return isDuo() ? Math.max(top, DUO_TOP_ROOM) : top;
+}
+
+/** No other inset at a side of the Duo is this wide (rounded corners are a few points); the column is 84. */
+const COLUMN_AT_LEAST = 40;
+
+/**
+ * Below the time, signal and battery at the top of the Duo's column: they end 160 points down on the outer screen
+ * (they start below its camera) and 100 on the inner one, measured on the owner's Duo. No API gives it to the app.
+ */
+export const DUO_STATUS_ROOM = 164;
+
+/**
+ * The Duo's column, when iOS is keeping one: which edge it's on (the right, or the left for the app on the left of
+ * Split View) and how wide. Null held upright on the inner screen, and on every other phone.
+ */
+export function useDuoColumn(): { edge: 'left' | 'right'; width: number } | null {
+  const insets = useSafeAreaInsets();
+  const edge =
+    insets.right >= COLUMN_AT_LEAST ? 'right' : insets.left >= COLUMN_AT_LEAST ? 'left' : null;
+  const width = edge ? insets[edge] : 0;
+  return React.useMemo(() => (isDuo() && edge ? { edge, width } : null), [edge, width]);
 }
 
 /**

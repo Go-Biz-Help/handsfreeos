@@ -172,7 +172,7 @@ export function ConversationPane({
   onClose: () => void;
 }) {
   const view = React.useRef<View>(null);
-  // How far the pane stops above the bottom of the screen (Apple's tab bar, the home bar): the keyboard covers that.
+  // How far the pane stops above the bottom of the screen (the tab bar, the home bar): the keyboard covers that.
   const [below, setBelow] = React.useState(0);
   const measure = () =>
     view.current?.measureInWindow((_x, y, _width, height) =>
@@ -214,7 +214,7 @@ function Thread({
 }) {
   const { business, me, userId } = useBusiness();
   const insets = useSafeAreaInsets();
-  // In a pane its bottom is already above the home bar and Apple's tab bar, and the keyboard rises over that first.
+  // In a pane its bottom is already above the home bar and the tab bar, and the keyboard rises over that first.
   const keyboard = Math.max(0, useKeyboardHeight() - (pane?.below ?? 0));
   const bottomInset = pane ? 0 : insets.bottom;
   const { online } = useNetwork();

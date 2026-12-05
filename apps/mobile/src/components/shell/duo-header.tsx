@@ -7,10 +7,11 @@ import {
   type NativeStackNavigationOptions,
 } from 'expo-router';
 import * as React from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import BAR_MARK from '@/assets/images/handsfreeos-mark-bar.png';
 import { Text } from '@/components/ui/text';
+import { businessMark } from '@/lib/utils';
 import { colors, fonts, useThemeName } from '@/theme';
 
 import { useTopBarGo, type Leading, type TopBarAction } from './app-bar';
@@ -22,13 +23,12 @@ type Button = Extract<NativeStackHeaderItem, { type: 'button' }>;
 
 /**
  * Apple's own top bar, on every screen of the five tabs on the iPhone Duo, in place of the phone's (./app-bar.tsx):
- * Back or the business switcher, the title, the screen's own buttons, the bell, Ask HandsFreeOS and Search
- * everything. On the outer screen and on the inner one held sideways, iOS moves every button with a picture into the
- * column down the right edge, with the tab bar and Back at its top; held upright they stay at the top (Apple's
- * "Designing for iPhone Duo" and the "Design for iPhone Duo" tech talk). A bar the app draws can't move there, and
- * neither can a button the app draws inside Apple's bar, so every button here is Apple's own with a symbol: the
- * business switcher too, which the phone's bar draws as the business's initials. Only a screen's `trailing` is drawn
- * by the app, and it stays at the top.
+ * the business mark or Back, the title, the screen's own buttons, the bell, Ask HandsFreeOS and Search everything.
+ * Every button but the business mark is Apple's own with a symbol, which is what iOS can move into the column down
+ * the edge with Back at its top (Apple's "Designing for iPhone Duo"); on the owner's Duo they have stayed at the top
+ * so far, and the owner is happy with them there. The business mark is the business's initials, drawn by the app as
+ * on every other phone (owner, 5 Dec 2026: a building symbol there "looks like a building instead of the workspace
+ * initials"), and so is a screen's `trailing`; what the app draws stays at the top.
  *
  * Returns what goes on the screen with it: the bell's sheet.
  */
@@ -119,13 +119,13 @@ export function useDuoHeader({
     const left: NativeStackHeaderItem[] =
       leftKind === 'business'
         ? [
-            button(
-              'business-mark',
-              'Switch business',
-              { type: 'sfSymbol', name: 'building.2' },
-              () => latest.current.ctx?.openSwitcher(),
-              { accessibilityLabel: `Switch business. Now: ${name}` },
-            ),
+            {
+              type: 'custom',
+              element: (
+                <BusinessMark name={name} onPress={() => latest.current.ctx?.openSwitcher()} />
+              ),
+              hidesSharedBackground: true,
+            },
           ]
         : leftKind === 'close'
           ? [button('close', 'Close', { type: 'sfSymbol', name: 'xmark' }, goBack)]
@@ -243,6 +243,24 @@ function createSlot(): SlotStore {
 function Slot({ slot }: { slot: SlotStore }) {
   const node = React.useSyncExternalStore(slot.subscribe, slot.get, slot.get);
   return <View className="flex-row items-center">{node}</View>;
+}
+
+/** The business mark at the left, as on the phone's top bar: it opens the switcher. */
+function BusinessMark({ name, onPress }: { name: string; onPress: () => void }) {
+  return (
+    <Pressable
+      role="button"
+      accessibilityLabel={`Switch business. Now: ${name}`}
+      testID="business-mark"
+      hitSlop={5}
+      onPress={onPress}
+      className="size-[34px] items-center justify-center rounded-[9px] bg-accent-soft-2 active:opacity-80"
+    >
+      <Text className="text-xs font-bold tracking-[0.3px] text-accent-text">
+        {businessMark(name)}
+      </Text>
+    </Pressable>
+  );
 }
 
 function TitleWithSubtitle({ title, subtitle }: { title?: string; subtitle: string }) {
