@@ -14,6 +14,7 @@ import { createHousecallProAdapter } from './housecall-pro';
 import { createJobberAdapter, type JobberConfig } from './jobber';
 import { createKeapAdapter } from './keap';
 import { createPipedriveAdapter } from './pipedrive';
+import { createSalesforceAdapter, type SalesforceConfig } from './salesforce';
 import { createZohoAdapter, type ZohoConfig } from './zoho';
 
 export interface MigrationAdapters {
@@ -31,6 +32,8 @@ export interface AdapterConfig {
   readonly jobber?: JobberConfig;
   /** Zoho CRM's OAuth client (api-console.zoho.com). Left unset, Zoho's sign-in says it isn't set up. */
   readonly zoho?: ZohoConfig;
+  /** Salesforce's app. Absent, its sign-in says it isn't set up here. */
+  readonly salesforce?: SalesforceConfig;
 }
 
 export function createMigrationAdapters(config: AdapterConfig): MigrationAdapters {
@@ -66,6 +69,12 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
     ],
     // A pasted API key, one Close organization each: nothing to configure on the server.
     ['close', createCloseAdapter()],
+    [
+      'salesforce',
+      createSalesforceAdapter(
+        config.salesforce ?? { clientId: '', clientSecret: '', configured: false },
+      ),
+    ],
   ]);
   return { get: (s) => byName.get(s), systems: [...byName.keys()], fake: null };
 }

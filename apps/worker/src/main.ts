@@ -70,6 +70,12 @@ const migrationAdapters = createMigrationAdapters({
     clientSecret: env.zohoClientSecret ?? '',
     configured: !!env.zohoClientId && !!env.zohoClientSecret,
   },
+  salesforce: {
+    clientId: env.salesforceClientId ?? '',
+    clientSecret: env.salesforceClientSecret ?? '',
+    loginUrl: env.salesforceLoginUrl ?? undefined,
+    configured: !!env.salesforceClientId && !!env.salesforceClientSecret,
+  },
 });
 // Whoever runs HandsFreeOS is a support admin at every start, so losing the last admin row locks nobody out.
 await ensurePlatformOwners(handle.db, env.platformOwnerEmails, log);

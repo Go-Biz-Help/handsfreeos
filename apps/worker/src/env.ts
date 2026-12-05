@@ -290,6 +290,13 @@ export interface WorkerEnv {
   /** Zoho CRM's server-based OAuth client, from api-console.zoho.com: its client id and secret. Both, or neither. */
   readonly zohoClientId: string | null;
   readonly zohoClientSecret: string | null;
+  /**
+   * HandsFreeOS's app in Salesforce (an External Client App or a connected app): its Consumer Key and Consumer
+   * Secret, both or neither, and where people sign in — `https://test.salesforce.com` to read a sandbox.
+   */
+  readonly salesforceClientId: string | null;
+  readonly salesforceClientSecret: string | null;
+  readonly salesforceLoginUrl: string | null;
   /** How long the stand-in takes to settle a bank transfer; null (the default) means only when asked. */
   readonly paymentsFakeSettleMs: number | null;
   /** The Assistant: Claude, a scripted stand-in for tests, or none (the panel says it isn't set up). */
@@ -657,6 +664,20 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
   const zohoClientSecret = env.ZOHO_CLIENT_SECRET || null;
   if (!!zohoClientId !== !!zohoClientSecret)
     throw new Error('ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET go together: set both, or neither');
+  const salesforceClientId = env.SALESFORCE_CLIENT_ID || null;
+  const salesforceClientSecret = env.SALESFORCE_CLIENT_SECRET || null;
+  if (!!salesforceClientId !== !!salesforceClientSecret)
+    throw new Error(
+      'SALESFORCE_CLIENT_ID and SALESFORCE_CLIENT_SECRET go together: set both, or neither',
+    );
+  const salesforceLoginUrl = env.SALESFORCE_LOGIN_URL || null;
+  if (
+    salesforceLoginUrl &&
+    !/^https:\/\/[a-z0-9.-]+\.salesforce\.com\/?$/i.test(salesforceLoginUrl)
+  )
+    throw new Error(
+      'SALESFORCE_LOGIN_URL must be a Salesforce sign-in address, like https://test.salesforce.com',
+    );
 
   const anthropicApiKey = env.ANTHROPIC_API_KEY || null;
   const assistantProvider = (env.ASSISTANT_PROVIDER ??
@@ -817,6 +838,9 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     jobberClientSecret,
     zohoClientId,
     zohoClientSecret,
+    salesforceClientId,
+    salesforceClientSecret,
+    salesforceLoginUrl,
     telephonyProvider,
     transcriber: transcriber as 'deepgram' | 'twilio' | 'fake',
     siteHost: siteHost as 'vercel' | 'fake' | 'off',

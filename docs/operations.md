@@ -12065,6 +12065,46 @@ What is different about Zoho, and what to tell a business:
 
 **Not yet run against a live Zoho org.** The endpoints, data centers, paging and error shapes follow Zoho's published v8 API (checked 3 Dec 2026), and `apps/worker/test/migrations-zoho.test.ts` holds them. Before the first client, run "Before the first real migration" below with a Zoho trial account.
 
+### Salesforce: HandsFreeOS's app, and connecting
+
+Salesforce has no key a business can paste, so it is the one source that connects only by signing in: a person signs in to their own Salesforce org through HandsFreeOS's app, and the move reads that org. The adapter is `apps/worker/src/migrations/adapters/salesforce.ts`. It reads every category with Salesforce's REST API (v64.0), and never writes to Salesforce.
+
+**What comes across:** users; custom fields on accounts, contacts, leads and opportunities, with their values; accounts as companies; contacts, and leads not yet converted, as customers (a lead is tagged `Salesforce lead` and `Lead: <its status>`); opportunities as leads, in one pipeline made from the org's opportunity stages; tasks, notes and enhanced notes (a logged call or email is a note); events as visits on one calendar called "Salesforce events"; and files and attachments kept on a contact, lead, account or opportunity. Person accounts come across as the customer they are, never as a company.
+
+**What stays behind:** cases, campaigns, products and price books, quotes, reports, dashboards and automations; tasks tied to no record (somebody's own to-dos); files kept only on other kinds of records.
+
+**The worker's settings,** on `handsfreeos-worker`:
+
+| Secret                     | What it is                                                                                          |
+| -------------------------- | --------------------------------------------------------------------------------------------------- |
+| `SALESFORCE_CLIENT_ID`     | The app's **Consumer Key**                                                                          |
+| `SALESFORCE_CLIENT_SECRET` | The app's **Consumer Secret** (both or neither: the worker refuses to start with only one)          |
+| `SALESFORCE_LOGIN_URL`     | Optional. `https://test.salesforce.com` signs in to sandboxes instead; leave it unset for real orgs |
+
+Salesforce is not offered on the screens yet (the owner's call, 2026-12-03: hold it until HandsFreeOS's app is made). Offering it is one entry, `salesforce: { signIn: { agency: false }, token: null }`, in `MIGRATION_SOURCE_DOORS` (`packages/core/src/schemas/migration.ts`). Set the secrets first: without them, **Sign in to Salesforce** says Salesforce isn't set up on this server.
+
+**HandsFreeOS's app in Salesforce.** Salesforce changed the rules in 2026, so there are two ways to make an app that every business's org can sign in to. Both use the same address and settings; only who makes it, and where, differs.
+
+- **A connected app (simplest for businesses).** Since Spring '26 a new org can't make connected apps until Salesforce Support switches it on for that org. Once it is on, a business's admin just signs in. Steps:
+  1. Use a Salesforce org HandsFreeOS keeps for good. If there isn't one, sign up for a free Developer Edition at developer.salesforce.com/signup with a Go Biz Help email.
+  2. Ask Salesforce Support to "enable the creation of connected apps" for that org (Help → Contact Support → Create a case). Give them the org's Id from **Setup** → **Company Information**.
+  3. When they say it is on: **Setup** → type **External Client Apps** in Quick Find → **Settings** → switch on **Allow creation of connected apps**.
+  4. **Setup** → **App Manager** → **New Connected App**. Name: HandsFreeOS. Contact email: Go Biz Help's.
+  5. Tick **Enable OAuth Settings**. Callback URL: `https://hooks.handsfreeos.com/migrations/callback`.
+  6. Under **Selected OAuth Scopes**, add **Manage user data via APIs (api)** and **Perform requests at any time (refresh_token, offline_access)**.
+  7. Tick **Require Proof Key for Code Exchange (PKCE)** and **Require Secret for Web Server Flow**. Leave **Require Secret for Refresh Token Flow** ticked.
+  8. **Save**, wait the ten minutes Salesforce asks for, then **Manage Consumer Details** → copy the **Consumer Key** and **Consumer Secret** into the two worker secrets.
+- **A packaged External Client App (Salesforce's new way).** An External Client App made the ordinary way ("Local") only signs in people from the org that made it. To reach other orgs it has to be "Packaged" in a second-generation managed package, and each business's admin installs that package from a link before signing in. This needs Dev Hub, a namespace and the Salesforce CLI, so it is a longer job; ask for the steps if Support won't switch connected apps on.
+
+**What a business is told.** Sign in as a Salesforce admin: a System Administrator can approve an app their org hasn't installed, and sees every record, so nothing is hidden from the move. Since September 2025 anyone else needs **Approve Uninstalled Connected Apps** (or **Use Any API Client**) before Salesforce lets them sign in. Their edition needs API access: Enterprise, Unlimited, Developer and Pro Suite have it, and other editions buy it as an add-on. Without it the sign-in says so in plain words.
+
+**Things worth knowing:**
+
+- **Tokens.** Salesforce never says when an access token runs out (it is each org's session timeout, fifteen minutes at the least), so the adapter treats one as good for fourteen and the engine renews it before then. An app set to rotate refresh tokens is fine: the newest one is always the one kept, and two batches renewing at once share one renewal.
+- **The daily allowance.** Every Salesforce org has a daily API allowance, shared with every app plugged into it. A move stops at 80% of it and waits half an hour at a time, so the business's own apps keep working, and carries on by itself. A big move on a small org can take more than a day for this reason, and the screen says why it is waiting.
+- **Counts.** Files can't be counted ahead, because Salesforce only answers "which files are on these records". Enhanced notes are counted as they come across.
+- **After the move,** the business can remove HandsFreeOS's access in Salesforce: **Setup** → **Connected Apps OAuth Usage** → HandsFreeOS → **Revoke** (or **Block**).
+
 ### Before the first real migration
 
 **The adapter has not been run against a live GoHighLevel agency from this repository.** Its endpoints, its token exchange and its location-token exchange follow HighLevel's published v2 API, and the whole thing is built to find out rather than to assume — it probes each category with a one-record read and reports what actually came back, and every field it did not understand is kept rather than dropped. That is not the same as having done it. Before the first client:
