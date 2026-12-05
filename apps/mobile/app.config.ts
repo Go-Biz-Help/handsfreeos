@@ -7,6 +7,7 @@ import {
   IOSConfig,
   withAndroidManifest,
   withAppBuildGradle,
+  withAppDelegate,
   withDangerousMod,
   withFinalizedMod,
   type ConfigPlugin,
@@ -235,14 +236,128 @@ const withPodsRootForExtensions: ConfigPlugin = (config) =>
     },
   ]);
 
+/**
+ * The iPhone app starts the UIKit scene way (`ios.enableSceneSupport` in app.json's expo-build-properties), which iOS 27
+ * requires of any app built with Xcode 27: without it the app closed half a second after opening (TestFlight 1.0.3 (64),
+ * 5 December 2026). Expo then starts React Native when the app's scene connects, and nothing else does.
+ *
+ * iOS can start the app with no scene at all: a customer's call waking a closed app (PushKit), the phone's place during
+ * a check-in, a background fetch. Then no JavaScript would run, so the call would never reach the phone's call screen
+ * and iOS would end the app, and after a few of those stop sending it calls. Expo hasn't fixed this yet
+ * (https://github.com/expo/expo/issues/52878). So the AppDelegate gets `SceneLessLaunch`: when no scene has connected a
+ * second after launch, it starts React Native with no screen, from the JavaScript expo-updates picks, as the app did
+ * before scenes. A scene that connects later shows its screen on the same running app. If a scene connects while
+ * expo-updates is still loading, expo-updates' own handler is waiting for the same news, so it's passed on.
+ */
+const SCENE_LESS_IMPORTS = 'internal import EXUpdates\ninternal import ExpoModulesCore\n';
+const SCENE_LESS_START = '    SceneLessLaunch.shared.watch()\n';
+const SUPER_LAUNCH =
+  '    return super.application(application, didFinishLaunchingWithOptions: launchOptions)';
+const SCENE_LESS_CLASS = `
+// HandsFreeOS: starts React Native when iOS starts the app with no scene (apps/mobile/app.config.ts).
+@MainActor
+final class SceneLessLaunch: NSObject, AppControllerDelegate {
+  static let shared = SceneLessLaunch()
+
+  private var sceneConnected = false
+  private var started = false
+
+  func watch() {
+    guard Bundle.main.object(forInfoDictionaryKey: "UIApplicationSceneManifest") != nil else {
+      return
+    }
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(sceneWillConnect(_:)),
+      name: UIScene.willConnectNotification,
+      object: nil
+    )
+    perform(#selector(startIfNoScene), with: nil, afterDelay: 1.0)
+  }
+
+  @objc private func sceneWillConnect(_ notification: Notification) {
+    sceneConnected = true
+  }
+
+  @objc private func startIfNoScene() {
+    guard !started, !sceneConnected, UIApplication.shared.connectedScenes.isEmpty,
+      let factory = (UIApplication.shared.delegate as? ExpoReactNativeFactoryProvider)?.reactNativeFactory
+    else {
+      return
+    }
+    started = true
+    AppController.initializeWithoutStarting()
+    let controller = AppController.sharedInstance
+    guard controller.isActiveController, !controller.isStarted else {
+      startHost(factory, bundleURL: controller.launchAssetUrl())
+      return
+    }
+    controller.delegate = self
+    controller.start()
+  }
+
+  nonisolated func appController(_ appController: AppControllerInterface, didStartWithSuccess success: Bool) {
+    MainActor.assumeIsolated {
+      updatesStarted(appController, success: success)
+    }
+  }
+
+  private func updatesStarted(_ appController: AppControllerInterface, success: Bool) {
+    if sceneConnected {
+      for handler in ExpoAppDelegateSubscriberRepository.reactDelegateHandlers {
+        (handler as? AppControllerDelegate)?.appController(appController, didStartWithSuccess: success)
+      }
+      return
+    }
+    guard let factory = (UIApplication.shared.delegate as? ExpoReactNativeFactoryProvider)?.reactNativeFactory else {
+      return
+    }
+    startHost(factory, bundleURL: appController.launchAssetUrl())
+  }
+
+  private func startHost(_ factory: RCTReactNativeFactory, bundleURL: URL?) {
+    let rootViewFactory = factory.rootViewFactory
+    let configuration = rootViewFactory.value(forKey: "_configuration") as? RCTRootViewFactoryConfiguration
+    if let bundleURL {
+      configuration?.bundleURLBlock = { bundleURL }
+    }
+    rootViewFactory.initializeReactHost(
+      launchOptions: nil,
+      bundleConfiguration: ExpoBundleConfiguration.configuration(
+        bundleURL: bundleURL ?? configuration?.bundleURLBlock()
+      ),
+      devMenuConfiguration: factory.devMenuConfiguration ?? RCTDevMenuConfiguration.default()
+    )
+  }
+}
+`;
+const withSceneLessLaunch: ConfigPlugin = (config) =>
+  withAppDelegate(config, (mod) => {
+    let contents = mod.modResults.contents;
+    if (mod.modResults.language !== 'swift' || contents.includes('SceneLessLaunch')) return mod;
+    if (!contents.includes('import React\n') || !contents.includes(SUPER_LAUNCH)) {
+      throw new Error(
+        'app.config.ts (withSceneLessLaunch) no longer recognises the AppDelegate Expo writes. Look at what changed in ' +
+          'the new template and put SceneLessLaunch back where it belongs.',
+      );
+    }
+    contents = contents
+      .replace('import React\n', `import React\n${SCENE_LESS_IMPORTS}`)
+      .replace(SUPER_LAUNCH, `${SCENE_LESS_START}${SUPER_LAUNCH}`);
+    mod.modResults.contents = `${contents.trimEnd()}\n${SCENE_LESS_CLASS}`;
+    return mod;
+  });
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const expo = config as ExpoConfig;
   if (existsSync(join(__dirname, GOOGLE_SERVICES)))
     expo.android = { ...expo.android, googleServicesFile: GOOGLE_SERVICES };
   const base = withPodsRootForExtensions(
-    withOneAudioSwitch(
-      withOneFirebaseReceiver(
-        withNoScreenShareService(withOnlyThePermissionsWeUse(withNoBackups(expo))),
+    withSceneLessLaunch(
+      withOneAudioSwitch(
+        withOneFirebaseReceiver(
+          withNoScreenShareService(withOnlyThePermissionsWeUse(withNoBackups(expo))),
+        ),
       ),
     ),
   );
