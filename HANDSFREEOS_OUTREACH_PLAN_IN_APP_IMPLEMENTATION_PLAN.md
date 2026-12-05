@@ -28,8 +28,8 @@ the Assistant change it, and the extension does what it's sent. Decision 195 in 
    plan only shows.
 2. **The app decides, the extension does** (Threads and X built, extension 0.156.0, then Alignable, 0.157.0,
    Instagram, 0.158.0, LinkedIn, 0.159.0, and Facebook, 0.160.0: every network's runner asks now; HandsFreeOS
-   decides for Threads and X, after a day's plan matched a real day on 29 Nov 2026, then for Alignable and
-   Instagram, and not yet for the other two).
+   decides for Threads and X, after a day's plan matched a real day on 29 Nov 2026, then for Alignable, Instagram
+   and LinkedIn, and not yet for Facebook).
    Each runner's `go()` asks HandsFreeOS for its next move (`nextMove` on the server, with the list and the day it
    already has) and does it, saying how it went. One network at a time, the smallest first: Threads and X, then
    Alignable, Instagram, LinkedIn, and Facebook last. Each keeps its own pace, warnings and limits. With no
@@ -151,7 +151,11 @@ the Assistant change it, and the extension does what it's sent. Decision 195 in 
 - **The runner** (`apps/extension/src/auto/linkedin.ts`, extension 0.159.0). `go` split as Alignable's is: its own
   checks, the ask (`planNext`), `asTold` with `beforeGo`, `dailyGo`, `idleGo`, `waitAsTold` and `workNext`, then its
   own planning, unchanged.
-- **Not decided by HandsFreeOS yet** (not in `PLAN_DECIDES`), to go in by itself after the ones before it.
+- **HandsFreeOS decides for LinkedIn now** (`'linkedin'` is in `PLAN_DECIDES`, a change to HandsFreeOS alone, no
+  new extension), the fifth network, on the owner's yes of 4 Dec 2026: put in once Instagram's first day decided
+  had gone as its own days had (4 Dec: 34 things done, one passed over, nothing failed, and nobody messaged).
+  LinkedIn's told path (`asTold`), the helpful post's move among it, hadn't run on a real computer before either,
+  so its first day is watched in `addon_outreach.live_steps` too.
 - **`savesAway` stays `false`.** LinkedIn's tab opens away from the front and a save puts itself off, as
   Alignable's does: checked against its runner, and compared in its test.
 - **The helpful post is a move now** (`post`, `RunnerMove` in `plan.ts`). LinkedIn's runner puts today's helpful
@@ -275,9 +279,9 @@ Step 3's command already gave the Assistant the change (`outreach_change_plan`) 
 - **A move only some runners do is sent only to those** (`kit.posts` for the helpful post, `kit.refers` for the look
   for a referral), and a runner turns down any move it doesn't know, so a new move never reaches a build that can't
   do it.
-- **Every network's runner asks now, and HandsFreeOS decides for Threads, X, Alignable and Instagram.** What's left
-  of step 2 is putting each of the other two in `PLAN_DECIDES` (LinkedIn, then Facebook), a pull request of its own
-  each, after a day with the ones before it decided has gone well.
+- **Every network's runner asks now, and HandsFreeOS decides for Threads, X, Alignable, Instagram and LinkedIn.**
+  What's left of step 2 is putting Facebook in `PLAN_DECIDES`, a pull request of its own, after a day with the
+  other five decided has gone well.
 - **Compare when a go wakes next, too,** as Alignable's test does: that's how the idle look's difference was found.
 - **A network joins step 2 by its own pull request:** its runner's `go` split the way `follows.ts` is (its own
   checks, the ask, `asTold`, then its own planning), its situations compared in a test. Its name goes into
