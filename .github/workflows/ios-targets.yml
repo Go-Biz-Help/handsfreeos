@@ -34,7 +34,9 @@ permissions:
 jobs:
   extensions:
     name: Build each iPhone extension
-    runs-on: macos-15
+    # macos-26, not macos-15: its default Xcode 26.6 brings Swift 6.2, which a Swift package the app pulls in needs
+    # ("package 'apple' is using Swift tools version 6.2.0"). macos-15 defaults to Xcode 16.4 and Swift 6.1.
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
