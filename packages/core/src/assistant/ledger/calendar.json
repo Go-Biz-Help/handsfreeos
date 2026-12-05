@@ -1,23 +1,24 @@
 {
   "area": "calendar",
   "title": "Calendar, appointments, My calendar and booking links",
-  "checkedOn": "2026-12-01",
+  "checkedOn": "2026-12-05",
   "files": {
-    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(calendar)/calendar.tsx": "bf2926675f7a",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(calendar)/calendar.tsx": "55a1bc7062a0",
     "apps/mobile/src/app/app/w/[workspaceId]/calendar/[appointmentId].tsx": "99f851115c11",
     "apps/mobile/src/app/app/w/[workspaceId]/my-calendar-setup.tsx": "005f6a34df65",
     "apps/mobile/src/calendar/actions.ts": "f893cebae555",
     "apps/mobile/src/calendar/outbox.ts": "73e8c8f98bf3",
     "apps/mobile/src/calendar/queries.ts": "c05679afc32a",
-    "apps/mobile/src/calendar/use-calendar.ts": "47e9ea68c779",
-    "apps/mobile/src/components/calendar/agenda-row.tsx": "c76bdd395ae8",
-    "apps/mobile/src/components/calendar/calendar-header.tsx": "ebc11c76fd43",
+    "apps/mobile/src/calendar/use-calendar.ts": "fa4c697a1ec9",
+    "apps/mobile/src/components/calendar/agenda-row.tsx": "06976de1cfd0",
+    "apps/mobile/src/components/calendar/calendar-header.tsx": "38c4def8f9a7",
     "apps/mobile/src/components/calendar/chips.tsx": "269d98ff254a",
     "apps/mobile/src/components/calendar/day-strip.tsx": "67bc148904b9",
     "apps/mobile/src/components/calendar/meeting.tsx": "7e27ce36c5fe",
     "apps/mobile/src/components/calendar/month-grid.tsx": "ba9c859f8c55",
     "apps/mobile/src/components/calendar/new-appointment.tsx": "97065a044f63",
     "apps/mobile/src/components/calendar/visit-job.tsx": "cf3e380beec3",
+    "apps/mobile/src/components/calendar/week-grid.tsx": "9a175203f2bc",
     "apps/mobile/src/components/calendar/zone-chips.tsx": "df1b3ae5b12a",
     "apps/mobile/src/components/customers/new-contact-form.tsx": "b1ce260018e2",
     "apps/mobile/src/components/my-calendar-setup/guided-flow.tsx": "39d876b3a59b",
@@ -403,6 +404,27 @@
       "file": "apps/mobile/src/components/calendar/agenda-row.tsx:103",
       "covered": "partly",
       "by": "get_appointment forRecord; privacy not said"
+    },
+    {
+      "path": "Calendar → phone → Week grid on a wide screen (iPhone Duo): day heading opens the day",
+      "kind": "do",
+      "file": "apps/mobile/src/components/calendar/week-grid.tsx:113",
+      "covered": "yes",
+      "by": "list_appointments from/to"
+    },
+    {
+      "path": "Calendar → phone → Week grid → appointment block (title, time, customer)",
+      "kind": "see",
+      "file": "apps/mobile/src/components/calendar/week-grid.tsx:246",
+      "covered": "yes",
+      "by": "list_appointments what, customers, when, status"
+    },
+    {
+      "path": "Calendar → phone → Week grid → busy time on Just me",
+      "kind": "see",
+      "file": "apps/mobile/src/components/calendar/week-grid.tsx:172",
+      "covered": "yes",
+      "by": "read_schedule_team busyInTheirCalendar"
     },
     {
       "path": "New appointment → open times suggested",

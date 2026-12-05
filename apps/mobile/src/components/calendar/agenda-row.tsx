@@ -31,6 +31,33 @@ const TimeZoneContext = React.createContext('UTC');
 export const TimeZoneProvider = TimeZoneContext.Provider;
 export const useTimeZone = () => React.useContext(TimeZoneContext);
 
+/** Why nobody has been promised this time yet (held for a deposit, or asked for from this phone), or null. */
+function notBookedLine(appt: PhoneAppointment, now: number, timeZone: string): string | null {
+  if (!isNotBookedYet(appt, now)) return null;
+  const hold = holdOf(appt, now);
+  return hold ? holdWords(hold, timeZone) : REQUESTED_LINE;
+}
+
+/**
+ * An appointment as VoiceOver reads it, on a row of the day and a block of the week grid alike. An iPhone reads a
+ * button as one thing, so everything that matters is in its label: the time, what it is, who it is for, and — first
+ * among the things a person must not miss — that nobody has been promised this time.
+ */
+export function apptLabel(appt: PhoneAppointment, now: number, timeZone: string): string {
+  const time = rowTimeOf(appt, timeZone);
+  const privateLine = appt.privateTo ? privateToLine(appt.privateTo) : null;
+  return [
+    time.at,
+    time.length,
+    appt.title,
+    notBookedLine(appt, now, timeZone),
+    subtitleOf(appt),
+    privateLine,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 /**
  * One row of the day, as the canvas draws it: the time and how long it takes down the left, the calendar's colour as a
  * rule, then what it is, who it is for and where, with the people going and any chips under it.
@@ -50,18 +77,13 @@ export function AgendaRow({
 }) {
   const timeZone = useTimeZone();
   const time = rowTimeOf(appt, timeZone);
-  const hold = holdOf(appt, now);
   const unbooked = isNotBookedYet(appt, now);
   const subtitle = subtitleOf(appt);
   const chips = appointmentChips(appt);
   const faded = isPast(appt, now) || appt.status !== 'scheduled';
-  // An iPhone reads a button as one thing, so everything that matters is in its label: the time, what it is, who it
-  // is for, and — first among the things a person must not miss — that nobody has been promised this time.
-  const notBooked = unbooked ? (hold ? holdWords(hold, timeZone) : REQUESTED_LINE) : null;
+  const notBooked = notBookedLine(appt, now, timeZone);
   const privateLine = appt.privateTo ? privateToLine(appt.privateTo) : null;
-  const label = [time.at, time.length, appt.title, notBooked, subtitle, privateLine]
-    .filter(Boolean)
-    .join(' · ');
+  const label = apptLabel(appt, now, timeZone);
   return (
     <Pressable
       role="button"

@@ -1,5 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import * as React from 'react';
+import { Dimensions } from 'react-native';
 
 import Calendar from '@/app/app/w/[workspaceId]/(tabs)/(calendar)/calendar';
 import {
@@ -10,6 +12,7 @@ import {
 } from '@/calendar/queries';
 import { BusinessProvider } from '@/components/shell/business-context';
 import type { Me } from '@/lib/businesses';
+import { setDuoForTests } from '@/lib/duo';
 
 /**
  * The Calendar tab's three views on the phone's own copy: the day it opens on, the week as one list, the month as
@@ -188,5 +191,63 @@ describe('the Calendar tab’s three views', () => {
     expect(screen.getByTestId('month-busy')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('calendar-everyone'));
     expect(screen.queryByTestId('month-busy')).toBeNull();
+  });
+});
+
+describe('the Calendar on the iPhone Duo (5 Dec 2026)', () => {
+  let size: jest.SpyInstance | undefined;
+  afterEach(() => {
+    size?.mockRestore();
+    setDuoForTests(null);
+    jest.mocked(router.push).mockClear();
+  });
+
+  const held = (width: number, height: number) => {
+    setDuoForTests(true);
+    size = jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height, scale: 3, fontScale: 1 });
+  };
+
+  it('opens the inner screen on the week as seven columns of time, each booking on its own day', async () => {
+    held(951, 669);
+    await open();
+    expect(screen.getByTestId('calendar-week-grid')).toBeTruthy();
+    expect(screen.queryByTestId('agenda-week')).toBeNull();
+    expect(screen.getByTestId('calendar-title')).toHaveTextContent('Sep 21–27');
+    const tuesday = within(screen.getByTestId('week-grid-column-2026-09-22'));
+    expect(tuesday.getByTestId('week-grid-appt-a1')).toBeTruthy();
+    expect(tuesday.getByTestId('week-grid-now')).toBeTruthy();
+    expect(
+      within(screen.getByTestId('week-grid-column-2026-09-24')).getByTestId('week-grid-appt-a2'),
+    ).toBeTruthy();
+    // 10 AM in Chicago, an hour long: three hours under the grid's 7 AM top, at 54 points an hour.
+    expect(screen.getByTestId('week-grid-appt-a1')).toHaveStyle({ top: 162, height: 52 });
+  });
+
+  it('opens a booking from its block, and a day from its heading', async () => {
+    held(951, 669);
+    await open();
+    await fireEvent.press(screen.getByTestId('week-grid-appt-a2'));
+    expect(router.push).toHaveBeenCalledWith(`/app/w/${WS}/calendar/a2`);
+    await fireEvent.press(screen.getByTestId('week-grid-day-2026-09-24'));
+    expect(screen.getByTestId('calendar-day-heading')).toHaveTextContent('Thu, Sep 24');
+    expect(screen.getByTestId('agenda-appt-a2')).toBeTruthy();
+  });
+
+  it('shows busy time on the grid only on Just me', async () => {
+    held(951, 669);
+    await open();
+    const wednesday = () => within(screen.getByTestId('week-grid-column-2026-09-23'));
+    expect(wednesday().queryByLabelText(/^Busy/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('calendar-just-me'));
+    expect(wednesday().getByLabelText(/^Busy/)).toBeTruthy();
+  });
+
+  it('keeps the outer screen on the day, with the week as a list', async () => {
+    held(466, 678);
+    await open();
+    expect(screen.getByTestId('calendar-day-heading')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('calendar-view-week'));
+    expect(screen.getByTestId('agenda-week')).toBeTruthy();
+    expect(screen.queryByTestId('calendar-week-grid')).toBeNull();
   });
 });
