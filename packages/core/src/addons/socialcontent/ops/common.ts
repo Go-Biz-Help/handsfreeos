@@ -88,6 +88,8 @@ export async function settingsOf(ctx: Ctx): Promise<{
   linkPlaces: Record<PostingNetwork, LinkPlace>;
   /** How its pictures look (design tools, part 6). */
   pictureLook: PictureLook;
+  /** Whether a new 5-star review becomes a post waiting for an OK (docs/socialcontent.md, "Posts from 5-star reviews"). */
+  reviewPosts: boolean;
 }> {
   const [s] = await ctx.tx
     .select()
@@ -114,6 +116,7 @@ export async function settingsOf(ctx: Ctx): Promise<{
     link: s?.link ?? null,
     linkPlaces: linkPlacesOf(s?.linkPlaces),
     pictureLook: pictureLookOf(s?.pictureLook),
+    reviewPosts: s?.reviewPosts ?? true,
   };
 }
 

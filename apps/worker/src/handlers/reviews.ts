@@ -47,7 +47,8 @@ export const onReviewReplied: EventHandler = async (ctx) => {
 };
 
 /**
- * A customer left a review on the business's own page, or told it privately (review.submit_own). Whoever asked the
+ * A customer left a review on the business's own page, or told it privately (review.submit_own); one read from Google
+ * or Facebook (review.arrived) is the sync's own, and add-ons hear of it. Whoever asked the
  * Assistant to hear about a review of so many stars hears about this one too, a public one gets an answer drafted for
  * a person to OK (reviews/drafts.ts), and something told privately becomes
  * a task due today, so getting back to them doesn't wait on somebody opening Reviews: for the customer's owner when
@@ -58,6 +59,7 @@ export const onReviewReceived: EventHandler = async (ctx) => {
   if (!reviewId) return;
   const scope = tenantOf(ctx.scope);
   const [r] = await rows<{
+    provider: string;
     rating: number | null;
     body: string | null;
     author_name: string | null;
@@ -68,12 +70,13 @@ export const onReviewReceived: EventHandler = async (ctx) => {
     owner_user_id: string | null;
   }>(
     ctx.tx,
-    sql`select r.rating, r.body, r.author_name, r.shared, r.contact_email, r.contact_phone, r.person_id,
+    sql`select r.provider::text as provider, r.rating, r.body, r.author_name, r.shared, r.contact_email, r.contact_phone, r.person_id,
           p.owner_user_id
         from app.reviews r left join app.people p on p.id = r.person_id
         where r.id = ${reviewId}::uuid and r.workspace_id = ${scope.workspaceId}`,
   );
-  if (!r) return;
+  // One read from Google or Facebook (review.arrived): the sync sent its alert and drafted its answer already.
+  if (!r || r.provider !== 'own') return;
   if (r.shared) {
     await alertOnReview(ctx.db, ctx.tx, scope, {
       id: reviewId,

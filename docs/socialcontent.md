@@ -776,6 +776,35 @@ The same help Social Outreach's steps get (decision 142 in docs/outreach.md), fo
 - The work says why it failed in words the business reads on Settings → What it's doing. Signed out, or a page it can't
   read, rests that network's reading for 30 minutes; a warning stops it for the day for both social add-ons.
 
+## Posts from 5-star reviews
+
+A customer's new public 5-star review with words becomes a thank-you post on each network with posts in the plan,
+around a picture of the review Design Studio draws (the owner said yes, 2026-12-04). Core's half is
+`packages/core/src/addons/socialcontent/reviews.ts` and `ops/reviews.ts`; the worker's is
+`apps/worker/src/addons/socialcontent/reviews.ts`. Design Studio's half is "A 5-star review as a post" in
+`docs/designstudio.md`.
+
+- **The switch:** Settings → Posting → **5-star reviews as posts** (`settings.review_posts`, on to start; owners and
+  admins change it). It works while Design Studio is on too.
+- **Asked first** (`socialcontent.review_posts`, shared): on, or why not (`off`, `offer` while the main offer isn't
+  live, `no_networks` with no posts in the plan), and the picture sizes the plan's networks take, each once
+  (`reviewPostNetworks`, `reviewPostSizes`): Instagram 3:4, the rest 4:5.
+- **Handed over** (`socialcontent.content.from_review`, a `takesAsks` for system actors): it checks again that it's
+  on and that the review is a public 5-star one, keeps only pictures ready in Your pictures, and emits
+  `socialcontent.review.asked`. The worker's `socialcontent.review` job, one for each review, does the rest.
+- **Written:** for each network, the AI writes the post the way Write a post does with My direction: told to thank
+  them by first name for the review they left on Google or the review page, that the picture already shows it, so
+  not to copy it out, and to quote no more than a few of their words, exactly (`reviewPostAsk`). It's a story post
+  built on the main offer, like every post, in the business's voice.
+- **Its picture** is a copy of Design Studio's in its network's size, among the post's files (`way: 'own'`), as From
+  Your pictures does: never one the AI makes, never a carousel or words alone.
+- **When it goes** (`reviewPostAt`): the plan's next open place when it's 3 days off or nearer; otherwise the soonest
+  day of the next 7 with fewer than 3 posts on that network, at the plan's time that day, an hour later (then earlier)
+  while another post is within the hour, inside AI picks' hours. With none, it waits with no day for a person to give
+  it one. Either way it waits for an OK.
+- **Once a network:** `content.from_review` is the review a post came from, held by a unique index with the network,
+  so a job run again writes nothing twice, and gives a post that lost its picture on the way the picture.
+
 ## Rules worth knowing before changing anything
 
 - **One extension for both social add-ons, never mixing them** (decision 1). It does this add-on's work only where
@@ -864,6 +893,8 @@ The same help Social Outreach's steps get (decision 142 in docs/outreach.md), fo
   working at the same time, stays the person.
 - **The business's own posts are weighed only against its own** (part 11): in the same place, by their 7-day numbers,
   never against creators', so a small business's good post counts as one.
+- **A post from a review is a thank-you, never a copy of it** (the owner, 2026-12-04). The AI quotes no more than a
+  few of their words, exactly; the picture is Design Studio's, the person's own, never remade; and it waits for an OK.
 - **Watching videos is opt-in** (decision 9, part 4): a switch that starts off, a notice that it uses more AI, and a
   way to try it on a few videos first. Only networks marked `watches` are watched (Instagram). The video is fetched
   only from Instagram's video servers, and the worker takes a watch only from the reading computer, for work it took.

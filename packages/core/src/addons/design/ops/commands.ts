@@ -67,6 +67,8 @@ import {
   DesignSaveOutput,
   DesignVersionRef,
   DesignVersionRestoreOutput,
+  ReviewMakeInput,
+  ReviewMakeOutput,
   StarterUseInput,
   TemplateUsedOutput,
   TemplateUseInput,
@@ -85,6 +87,13 @@ import {
   type DesignSizeKept,
   type DesignUnit,
 } from '../sizes';
+import {
+  REVIEW_STARTER,
+  reviewDesignDoc,
+  reviewDesignName,
+  reviewDesignSize,
+  reviewDrawable,
+} from '../review';
 import { starterDoc, starterOf, starterSize } from '../starters';
 import { applySteps, fileIdsIn, pictureIdsIn, StepRefused } from '../steps';
 import { designs } from '../tables';
@@ -1282,6 +1291,75 @@ export const starterUse = defineAddonCommand(designAddon, {
   },
 });
 
+// ------------------------------------------------------------------------------------------------ a 5-star review
+
+export const reviewMake = defineAddonCommand(designAddon, {
+  name: 'design.review.make',
+  description:
+    'Worker: a customer’s new 5-star review drawn on the Customer review template, in the business’s logo, color and font, a page for each size asked for (the sizes another add-on’s posts take). It’s an ordinary design in Designs, and each page is then drawn and kept in Your pictures.',
+  risk: 0,
+  input: ReviewMakeInput,
+  output: ReviewMakeOutput,
+  permission: 'design.use',
+  actors: ['system'],
+  scope: inWorkspace,
+  emits: ['design.review.made'],
+  async handler(ctx, input) {
+    const ws = ctx.scope.workspaceId!;
+    const [r] = await rows<{
+      provider: string;
+      rating: number | null;
+      body: string | null;
+      author_name: string | null;
+      shared: boolean;
+      hidden: boolean;
+    }>(
+      ctx.tx,
+      sql`select provider::text as provider, rating, body, author_name, shared, hidden_at is not null as hidden
+          from app.reviews where id = ${input.reviewId}::uuid and workspace_id = ${ws}`,
+    );
+    if (!r) throw HfosError.notFound(DESIGN_REFUSALS.reviewGone);
+    if (!reviewDrawable(r)) throw HfosError.rule('design_review_unfit', 409, DESIGN_REFUSALS.reviewUnfit);
+    const doc = reviewDesignDoc(
+      fillOf(await loadKit(ctx)),
+      { body: r.body, authorName: r.author_name, provider: r.provider },
+      input.sizes,
+    );
+    if (!doc) throw HfosError.rule('design_starter_gone', 404, DESIGN_REFUSALS.starterGone);
+    checkDoc(ctx, doc);
+    const name = reviewDesignName(r.author_name);
+    const pictures = doc.pages.map((p, n) => ({
+      page: n + 1,
+      pictureId: randomUUID(),
+      name: `${name}, ${p.size!.width} × ${p.size!.height}`,
+    }));
+    if ((await picturesKept(ctx)) + pictures.length > PICTURE_LIBRARY_MAX)
+      throw pictureLibraryFull(pictures[0]!.name, 'keep');
+    const size = reviewDesignSize(input.sizes[0]!);
+    const designId = await newRecord(ctx, name);
+    await ctx.tx.insert(designs).values({
+      recordId: designId,
+      workspaceId: ws,
+      sizeKey: size.sizeKey,
+      unit: size.unit,
+      width: size.width,
+      height: size.height,
+      doc,
+      createdBy: null,
+      editedBy: null,
+    });
+    // The worker draws each page and keeps it in Your pictures, then hands them on (apps/worker/src/addons/design).
+    await ctx.emit({
+      type: 'design.review.made',
+      entityType: 'custom_record',
+      entityId: designId,
+      payload: { designId, reviewId: input.reviewId, pictures },
+      after: { name, template: REVIEW_STARTER },
+    });
+    return { designId, name, pictures };
+  },
+});
+
 // ------------------------------------------------------------------------------------------------ made and changed in words
 
 /**
@@ -1755,6 +1833,7 @@ export const designCommands = [
   templateSave,
   templateUse,
   starterUse,
+  reviewMake,
   designMake,
   designChange,
   versionRestore,

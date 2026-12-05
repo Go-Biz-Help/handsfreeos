@@ -597,6 +597,14 @@ export const SOCIALCONTENT_WORDS = {
       on
         ? 'It picks niches and creators on its own again.'
         : 'It won’t pick on its own. Tick niches and creators under Creators.',
+    /** Posts from new 5-star reviews (docs/socialcontent.md, "Posts from 5-star reviews"), in Posting. */
+    reviewPosts: '5-star reviews as posts',
+    reviewPostsHint:
+      'When a customer leaves a new 5-star review with words, on Google or your review page, Design Studio makes a picture of it and the AI writes a thank-you post around it for each network in your plan, each waiting for your OK. Works while Design Studio is on too.',
+    reviewPostsSaved: (on: boolean) =>
+      on
+        ? 'New 5-star reviews become posts, each waiting for your OK.'
+        : 'New 5-star reviews won’t become posts. Posts already written from reviews stay.',
     facebookPage: 'Your Facebook Page',
     savePage: 'Save',
     facebookWhere: 'Where Facebook posts go',

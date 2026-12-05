@@ -10,7 +10,7 @@ import type { DesignDoc } from '../doc';
 import { designSizeOf, pageSizeOf, type DesignSize } from '../sizes';
 import type { StarterDef, StarterKind } from './def';
 import { FLYERS } from './flyers';
-import { lineGroupOf, lineWordsFor } from './lines';
+import { lineGroupOf, lineWordsFor, type LineWords } from './lines';
 import { NEWS } from './news';
 import { detailsOf } from './parts';
 import { PRINT } from './print';
@@ -31,8 +31,26 @@ export const starterSize = (def: StarterDef): DesignSize => designSizeOf(def.siz
 
 /** A template's drawing, filled for one business. */
 export function starterDoc(def: StarterDef, fill: StarterFill): DesignDoc {
-  const sketch = new Sketch(pageSizeOf(starterSize(def)), fill);
-  const background = def.draw(sketch, lineWordsFor(fill.industry), detailsOf(fill));
+  return starterDrawn(def, fill, pageSizeOf(starterSize(def)));
+}
+
+/**
+ * A template drawn on a page of another size, with some of its words given in place of its line of work's: a
+ * customer's real review on Customer review, say (`review.ts`). One drawing suits any page, since it's placed in
+ * thousandths of the page's shorter side.
+ */
+export function starterDrawn(
+  def: StarterDef,
+  fill: StarterFill,
+  page: { readonly width: number; readonly height: number },
+  words: Partial<LineWords> = {},
+): DesignDoc {
+  const sketch = new Sketch(page, fill);
+  const background = def.draw(
+    sketch,
+    { ...lineWordsFor(fill.industry), ...words },
+    detailsOf(fill),
+  );
   return sketch.doc(background ?? WHITE);
 }
 

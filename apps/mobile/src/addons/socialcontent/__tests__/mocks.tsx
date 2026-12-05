@@ -57,6 +57,7 @@ export function overview(over: Partial<Overview> = {}): Overview {
       facebookWhere: ['profile'],
       autoFill: true,
       autoPick: true,
+      reviewPosts: true,
       pictureLook: { logo: 'corner', fonts: null, layouts: null },
       kit: { font: 'Lora', fontAs: 'classic', logo: true },
     },

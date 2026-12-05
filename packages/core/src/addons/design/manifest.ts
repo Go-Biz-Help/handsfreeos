@@ -115,6 +115,7 @@ export const designAddon = defineAddon({
       'design.design.resized',
       'design.aipicture.asked',
       'design.aipicture.finished',
+      'design.review.made',
     ],
     consumes: [
       // The brand kit changed: every design that follows it catches up (design.brand.follow).
@@ -127,6 +128,11 @@ export const designAddon = defineAddon({
       'design.photo.used',
       // Someone asked the AI for a picture, or for a background taken away: the worker makes it.
       'design.aipicture.asked',
+      // A customer left a new 5-star review (core's): drawn on the Customer review template when Content Creator
+      // wants posts from reviews.
+      'review.received',
+      // A review was drawn: the worker draws each page into Your pictures and hands them to Content Creator.
+      'design.review.made',
     ],
   },
   // Drawing a design's file or picture, one at a time (the worker module's `heavyJobs`), and making an AI picture.

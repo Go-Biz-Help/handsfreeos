@@ -111,6 +111,18 @@ export const socialcontentAddon = defineAddon({
       name: 'socialcontent.brief',
       what: 'What’s going on in Content Creator now: drafts, posts ready and when the next goes, what posted, new ideas.',
     },
+    {
+      name: 'socialcontent.review_posts',
+      what: 'Whether a new 5-star review becomes posts here now, and the picture sizes the plan’s networks take.',
+    },
+  ],
+  // What it takes asks for: a 5-star review Design Studio drew, which it writes posts around (decision 15: each waits
+  // for an OK).
+  takesAsks: [
+    {
+      name: 'socialcontent.content.from_review',
+      what: 'A 5-star review drawn into pictures in Your pictures: a post written around them for each network, waiting for an OK.',
+    },
   ],
   // Its AI (docs/addon-architecture.md, "An add-on's AI"; the add-on teamwork plan, round 6). It hears other add-ons'
   // news worth posting: a listing going live or a home sold.
@@ -174,6 +186,7 @@ export const socialcontentAddon = defineAddon({
       'socialcontent.calendar.filled',
       'socialcontent.creators.picked',
       'socialcontent.link.saved',
+      'socialcontent.review.asked',
     ],
     // A niche someone added: the AI writes the words to search each network for it. Posts saved with new
     // standouts: the AI notes them, and the Playbook and ideas follow. One of the business's own posts that did
@@ -192,6 +205,8 @@ export const socialcontentAddon = defineAddon({
       'socialcontent.playbook.written',
       'main_offer.published',
       'main_offer.list_saved',
+      // Design Studio drew a 5-star review and handed it over: the posts are written around it.
+      'socialcontent.review.asked',
     ],
   },
   // Each studied creator read again once a week; new creators looked for once a month (decision 11); the AI's
@@ -210,6 +225,7 @@ export const socialcontentAddon = defineAddon({
     'socialcontent.times',
     'socialcontent.setup',
     'socialcontent.research',
+    'socialcontent.review',
   ],
   // $47 a month for the whole business, after 14 days free (the owner's pick, 2026-11-17).
   billing: { model: 'paid', monthlyCents: 4700, trialDays: ADDON_TRIAL_DAYS },

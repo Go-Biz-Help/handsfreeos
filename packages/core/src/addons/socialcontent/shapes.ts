@@ -357,6 +357,11 @@ export const Settings = z.object({
    */
   pictureLook: PictureLookShape.default({ logo: 'corner', fonts: null, layouts: null }),
   /**
+   * Whether a new 5-star review with words becomes a post waiting for an OK, its picture drawn by Design Studio
+   * (docs/socialcontent.md, "Posts from 5-star reviews"). Defaults, for an older API.
+   */
+  reviewPosts: z.boolean().default(true),
+  /**
    * The brand kit as How your pictures look shows it: its font, the design font that's drawn as, and whether it has a
    * logo to put on the pictures. Defaults, for an older API.
    */
@@ -478,6 +483,11 @@ export const SettingsSaveInput = z.object({
    * `fonts` (null follows the brand kit) and `layouts` (null is every one).
    */
   pictureLook: PictureLookInput.optional(),
+  /**
+   * Whether a new 5-star review with words becomes a post for each network in the plan, waiting for an OK, its
+   * picture drawn by Design Studio from its review template.
+   */
+  reviewPosts: z.boolean().optional(),
 });
 
 /** A standout a Playbook item or an idea came from, to open. */

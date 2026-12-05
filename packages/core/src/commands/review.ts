@@ -16,6 +16,8 @@ import { defineCommand } from '../kernel/define';
 import { scheduleJob } from '../messaging/store';
 import {
   ReviewActivateInput,
+  ReviewArrivedInput,
+  ReviewArrivedOutput,
   ReviewConnectInput,
   ReviewConnectOutput,
   ReviewConnectionOutput,
@@ -647,6 +649,47 @@ export const reviewSetAnswerDrafts = defineCommand({
   },
 });
 
+/**
+ * A review the worker just read from Google or Facebook, new and posted lately (reviews/sync.ts): said as
+ * `review.received`, as one left on the business's own page is, so whatever hears of new reviews hears of it too.
+ * An add-on, say: Design Studio draws a 5-star one into a picture for a social post. The sync sends the alert and
+ * drafts the answer itself, so the worker's own handler leaves a review from elsewhere to it.
+ */
+export const reviewArrived = defineCommand({
+  name: 'review.arrived',
+  description:
+    'Worker: a new review it just read from Google or Facebook, posted lately, told to whatever hears of new reviews (an add-on may make a 5-star one into a social post waiting for an OK). Changes nothing.',
+  risk: 0,
+  input: ReviewArrivedInput,
+  output: ReviewArrivedOutput,
+  permission: 'reviews.manage',
+  scope: inWorkspace,
+  emits: ['review.received'],
+  actors: ['system'],
+  async handler(ctx, input) {
+    const [r] = await ctx.tx
+      .select({ id: reviews.id, provider: reviews.provider, rating: reviews.rating })
+      .from(reviews)
+      .where(and(eq(reviews.id, input.reviewId), eq(reviews.workspaceId, ctx.scope.workspaceId!)));
+    // One on the business's own page is told as it's kept (review.submit_own).
+    if (!r || r.provider === 'own') return { reviewId: input.reviewId, told: false };
+    // Never what they wrote, as for one on the business's own page: the stars, and where it's from.
+    await ctx.emit({
+      type: 'review.received',
+      entityType: 'review',
+      entityId: r.id,
+      payload: {
+        provider: r.provider,
+        rating: r.rating,
+        shared: true,
+        personId: null,
+        askId: null,
+      },
+    });
+    return { reviewId: r.id, told: true };
+  },
+});
+
 export const reviewCommands = [
   reviewConnectionConnect,
   reviewConnectionActivate,
@@ -660,4 +703,5 @@ export const reviewCommands = [
   reviewSaveDraft,
   reviewDismissDraft,
   reviewSetAnswerDrafts,
+  reviewArrived,
 ] as const;

@@ -424,6 +424,7 @@ export const contentPut = defineAddonCommand(socialcontentAddon, {
         placedBy: input.placedBy,
         madeBy: 'ai',
         createdBy: input.askedBy,
+        fromReview: input.fromReview,
       });
     }
     if (input.ideaId) {

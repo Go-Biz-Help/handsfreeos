@@ -48,6 +48,7 @@ import {
 } from './content';
 import { READ_LOOK_ACTION, readLook } from './helper';
 import { RESEARCH_JOB, runResearch } from './research';
+import { REVIEW_JOB, reviewAsked, reviewPostsJob } from './reviews';
 import { onNicheAdded, suggestNichesNow } from './niches';
 import {
   onSetupMayGoOn,
@@ -212,6 +213,8 @@ export const socialcontentAddonWorker: AddonWorkerModule = {
     'socialcontent.playbook.written': onSetupMayGoOn,
     'main_offer.published': onOfferPublished,
     'main_offer.list_saved': onSetupMayGoOn,
+    // Design Studio drew a customer's new 5-star review: a post around it for each network, waiting for an OK.
+    'socialcontent.review.asked': reviewAsked,
   },
   jobs: {
     [WEEKLY_JOB]: readWeekly,
@@ -223,6 +226,7 @@ export const socialcontentAddonWorker: AddonWorkerModule = {
     [TIMES_JOB]: runTimes,
     [SETUP_JOB]: runSetup,
     [RESEARCH_JOB]: runResearch,
+    [REVIEW_JOB]: reviewPostsJob,
   },
   // Pictures are made and resized in the worker's own process.
   heavyJobs: [PICTURES_JOB],

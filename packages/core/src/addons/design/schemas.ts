@@ -433,6 +433,25 @@ export const StarterUseInput = z.object({
   newDesign: NewDesign,
 });
 
+/**
+ * A customer's new 5-star review drawn on the Customer review template (review.ts): a page for each size asked for,
+ * the sizes another add-on's posts take (docs/designstudio.md, "A 5-star review as a post"). The worker's alone.
+ */
+export const ReviewMakeInput = z.object({
+  workspaceId: uuid,
+  reviewId: uuid,
+  sizes: z
+    .array(z.object({ width: z.int().min(200).max(4000), height: z.int().min(200).max(4000) }))
+    .min(1)
+    .max(5),
+});
+export const ReviewMakeOutput = z.object({
+  designId: uuid,
+  name: z.string(),
+  /** Each page's picture, kept in Your pictures by the worker once it's drawn. */
+  pictures: z.array(z.object({ page: z.int().min(1), pictureId: uuid, name: z.string() })),
+});
+
 /** What the catch-up after a brand kit change answers: how many designs it brought up to the kit. */
 export const BrandFollowOutput = z.object({ changed: z.int() });
 

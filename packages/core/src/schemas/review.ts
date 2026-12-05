@@ -71,6 +71,9 @@ export const ReviewSaveDraftInput = z.object({
   body: z.string().trim().min(1).max(4000),
 });
 export const ReviewDraftOutput = z.object({ reviewId: uuid, saved: z.boolean() });
+/** The worker: a review it just read from Google or Facebook, told to whatever hears of new reviews. */
+export const ReviewArrivedInput = z.object({ workspaceId: uuid, reviewId: uuid });
+export const ReviewArrivedOutput = z.object({ reviewId: uuid, told: z.boolean() });
 /** Reviews → Answer drafts: whether new public reviews get an answer drafted. */
 export const ReviewSetAnswerDraftsInput = z.object({ workspaceId: uuid, on: z.boolean() });
 export const ReviewSetAnswerDraftsOutput = z.object({ on: z.boolean() });

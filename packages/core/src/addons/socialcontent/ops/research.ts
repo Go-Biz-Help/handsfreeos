@@ -200,7 +200,7 @@ export function planChanged(
 export const settingsSave = defineAddonCommand(socialcontentAddon, {
   name: 'socialcontent.settings.save',
   description:
-    'Change content research’s settings: the networks creators are looked for and read on (TikTok and YouTube come in later updates), whose computer does the reading (a person on the team with the HandsFreeOS Social extension in Chrome; null for none), whether new standout videos are watched (frames and sound; it uses a lot more AI, so it starts off), the calendar’s plan for the business’s own posts (for each of Instagram, Facebook, LinkedIn, Threads and X: AI picks, with posts a week, the most a day and the hours it posts between, or I pick, with the times on each weekday), the business’s Facebook Page, where its Facebook posts go (the profile, the Page or both), whether the AI fills the calendar on its own (off stops it, a fill under way too; on fills the open days right away), whether it picks niches and creators on its own (the business’s own niche and the 2 closest, and the best 10 creators on each network, swapped once a month), and how its pictures look (the brand kit’s logo on them, and the fonts and layouts it may use). What isn’t given stays as it is.',
+    'Change content research’s settings: the networks creators are looked for and read on (TikTok and YouTube come in later updates), whose computer does the reading (a person on the team with the HandsFreeOS Social extension in Chrome; null for none), whether new standout videos are watched (frames and sound; it uses a lot more AI, so it starts off), the calendar’s plan for the business’s own posts (for each of Instagram, Facebook, LinkedIn, Threads and X: AI picks, with posts a week, the most a day and the hours it posts between, or I pick, with the times on each weekday), the business’s Facebook Page, where its Facebook posts go (the profile, the Page or both), whether the AI fills the calendar on its own (off stops it, a fill under way too; on fills the open days right away), whether it picks niches and creators on its own (the business’s own niche and the 2 closest, and the best 10 creators on each network, swapped once a month), how its pictures look (the brand kit’s logo on them, and the fonts and layouts it may use), and whether new 5-star reviews become posts waiting for an OK. What isn’t given stays as it is.',
   risk: 1,
   input: SettingsSaveInput,
   output: SettingsOut,
@@ -226,13 +226,15 @@ export const settingsSave = defineAddonCommand(socialcontentAddon, {
         i.autoPick === false ? 'stop picking niches and creators on its own' : null,
         i.autoPick === true ? 'pick niches and creators on its own' : null,
         i.pictureLook ? 'how its pictures look' : null,
+        i.reviewPosts === true ? 'make posts from new 5-star reviews' : null,
+        i.reviewPosts === false ? 'stop making posts from new 5-star reviews' : null,
       ].filter((p): p is string => !!p);
       return parts.length
         ? `Change AI Social Media Content Creator’s settings: ${parts.join(', ')}`
         : 'Change AI Social Media Content Creator’s settings';
     },
     description:
-      'Change AI Social Media Content Creator’s settings: `networks`, the networks creators are looked for and read on, `readerUserId`, the team member whose computer reads them in Chrome with the HandsFreeOS Social extension (null for none), `watchVideos`, whether new standout videos are watched (it uses about 10 to 20 times the AI of notes alone for each video, so say so before turning it on), `plan`, the calendar’s plan for each network given, only the parts that change: `mode` "ai" (AI picks the days and hours: `perWeek` 0 to 21, `perDay` the most in one day 1 to 3 or null to spread them out, `from` and `to` the hours it posts between as HH:MM, at least an hour apart) or "mine" (the person picks: `week`, 7 lists of HH:MM times, Sunday first, up to 3 a day); all in the business’s time zone; posts that haven’t gone up move to the AI’s hours when the hours change, and after posts a week change, socialcontent_preview_calendar_update says how the waiting posts would move and socialcontent_update_calendar moves them, so offer it, `facebookPage`, the business’s Facebook Page link (null for none), `facebookWhere`, where its Facebook posts go (["profile"], ["page"] or both), and `autoFill`, whether the AI fills the calendar on its own (false stops it, a fill under way too, and the posts already written stay; true fills the open days in the next two weeks right away, then tops up once a week), and `autoPick`, whether it picks niches and creators on its own (true: it ticks the business’s own niche and the 2 closest, and studies the best 10 creators on each network, swapping out quiet ones once a month, never ones a person ticked or added; false: a person ticks them), and `pictureLook`, how the pictures it makes look, only the parts that change: `logo` where the brand kit’s logo goes ("corner" on every page, "last" on the last page only, "never"), `fonts` the fonts it may use (any of "modern" Inter, "classic" Playfair Display headings, "loud" Oswald capitals, "friendly" Poppins; null follows the brand kit’s font) and `layouts` the layouts it may use (any of bold, clean, split, number, list, quote, myth, beforeAfter, note, highlight, photo, framed, keeping at least one of bold, clean, split or note and one of photo or framed; null is every one). It changes pictures made from now on; ones already made stay as they are. Leave out what doesn’t change.',
+      'Change AI Social Media Content Creator’s settings: `networks`, the networks creators are looked for and read on, `readerUserId`, the team member whose computer reads them in Chrome with the HandsFreeOS Social extension (null for none), `watchVideos`, whether new standout videos are watched (it uses about 10 to 20 times the AI of notes alone for each video, so say so before turning it on), `plan`, the calendar’s plan for each network given, only the parts that change: `mode` "ai" (AI picks the days and hours: `perWeek` 0 to 21, `perDay` the most in one day 1 to 3 or null to spread them out, `from` and `to` the hours it posts between as HH:MM, at least an hour apart) or "mine" (the person picks: `week`, 7 lists of HH:MM times, Sunday first, up to 3 a day); all in the business’s time zone; posts that haven’t gone up move to the AI’s hours when the hours change, and after posts a week change, socialcontent_preview_calendar_update says how the waiting posts would move and socialcontent_update_calendar moves them, so offer it, `facebookPage`, the business’s Facebook Page link (null for none), `facebookWhere`, where its Facebook posts go (["profile"], ["page"] or both), and `autoFill`, whether the AI fills the calendar on its own (false stops it, a fill under way too, and the posts already written stay; true fills the open days in the next two weeks right away, then tops up once a week), and `autoPick`, whether it picks niches and creators on its own (true: it ticks the business’s own niche and the 2 closest, and studies the best 10 creators on each network, swapping out quiet ones once a month, never ones a person ticked or added; false: a person ticks them), and `pictureLook`, how the pictures it makes look, only the parts that change: `logo` where the brand kit’s logo goes ("corner" on every page, "last" on the last page only, "never"), `fonts` the fonts it may use (any of "modern" Inter, "classic" Playfair Display headings, "loud" Oswald capitals, "friendly" Poppins; null follows the brand kit’s font) and `layouts` the layouts it may use (any of bold, clean, split, number, list, quote, myth, beforeAfter, note, highlight, photo, framed, keeping at least one of bold, clean, split or note and one of photo or framed; null is every one). It changes pictures made from now on; ones already made stay as they are. And `reviewPosts`, whether a new 5-star review with words becomes a post for each network in the plan, waiting for an OK, with a picture of the review Design Studio draws (only while Design Studio is on too). Leave out what doesn’t change.',
     outcome: () => ({ words: W.settings.saved, path: 'a/socialcontent/settings' }),
   },
   emits: ['socialcontent.settings.saved'],
@@ -273,6 +275,7 @@ export const settingsSave = defineAddonCommand(socialcontentAddon, {
     const watchVideos = input.watchVideos ?? was.watchVideos;
     const autoFill = input.autoFill ?? was.autoFill;
     const autoPick = input.autoPick ?? was.autoPick;
+    const reviewPosts = input.reviewPosts ?? was.reviewPosts;
     const pictureLook = input.pictureLook
       ? pictureLookChanged(was.pictureLook, input.pictureLook)
       : was.pictureLook;
@@ -294,6 +297,7 @@ export const settingsSave = defineAddonCommand(socialcontentAddon, {
         autoFill,
         autoPick,
         pictureLook: { ...pictureLook },
+        reviewPosts,
         updatedBy: me,
       })
       .onConflictDoUpdate({
@@ -308,6 +312,7 @@ export const settingsSave = defineAddonCommand(socialcontentAddon, {
           autoFill,
           autoPick,
           pictureLook: { ...pictureLook },
+          reviewPosts,
           ...(readerChanged ? { readerSeenAt: null, readerVersion: null } : {}),
           updatedBy: me,
           updatedAt: changeMoment(ctx.meta),
@@ -342,6 +347,7 @@ export const settingsSave = defineAddonCommand(socialcontentAddon, {
       autoFill,
       autoPick,
       pictureLook,
+      reviewPosts,
       kit: await kitOf(ctx),
     };
   },

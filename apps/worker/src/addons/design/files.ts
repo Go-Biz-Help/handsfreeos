@@ -9,7 +9,10 @@
  *   (`design.picture.asked`), and the worker draws it, makes the copy everyone sees the way an upload is made, and
  *   keeps it with core's `picture.store`.
  *
- * Both ways:
+ * - **A customer's 5-star review** (./review.ts): each page of the design drawn from it kept in Your pictures, then
+ *   handed to Content Creator for a post.
+ *
+ * Every way:
  *
  * - **One job each**, queued by the event, of the heavy kind: drawing is done in the worker's own process, one at a
  *   time.
@@ -58,6 +61,7 @@ import { makePicture } from '../../look/pictures';
 import { scheduleAddonJob } from '../queue';
 import type { AddonEventContext, AddonJobContext, AddonScopeContext } from '../types';
 import { drawOnProduct, drawPages, drawPdf, type FontSource } from './draw';
+import { drawReview, isReviewJob } from './review';
 
 export const DRAW_JOB = 'design.draw';
 
@@ -210,6 +214,9 @@ export async function readToDraw(
   };
 }
 
+/** A design read to draw: what `readToDraw` answers when there's one. */
+export type Drawable = NonNullable<Awaited<ReturnType<typeof readToDraw>>>;
+
 /**
  * A drawing as it reads for whoever its file goes on: their details in its blanks. One with nothing on file for a
  * blank gets nothing there, never the braces.
@@ -231,6 +238,11 @@ export async function filledFor(
 export async function drawFileJob(ctx: AddonJobContext): Promise<JobResult> {
   const picture = PictureJob.safeParse(ctx.job.payload ?? {});
   if (picture.success) return drawPicture(ctx, picture.data);
+  // A customer's 5-star review, drawn into Your pictures and handed to Content Creator (./review.ts).
+  if (isReviewJob(ctx.job.payload)) {
+    const review = await readToDraw(ctx, ctx.job.payload.designId);
+    return review ? drawReview(ctx, ctx.job.payload, review) : undefined;
+  }
   const asked = Asked.safeParse(ctx.job.payload ?? {});
   if (!asked.success) return;
   const { designId, kind, recordType, recordId, fileId, fileName } = asked.data;

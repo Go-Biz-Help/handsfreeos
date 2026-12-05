@@ -9,13 +9,14 @@
  * Their dates, never ours: a review written in 2019 belongs in 2019, the same promise the migration makes.
  */
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { executeCommand, reviewArrived } from '@hfos/core/server';
 import { reviewConnections } from '@hfos/db/schema';
 import { asWorker, rows } from '@hfos/db/client';
 import type { JobHandler, JobResult } from '../jobs';
 import { alertOnReview } from '../reminders/alerts';
 import { scheduleReviewDraft } from './drafts';
 import type { TenantScope, WorkerServices } from '../services';
-import { tenantOf } from '../services';
+import { systemActor, tenantOf, workerMeta } from '../services';
 import { ReviewAuthError, ReviewError, type ReviewProvider, type TokenSet } from './provider';
 
 /** Refreshed this long before it expires, so a read never races the clock. */
@@ -174,6 +175,21 @@ export const reviewsSync: JobHandler = async (ctx): Promise<JobResult> => {
           Date.now() - r.postedAt.getTime() < REVIEW_ALERT_MS
         )
           await asWorker(ctx.db, scope, (tx) => scheduleReviewDraft(tx, scope, row.id));
+        // A new one posted lately, told to whatever hears of new reviews: an add-on may make a 5-star one into a social
+        // post (review.arrived). On its own, like the alert: one that fails is logged, and the reviews go on being read.
+        if (row?.inserted && Date.now() - r.postedAt.getTime() < REVIEW_ALERT_MS)
+          await executeCommand(
+            ctx.db,
+            reviewArrived,
+            { workspaceId: scope.workspaceId, reviewId: row.id },
+            systemActor(scope),
+            workerMeta(null, ctx.job.id),
+          ).catch((e: unknown) =>
+            ctx.log.warn(
+              { connectionId: c.id, err: e instanceof Error ? e.message : String(e) },
+              'a new review was not told',
+            ),
+          );
         if (
           row?.inserted &&
           r.rating !== null &&

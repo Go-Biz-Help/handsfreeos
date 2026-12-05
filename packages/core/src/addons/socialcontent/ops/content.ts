@@ -195,6 +195,7 @@ function fromRaw(r: RawRow): ContentRow {
     lookFailure: (r['look_failure'] as string | null) ?? null,
     lookAsked: r['look_asked'] === true,
     linkPlace: isLinkPlace(r['link_place']) ? r['link_place'] : null,
+    fromReview: (r['from_review'] as string | null) ?? null,
     createdBy: (r['created_by'] as string | null) ?? null,
     createdAt: asDate(r['created_at'])!,
     updatedAt: asDate(r['updated_at'])!,
