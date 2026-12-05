@@ -31,6 +31,8 @@
  *   call is priced by what it really used.
  * - **Marks on a shared screen** (./screen-marks.tsx): someone watching points at it or draws on it, and everyone sees
  *   it. Like reactions, marks travel on their own data topic and aren't kept. In a webinar only the team marks.
+ * - **Your own shared screen** (./own-share.tsx): while what you share has the call in it, your tile shows a note
+ *   instead, so the call doesn't show inside itself over and over. Everyone else sees the share as usual.
  * - **Sounds** (./call-sounds.ts): a chime as someone comes in, for everyone in the call (in a webinar, only as someone
  *   from the team does), and for the team a door chime as someone asks to be let in.
  * - **Microphone trouble** (./mic.tsx): a blocked microphone (or camera) gets a box with the steps for this browser
@@ -139,6 +141,7 @@ import { useCallData } from './call-data';
 import { ChatPanel, PeoplePanel } from './call-panels';
 import { CoachFloat } from './coach-float';
 import { CallStage } from './call-stage';
+import { markThisTab } from './own-share';
 import { MarksProvider } from './screen-marks';
 import { PollOffer, PollPanel } from './poll-panel';
 import { PollPopup } from './poll-popup';
@@ -590,6 +593,8 @@ function CallScreen({
   const toggleShare = async () => {
     if (sharing) return;
     setSharing(true);
+    // So a share of this very tab is known, and their own view of it hidden (./own-share.tsx).
+    if (!isScreenShareEnabled) markThisTab();
     try {
       await localParticipant.setScreenShareEnabled(!isScreenShareEnabled, { audio: false });
     } catch (e) {
