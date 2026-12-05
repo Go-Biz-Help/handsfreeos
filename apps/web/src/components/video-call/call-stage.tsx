@@ -36,6 +36,7 @@ import { AlertTriangle, Hand, MicOff } from 'lucide-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
+import { OwnShareHide, OwnShareNote, useOwnShare } from './own-share';
 import { ScreenMarks } from './screen-marks';
 
 /** Columns and rows for `n` cameras: side by side on a wide window, stacked on a tall one (a phone). */
@@ -276,7 +277,10 @@ function WebinarStage({ view, slide }: { view: WebinarView; slide: StageSlide | 
   );
 }
 
-/** One person's camera or shared screen. A shared screen carries its marks; the big one, the tools to make them. */
+/**
+ * One person's camera or shared screen. A shared screen carries its marks; the big one, the tools to make them. The
+ * person's own share shows a note instead while it has the call in it (./own-share.tsx).
+ */
 function Tile({ trackRef, big = false }: { trackRef: TrackReferenceOrPlaceholder; big?: boolean }) {
   const p = trackRef.participant;
   const name = p.name || 'Guest';
@@ -288,6 +292,8 @@ function Tile({ trackRef, big = false }: { trackRef: TrackReferenceOrPlaceholder
   // Their microphone's trouble, for everyone else (they see the steps themselves).
   const mic = micStateOf(useParticipantAttribute(VIDEO_CALL_ATTRIBUTES.mic, { participant: p }));
   const label = screen ? `${name}’s screen` : p.isLocal ? `${name} (you)` : name;
+  const own = useOwnShare(trackRef);
+  const showing = isTrackReference(trackRef) && !videoOff;
   return (
     <div
       className={cn(
@@ -296,9 +302,11 @@ function Tile({ trackRef, big = false }: { trackRef: TrackReferenceOrPlaceholder
       )}
       data-testid={screen ? 'call-screen' : 'call-tile'}
       data-name={name}
-      data-video={isTrackReference(trackRef) && !videoOff ? 'on' : 'off'}
+      data-video={showing ? 'on' : 'off'}
     >
-      {isTrackReference(trackRef) && !videoOff ? (
+      {showing && own.hidden ? (
+        <OwnShareNote big={big} onShow={own.show} />
+      ) : showing ? (
         <VideoTrack
           trackRef={trackRef}
           className={cn(
@@ -312,9 +320,11 @@ function Tile({ trackRef, big = false }: { trackRef: TrackReferenceOrPlaceholder
           <Avatar name={name} seed={p.identity} size="lg" />
         </div>
       )}
-      {screen && isTrackReference(trackRef) && !videoOff ? (
-        <ScreenMarks trackRef={trackRef} tools={big} />
+      {screen && showing ? (
+        // Anew when the share shows or hides, so the marks find the picture again.
+        <ScreenMarks key={own.hidden ? 'hidden' : 'shown'} trackRef={trackRef} tools={big} />
       ) : null}
+      {showing && own.repeats && !own.hidden ? <OwnShareHide onHide={own.hide} /> : null}
       <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[12px] text-white">
         {micOff && !screen ? (
           <MicOff size={12} aria-label="Microphone off" className="flex-none" />

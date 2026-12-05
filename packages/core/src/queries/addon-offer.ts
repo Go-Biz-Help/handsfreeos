@@ -6,7 +6,7 @@ import { rows, sql } from '@hfos/db/client';
 import { addonPriceOf, saleRunning } from '../addons/billing';
 import { effectiveStatus } from '../addons/capabilities';
 import type { Catalog } from '../addons/graph';
-import { loadAddonOffers, loadOverrides } from '../addons/load';
+import { loadAddonOffers, loadAiOn, loadOverrides } from '../addons/load';
 import { addonListOrder, offerOrDefault, sellingOf, shownAs } from '../addons/offers';
 import { defineQuery } from '../kernel/define';
 import { AddonOfferListInput, AddonOfferListOutput } from '../schemas/addon';
@@ -16,15 +16,16 @@ export function addonOfferQueries(catalog: Catalog) {
   const list = defineQuery({
     name: 'addon_offer.list',
     description:
-      'Staff: every built add-on in the order the Add-ons page lists them (promoted first), with who can add it (hidden, on sale, stopped selling), its monthly and yearly price, free trial, sale, badge, its price as businesses see it, and how many businesses use it, are in a trial, pay (and yearly), owe a payment or have it free, with what the payers bring in a month.',
+      'Staff: every built add-on in the order the Add-ons page lists them (promoted first), with who can add it (hidden, on sale, stopped selling), its monthly and yearly price, free trial, sale, badge, its price as businesses see it, and how many businesses use it, are in a trial, pay (and yearly), owe a payment or have it free, with what the payers bring in a month, and whether its AI (if it has one) is held or on.',
     input: AddonOfferListInput,
     output: AddonOfferListOutput,
     permission: 'platform.addons.manage',
     scope: () => ({ kind: 'platform' as const }),
     async handler(ctx) {
-      const [overrides, offers, counts, changed] = await Promise.all([
+      const [overrides, offers, aiOn, counts, changed] = await Promise.all([
         loadOverrides(ctx.tx),
         loadAddonOffers(ctx.tx),
+        loadAiOn(ctx.tx),
         rows<{
           addon_id: string;
           running: number | string;
@@ -79,6 +80,8 @@ export function addonOfferQueries(catalog: Catalog) {
           },
           changedAt: ch ? new Date(ch.updated_at).toISOString() : null,
           changedBy: ch?.who ?? null,
+          hasAi: !!m.brain,
+          aiOn: !!m.brain && aiOn.has(m.id),
         };
       });
       return {

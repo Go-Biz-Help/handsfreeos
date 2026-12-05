@@ -9,6 +9,8 @@
  * - **Selling** is HandsFreeOS's override (`private.set_addon_override`), so every check that reads an add-on's status
  *   (the Add-ons page, installing, the Assistant, gifts, the vote's "it's here" email) follows it.
  * - **The order** is each add-on's place; promoted ones stay first.
+ * - **Its AI** (an add-on with a `brain`) looks around and leaves ideas only once staff turn it on
+ *   (`platform.addon_ai_switches`, the add-on teamwork plan's round 3), written as the staff member like prices.
  *
  * Platform-scoped, like everything staff do. Made by a factory over a catalogue, like the other add-on commands.
  */
@@ -16,7 +18,7 @@ import { rows, sql } from '@hfos/db/client';
 import { addonPriceOf, type AddonOfferSettings } from '../addons/billing';
 import { effectiveStatus } from '../addons/capabilities';
 import { findAddon, type Catalog } from '../addons/graph';
-import { loadAddonOffers, loadOverrides } from '../addons/load';
+import { loadAddonOffers, loadAiOn, loadOverrides } from '../addons/load';
 import type { AddonManifest } from '../addons/manifest';
 import { offerOrDefault, overrideFor, sellingOf } from '../addons/offers';
 import { HfosError } from '../errors';
@@ -29,6 +31,8 @@ import {
   AddonOfferPromoteOutput,
   AddonOfferSaveInput,
   AddonOfferSaveOutput,
+  AddonOfferSetAiInput,
+  AddonOfferSetAiOutput,
   AddonOfferSetSellingInput,
   AddonOfferSetSellingOutput,
 } from '../schemas/addon';
@@ -252,5 +256,44 @@ export function addonOfferCommands(catalog: Catalog) {
     },
   });
 
-  return { save, setSelling, arrange, promote };
+  // HandsFreeOS's own hold on an add-on's AI, everywhere at once (the add-on teamwork plan, sections 8 and 10).
+  const setAi = defineCommand({
+    name: 'addon_offer.set_ai',
+    description:
+      'Staff: let one add-on’s AI look around and leave ideas in every business where the add-on is on and its ideas are (on true), or hold it everywhere (false). Only add-ons with an AI of their own can be turned on. Ideas already left stay.',
+    risk: 3,
+    input: AddonOfferSetAiInput,
+    output: AddonOfferSetAiOutput,
+    permission: 'platform.addons.manage',
+    scope: onPlatform,
+    emits: ['platform.addon_ai_switched'],
+    async handler(ctx, input) {
+      const m = built(input.addonId);
+      if (!m.brain && input.on)
+        throw HfosError.rule(
+          'addon_no_ai',
+          409,
+          `${m.name} has no AI of its own yet, so there’s nothing to turn on. Its switch works once its AI is built.`,
+        );
+      const was = (await loadAiOn(ctx.tx)).has(m.id);
+      if (was === input.on) return { addonId: m.id, on: input.on, changed: false };
+      await ctx.tx.execute(
+        sql`insert into platform.addon_ai_switches as s (addon_id, ai_on, set_by, set_at)
+            values (${m.id}, ${input.on}, ${ctx.actor.type === 'human' ? ctx.actor.userId : null}::uuid, now())
+            on conflict (addon_id) do update set ai_on = excluded.ai_on, set_by = excluded.set_by,
+              set_at = excluded.set_at`,
+      );
+      await ctx.emit({
+        type: 'platform.addon_ai_switched',
+        entityType: 'addon',
+        entityId: null,
+        payload: { addonId: m.id, name: m.name, on: input.on },
+        before: { ai: was ? 'on' : 'held' },
+        after: { ai: input.on ? 'on' : 'held' },
+      });
+      return { addonId: m.id, on: input.on, changed: true };
+    },
+  });
+
+  return { save, setSelling, arrange, promote, setAi };
 }

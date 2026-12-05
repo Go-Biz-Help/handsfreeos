@@ -120,6 +120,8 @@ export const playbookGet = defineAddonQuery(socialcontentAddon, {
   input: InWorkspace,
   output: PlaybookGetOutput,
   permission: 'socialcontent.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: { tool: 'socialcontent_get_playbook' },
   async handler(ctx) {
@@ -155,6 +157,8 @@ export const ideaList = defineAddonQuery(socialcontentAddon, {
   input: IdeaListInput,
   output: IdeaListOutput,
   permission: 'socialcontent.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: { tool: 'socialcontent_list_ideas' },
   async handler(ctx, input) {

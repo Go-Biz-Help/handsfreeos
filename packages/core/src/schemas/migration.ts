@@ -130,6 +130,161 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
         'A token reaches one sub-account. Moving several? Connect each one with its own token, then choose where each one lands — several can share one business.',
     },
   },
+  /** A sign-in only: Jobber has no tokens to paste, and one sign-in is one Jobber account (2026-12-03). */
+  jobber: {
+    blurb:
+      'Clients, requests, quotes, jobs with their visits, and invoices, counted before anything moves.',
+    signIn: { agency: false },
+    token: null,
+  },
+  /**
+   * A key only (2026-12-03): HubSpot's sign-in needs a public app listed with HubSpot, and a key needs nothing. A
+   * key knows its own account, so nothing is asked beside it. A legacy private app's token works the same way.
+   */
+  hubspot: {
+    blurb:
+      'Contacts, companies, deals, notes, tasks, emails, calls and meetings, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'Service key',
+      placeholder: 'pat-…',
+      hint: 'In HubSpot: **Development** → **Keys** → **Service keys** → **Create service key**. Add the **read** access for what you want brought across (contacts, companies, deals, owners, their schemas, and files), create it, then **Show** and **Copy**. A legacy private app’s access token works too.',
+      account: null,
+      reach:
+        'A key reaches one HubSpot account. Moving several? Connect each one with its own key, then choose where each one lands.',
+    },
+  },
+  /**
+   * An API key and the email of the Copper user it belongs to: Copper wants both on every request, and has no
+   * sign-in for an app like ours. One Copper account is one business.
+   */
+  copper: {
+    blurb:
+      'People, leads, companies, opportunities, tasks and notes, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      hint: 'In Copper: **Settings** → **Integrations** → **API Keys** → **Generate API Key**, and copy it. Make it as a Copper admin, so it can read everything you want brought across.',
+      account: {
+        label: 'Your Copper email',
+        hint: 'The email address of the Copper user who made the key. Copper needs it with every API key.',
+        placeholder: 'you@yourbusiness.com',
+        type: 'email',
+      },
+    },
+  },
+  /**
+   * The key only: Housecall Pro offers a sign-in to its own partners alone. Its API is on the MAX plan only, and
+   * only an admin can make a key, so both are said before anyone goes looking (2026-12-03).
+   */
+  housecall_pro: {
+    blurb: 'Customers, jobs and visits, estimates, invoices and notes. Needs the MAX plan.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      hint: 'In Housecall Pro: **My Apps** → **All Apps** → **API Key Management** → **Generate API Key**, choose **Read-only**, and copy the key. Only an admin can make one, and Housecall Pro’s API works only on its **MAX plan**.',
+      blurb:
+        'You make a read-only API key in Housecall Pro and paste it here. Housecall Pro offers its API only on the MAX plan, so check your plan first.',
+      account: null,
+      reach:
+        'One key reaches the company it was made in and every location under it. Choose where each location lands — several can share one business.',
+    },
+  },
+  /**
+   * The personal API token only (2026-12-03). Pipedrive's sign-in needs a Marketplace app, and a token reaches
+   * the one company it was made in. It sees what its person may see, so an admin's is the one to use.
+   */
+  pipedrive: {
+    blurb:
+      'People, organizations, deals, leads, activities, notes, products and files, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'API token',
+      hint: 'In Pipedrive: your **profile picture** → **Personal preferences** → **API**, and copy your personal API token. Use an admin’s, so everybody’s records come across.',
+      account: null,
+      reach:
+        'A token reaches one Pipedrive company. Moving several? Connect each one with its own token, then choose where each one lands.',
+    },
+  },
+  /**
+   * A key only (2026-12-03): Keap's Personal Access Tokens and Service Account Keys read the whole app they were
+   * made in, need no developer app of ours, and do not expire. The key is the account, so nothing else is asked.
+   */
+  keap: {
+    blurb:
+      'Once called Infusionsoft. Customers, deals, appointments, orders and the rest, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'Keap key',
+      placeholder: 'KeapAK-…',
+      hint: 'In Keap: **Settings** → **API**. An admin can make a **Service Account Key**, which reads everything; or make a **Personal Access Token** while signed in as an admin. Copy it: it is shown once.',
+      account: null,
+      reach: 'A key reaches one Keap account. Moving several? Connect each one with its own key.',
+    },
+  },
+  /**
+   * The key and the account's own API address, both on one screen in ActiveCampaign (2026-12-03). The key sees
+   * what its user sees, so it is an admin's that brings everything.
+   */
+  activecampaign: {
+    blurb:
+      'Contacts, accounts, deals, tags, lists, tasks, notes and custom fields, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      hint: 'In ActiveCampaign: **Settings** → **Developer**, and copy the **Key** under API Access. It sees what its user sees, so copy it while signed in as an admin.',
+      account: {
+        label: 'API URL',
+        hint: 'On the same screen, just above the key. It looks like https://youraccount.api-us1.com.',
+        placeholder: 'https://youraccount.api-us1.com',
+        type: 'url',
+      },
+      reach:
+        'A key reaches one ActiveCampaign account. Moving several? Connect each with its own key.',
+    },
+  },
+  /** An API key and the account's own address (2026-12-03). Freshsales has no sign-in for an outside app to use. */
+  freshsales: {
+    blurb: 'Paste an API key and your Freshsales address.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      hint: 'In Freshsales: click your picture → **Profile settings** → **API settings**, and copy **Your API key**. Use an admin’s key, so every record can be read.',
+      account: {
+        label: 'Freshsales address',
+        placeholder: 'yourcompany.myfreshworks.com',
+        hint: 'The start of your browser’s address bar when you’re signed in to Freshsales.',
+      },
+      reach: 'One key reaches one Freshsales account.',
+    },
+  },
+  /**
+   * A sign-in only: Zoho has no token a business pastes. One sign-in reaches one Zoho organization, in whichever of
+   * Zoho's data centers it lives (`apps/worker/src/migrations/adapters/zoho.ts`).
+   */
+  zoho: {
+    blurb:
+      'Leads, contacts, accounts, deals, tasks, notes, calls, meetings and files, counted before anything moves.',
+    signIn: { agency: false },
+    token: null,
+  },
+  /**
+   * An API key only: Close's sign-in is for apps listed with Close, and a key reaches the whole organization it
+   * was made in, which Close names when asked (2026-12-03).
+   */
+  close: {
+    blurb:
+      'Leads and the people on them, deals, calls, emails, texts, notes, tasks and files, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      placeholder: 'api_…',
+      hint: 'In Close: **Settings** → **Developer** → **API Keys** → **New API Key**, then copy the key.',
+      account: null,
+      reach:
+        'A key reaches the one Close organization it was made in. Moving several? Connect each one with its own key.',
+    },
+  },
 };
 
 /** The adapters that actually work today: the ones with a way in. The rest are named so the seam is the same. */

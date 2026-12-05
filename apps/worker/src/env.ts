@@ -284,6 +284,12 @@ export interface WorkerEnv {
   /** The GoHighLevel marketplace app: its client id and secret. Both, or neither. */
   readonly goHighLevelClientId: string | null;
   readonly goHighLevelClientSecret: string | null;
+  /** The Jobber developer app (Developer Center → Manage Apps): its client id and secret. Both, or neither. */
+  readonly jobberClientId: string | null;
+  readonly jobberClientSecret: string | null;
+  /** Zoho CRM's server-based OAuth client, from api-console.zoho.com: its client id and secret. Both, or neither. */
+  readonly zohoClientId: string | null;
+  readonly zohoClientSecret: string | null;
   /**
    * HandsFreeOS's app in Salesforce (an External Client App or a connected app): its Consumer Key and Consumer
    * Secret, both or neither, and where people sign in — `https://test.salesforce.com` to read a sandbox.
@@ -650,6 +656,14 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     throw new Error('MIGRATION_SOURCE=fake is for development and tests only');
   if (goHighLevelClientId && !goHighLevelClientSecret)
     throw new Error('GOHIGHLEVEL_CLIENT_SECRET is required with GOHIGHLEVEL_CLIENT_ID');
+  const jobberClientId = env.JOBBER_CLIENT_ID || null;
+  const jobberClientSecret = env.JOBBER_CLIENT_SECRET || null;
+  if (!!jobberClientId !== !!jobberClientSecret)
+    throw new Error('JOBBER_CLIENT_ID and JOBBER_CLIENT_SECRET go together: set both, or neither');
+  const zohoClientId = env.ZOHO_CLIENT_ID || null;
+  const zohoClientSecret = env.ZOHO_CLIENT_SECRET || null;
+  if (!!zohoClientId !== !!zohoClientSecret)
+    throw new Error('ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET go together: set both, or neither');
   const salesforceClientId = env.SALESFORCE_CLIENT_ID || null;
   const salesforceClientSecret = env.SALESFORCE_CLIENT_SECRET || null;
   if (!!salesforceClientId !== !!salesforceClientSecret)
@@ -820,6 +834,10 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     migrationSource: migrationSource as 'real' | 'fake',
     goHighLevelClientId,
     goHighLevelClientSecret,
+    jobberClientId,
+    jobberClientSecret,
+    zohoClientId,
+    zohoClientSecret,
     salesforceClientId,
     salesforceClientSecret,
     salesforceLoginUrl,

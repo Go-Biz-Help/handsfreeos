@@ -112,6 +112,15 @@ export const DESIGN_WORDS = {
     saved: (name: string) => `${name} is in Templates now. Your design is still in Designs.`,
     used: (name: string) => `${name} is in Designs, ready to change.`,
     goToDesigns: 'Go to Designs',
+    /** Put on the design open in the editor by the Assistant, in place of a new design. */
+    whatOn: 'Put the template on the design that’s open',
+    whatStarterOn: (template: string | null) =>
+      template
+        ? `Put the ${template} template on the design that’s open`
+        : 'Put a ready-made template on the design that’s open',
+    cardTitleOn: (name: string) => `Put it on ${name}?`,
+    /** The change it is, in the business's history. */
+    putOn: (template: string) => `laid out again from the ${template} template`,
   },
 
   /** The New design box. */
@@ -140,6 +149,18 @@ export const DESIGN_WORDS = {
   /** A design made from words (./compose.ts), by the Assistant. */
   make: {
     cardTitle: (name: string) => `Make ${name}?`,
+    /** Made on the design open in the editor, in place of a new one. */
+    cardTitleOn: (name: string) => `Make it on ${name}?`,
+    whatOn: 'Make it on the design that’s open',
+    /** Where it's kept, so nobody takes it for a post on a calendar. */
+    where: 'Where',
+    whereValue: 'In Design Studio, under Designs',
+    whereOn: (name: string) => `On ${name}, the design you have open`,
+    replaces:
+      'This takes the place of what’s on it now. What’s there is kept in Earlier versions, so it can be brought back.',
+    /** The change it is, in the business's history. */
+    madeOn: (pages: number) =>
+      pages > 1 ? `laid out again from words, with ${pages} pages` : 'laid out again from words',
     size: 'Size',
     look: 'Look',
     looks: {
@@ -166,6 +187,10 @@ export const DESIGN_WORDS = {
       pages > 1
         ? `${name} is ready, with ${pages} pages. Open it to change anything.`
         : `${name} is ready. Open it to change anything.`,
+    doneOn: (name: string, replaced: boolean) =>
+      replaced
+        ? `${name} is made. What was on it is in Earlier versions.`
+        : `${name} is made. Change anything right on the page.`,
   },
   /** A design changed a step at a time (./steps.ts), by the Assistant. */
   change: {
@@ -1603,6 +1628,10 @@ export const DESIGN_REFUSALS = {
   starterGone:
     'That ready-made template isn’t here. Open Templates in Design Studio and pick one from the list.',
   alreadyTemplate: 'That’s already a template. To copy it, choose Make a copy.',
+  reviewGone:
+    'That review isn’t here anymore. It may have been taken down where it was posted. Open Reviews to see the ones there are.',
+  reviewUnfit:
+    'Only a 5-star review with words, left for everyone to see and not hidden from the website, is drawn into a post.',
   changedElsewhere: (who: string | null, when: string) =>
     `${who ?? 'Someone'} changed this design ${when}, in another window or on another computer. Reload the page to get that version, then make your change again.`,
   tooBig: `This design is too big to save: its drawing is over ${mb(DESIGN_LIMITS.docBytes)} KB. Remove some of the things on it, or split it into two designs.`,
@@ -1652,6 +1681,8 @@ export const DESIGN_REFUSALS = {
     'A copy in another size is of the whole design. To change one page’s size, change the design itself (not a copy) and say which page.',
   makePictureGone: (page: number, of: number) =>
     `The picture${of > 1 ? ` for page ${page}` : ''} isn’t in Your pictures, or isn’t ready yet. Pick one that’s there (Settings → Workspace → Your pictures), or leave the picture out.`,
+  aiNewOnly:
+    'Design Studio’s AI makes new designs only: one someone on the team made is theirs to change. Make a new one (newDesign true, with a size).',
 } as const;
 
 /** A few words of a box, for a line that names it: “Spring special…”. */

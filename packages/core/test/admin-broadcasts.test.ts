@@ -16,6 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import {
   BROADCAST_FOOTER,
+  BROADCAST_LIMITS,
   broadcastEmail,
   broadcastLinkParts,
   broadcastNotificationBody,
@@ -23,6 +24,7 @@ import {
   broadcastNotReady,
   broadcastParagraphs,
   HANDSFREEOS_POSTAL_ADDRESS,
+  HANDSFREEOS_POSTAL_LINE,
 } from '../src/broadcasts/index';
 import { HfosError } from '../src/errors';
 import { executeCommand, executeQuery } from '../src/kernel/execute';
@@ -100,13 +102,24 @@ describe('the words', () => {
     ]);
   });
 
-  it('gives the bell a title and the start of the message', () => {
+  it('gives the bell a title and its own short words, else the start of the message cut to fit', () => {
     expect(broadcastNotificationTitle({ title: ' ', subject: 'Big news' })).toBe('Big news');
     expect(broadcastNotificationTitle({ title: '', subject: '' })).toBe('From HandsFreeOS');
-    const long = broadcastNotificationBody(`${'word '.repeat(60)}\n\nend`);
-    expect(long.length).toBeLessThanOrEqual(180);
-    expect(long.endsWith('…')).toBe(true);
+    // The owner, 4 Dec 2026: the notification gets its own words, shorter than the email.
+    expect(
+      broadcastNotificationBody({
+        notificationText: '  Design Studio is here,\n and it’s free.  ',
+        body: 'The whole email…',
+      }),
+    ).toBe('Design Studio is here, and it’s free.');
+    const long = broadcastNotificationBody({
+      notificationText: ' ',
+      body: `${'word '.repeat(60)}\n\nend`,
+    });
+    expect(long.length).toBeLessThanOrEqual(BROADCAST_LIMITS.notificationText);
+    expect(long).toMatch(/word…$/);
     expect(long).not.toMatch(/\n/);
+    expect(broadcastNotificationBody({ notificationText: '', body: 'Short.' })).toBe('Short.');
   });
 });
 
@@ -128,7 +141,21 @@ describe('the email', () => {
     expect(e.subject).toBe('New: <b>Reports</b>');
     expect(e.html).toContain('Hi Dana,');
     expect(e.html).toContain('href="https://app.handsfreeos.com/u/tok"');
-    expect(e.html).toContain(HANDSFREEOS_POSTAL_ADDRESS[1]);
+    // Anyone who found it in spam is asked to mark it Not spam, first in the footer.
+    expect(e.html).toContain('please mark it “Not spam” and move it to your inbox');
+    expect(e.html.indexOf('Not spam')).toBeLessThan(e.html.indexOf(BROADCAST_FOOTER.news));
+    expect(e.text).toContain(`--\n${BROADCAST_FOOTER.spam}\n\n${BROADCAST_FOOTER.news}`);
+    // The postal address, as one small line at the very bottom, after Unsubscribe.
+    expect(HANDSFREEOS_POSTAL_LINE).toBe(HANDSFREEOS_POSTAL_ADDRESS.join(', '));
+    // Under the name people know (the DBA), not the legal company's.
+    expect(HANDSFREEOS_POSTAL_LINE).toMatch(/^HandsFreeOS, /);
+    expect(e.html).not.toContain('Go Biz Help');
+    expect(e.text).not.toContain('Go Biz Help');
+    expect(e.html).toContain(
+      `font-size: 11px; color: #8a9099; line-height: 1.5; margin: 10px 0 0;">${HANDSFREEOS_POSTAL_LINE}</p></div></div>`,
+    );
+    expect(e.html.indexOf(HANDSFREEOS_POSTAL_LINE)).toBeGreaterThan(e.html.indexOf('Unsubscribe'));
+    expect(e.text.trimEnd().endsWith(HANDSFREEOS_POSTAL_LINE)).toBe(true);
     expect(e.text).toContain('https://app.handsfreeos.com/u/tok');
     expect(e.html).toContain('href="https://handsfreeos.com/reports"');
     expect(e.html).toContain('href="https://handsfreeos.com/app"');
@@ -137,11 +164,16 @@ describe('the email', () => {
     expect(e.html).toContain('&lt;script&gt;');
   });
 
-  it('has no unsubscribe link on an important notice, and says why it came', () => {
+  it('has no unsubscribe link or postal address on an important notice, and says why it came', () => {
     const e = broadcastEmail({ ...words, kind: 'notice', unsubscribeUrl: null });
     expect(e.html).not.toMatch(/unsubscribe/i);
-    expect(e.html).toContain(HANDSFREEOS_POSTAL_ADDRESS[0]);
-    expect(BROADCAST_FOOTER).toBeTruthy();
+    expect(e.html).toContain(BROADCAST_FOOTER.notice);
+    expect(e.html).toContain(BROADCAST_FOOTER.spam);
+    // The street lines: the name, HandsFreeOS, is all through the email.
+    for (const line of HANDSFREEOS_POSTAL_ADDRESS.slice(1)) {
+      expect(e.html).not.toContain(line);
+      expect(e.text).not.toContain(line);
+    }
   });
 
   it('marks a test', () => {
@@ -270,14 +302,22 @@ describe('Admin → Broadcasts, through the kernel', () => {
     const b = await save();
     expect(b.status).toBe('draft');
     expect(b.fromName).toBe('HandsFreeOS');
+    expect(b.notificationText).toBe('');
     expect(b.createdBy).toBe('Sam Staff');
     expect(b.audience.workspaces).toEqual([{ id: wsId, name: 'Broadcast Test' }]);
     const changed = await run(
       broadcastSave,
-      draft({ broadcastId: b.id, subject: 'Reports, at last', fromName: 'Chris at HandsFreeOS' }),
+      draft({
+        broadcastId: b.id,
+        subject: 'Reports, at last',
+        fromName: 'Chris at HandsFreeOS',
+        notificationText: ' Reports are here. ',
+      }),
       staffAdmin,
     );
     expect(changed.broadcast.subject).toBe('Reports, at last');
+    // The notification's own short words, apart from the email's message (the owner, 4 Dec 2026).
+    expect(changed.broadcast.notificationText).toBe('Reports are here.');
     expect(changed.broadcast.fromName).toBe('Chris at HandsFreeOS');
     const { broadcasts } = await ask(broadcastList, {}, staffAdmin);
     expect(broadcasts.find((x) => x.id === b.id)?.counts.recipients).toBe(0);

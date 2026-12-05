@@ -12,7 +12,8 @@
  * - **Its pictures** (`socialcontent.content.picture`, and on their own after a post is written) are made in
  *   `socialcontent.pictures` (decision 14): a picture with words on it is designed by the AI and drawn here
  *   (./draw.ts); a photo-style one is made by OpenAI's image model (../../pictures.ts) and charged as `ai.image`.
- *   The person's own photos they add themselves, on the web.
+ *   The person's own photos they add themselves, on the web; one of Your pictures goes on a post with
+ *   `socialcontent.content.from_pictures`, which keeps a copy among its files.
  *
  * Nothing here posts anything: posting through the extension comes in parts 9 and 10, and only OK'd posts go.
  */
@@ -125,6 +126,7 @@ import {
   LOOK_BUCKET,
   LOOK_DEFAULT_COLOR,
   lookOf,
+  PICTURE_BUCKET,
   storedFilePath,
   walletRefusal,
   walletRoom,
@@ -164,7 +166,7 @@ const LATER_MS = 6 * 3_600_000;
 
 // ------------------------------------------------------------------------------------------------ what it knows
 
-interface Here {
+export interface Here {
   readonly timeZone: string;
   readonly businessName: string;
   readonly color: string;
@@ -180,7 +182,7 @@ interface Here {
   readonly autoFill: boolean;
 }
 
-async function hereOf(ctx: AddonScopeContext): Promise<Here> {
+export async function hereOf(ctx: AddonScopeContext): Promise<Here> {
   return asWorker(ctx.db, ctx.scope, async (tx) => {
     const [w] = await rows<{ timezone: string | null; name: string; settings: unknown }>(
       tx,
@@ -263,7 +265,7 @@ async function ideaOf(ctx: AddonScopeContext, ideaId: string): Promise<IdeaRow> 
  * The plan's open places ahead, soonest first (decisions 21 and 22): I pick's times, and AI picks' days at the hours
  * it learned (../../../../../packages/core/src/addons/socialcontent/schedule.ts), the same as the Calendar shows.
  */
-async function openSlots(ctx: AddonScopeContext, here: Here) {
+export async function openSlots(ctx: AddonScopeContext, here: Here) {
   const now = Date.now();
   return asWorker(ctx.db, ctx.scope, async (tx) =>
     planSlots({
@@ -279,7 +281,7 @@ async function openSlots(ctx: AddonScopeContext, here: Here) {
 // ------------------------------------------------------------------------------------------------ writing
 
 /** The AI writes one post; null when what came back held nothing to keep. */
-async function writeOne(
+export async function writeOne(
   ctx: AddonScopeContext,
   input: Omit<WriteInput, 'business' | 'link'> & { readonly business?: string },
 ): Promise<WrittenPost | null> {
@@ -328,7 +330,7 @@ const kindOf = (i: IdeaRow | null) => ({
 });
 
 /** The last posts the AI sees, so it never repeats a hook (pick 1a). */
-const recentFor = (seen: readonly PostSeen[]) =>
+export const recentFor = (seen: readonly PostSeen[]) =>
   seen.slice(0, VARIETY.recentShown).map((p) => ({ title: p.title, hook: p.hook }));
 
 /** Keeps a written post, and queues its pictures when the AI makes them. */
@@ -1466,6 +1468,135 @@ export const ownPhotoWordsNow: AddonWorkerAction<z.output<typeof OwnPhotoInput>>
     return { postId: input.postId, words: true };
   },
 };
+
+export const FROM_PICTURES_ACTION = 'socialcontent.content.from_pictures';
+
+const FromPicturesInput = z
+  .object({
+    postId: z.uuid(),
+    /** The picture's id in Your pictures. */
+    pictureId: z.uuid(),
+    /** True puts it in place of the post's pictures (they stay among its files); else it goes after them. */
+    instead: z.boolean().optional(),
+  })
+  .strict();
+
+/**
+ * One of Your pictures on a post, as its From Your pictures does on the web: a copy kept among the post's files, like a
+ * photo the person added, so the post keeps it when the picture leaves the library. It's the person's own picture, so
+ * it's never sent to OpenAI or changed. Like any new pictures, it takes the post's OK back.
+ */
+export const fromPicturesNow: AddonWorkerAction<z.output<typeof FromPicturesInput>> = {
+  permission: 'socialcontent.use',
+  ai: {
+    tool: 'socialcontent_add_your_picture',
+    description:
+      'Put one of the business’s own pictures (Your pictures: its pictureId from read_picture_list) on one of its own posts, as From Your pictures on the post does: a copy is kept among the post’s files and goes after its pictures, or in their place with `instead` (the earlier ones stay among its files). The post then uses the person’s own picture, which is never sent to OpenAI or changed, and an OK’d post waits for an OK again. A post with words only or a video has no pictures, and one that has gone up keeps its own.',
+    autonomy: 'auto',
+    keywords: ['your pictures', 'my picture on a post', 'use my photo', 'picture from library'],
+  },
+  input: FromPicturesInput,
+  async run(ctx, input) {
+    const c = await picturesKept(ctx, input.postId);
+    if (!hasPictures(c.format))
+      throw HfosError.rule(
+        'socialcontent_no_pictures',
+        409,
+        c.format === 'video'
+          ? 'A video post takes a video, not a picture. Change its format to Picture first, or add your video.'
+          : 'A post with words only has no picture. Change its format to Picture first.',
+      );
+    if (c.picture_state === 'waiting' || c.picture_state === 'making')
+      throw HfosError.rule(
+        'socialcontent_pictures_making',
+        409,
+        'Its pictures are being made right now. Wait a minute until they’re done, then add yours.',
+      );
+    const [picture] = await asWorker(ctx.db, ctx.scope, (tx) =>
+      rows<{ name: string; status: string; path: string | null }>(
+        tx,
+        sql`select name, status, path from app.design_pictures
+            where id = ${input.pictureId}::uuid and workspace_id = ${ctx.scope.workspaceId}
+              and removed_at is null`,
+      ),
+    );
+    if (!picture)
+      throw HfosError.notFound(
+        'That picture isn’t in Your pictures anymore. Pick one that’s there, or upload it again in Settings → Workspace → Your pictures.',
+      );
+    if (picture.status !== 'ready' || !picture.path)
+      throw HfosError.rule(
+        'socialcontent_picture_not_ready',
+        409,
+        picture.status === 'failed'
+          ? `“${picture.name}” couldn’t be used in Your pictures, so it can’t go on a post. Pick another picture.`
+          : `“${picture.name}” is still being made ready in Your pictures. Try again in a minute.`,
+      );
+    const kept = input.instead ? [] : c.file_ids;
+    if (kept.length >= CALENDAR.picturesMost)
+      throw HfosError.rule(
+        'socialcontent_pictures_full',
+        409,
+        `This post has ${kept.length} pictures, the most a post takes. Remove one first, or put this one in their place.`,
+      );
+    const ws = ctx.scope.workspaceId;
+    const { fileId, name } = await copyFromPictures(ctx, input.postId, {
+      name: picture.name,
+      path: picture.path,
+    });
+    await executeCommand(
+      ctx.db,
+      contentPictured,
+      {
+        workspaceId: ws,
+        postId: input.postId,
+        state: 'made',
+        way: 'own',
+        fileIds: [...kept, fileId],
+        // Words designed over their photo go with the pictures they were drawn on, as when a person adds one.
+        ...(ownPhotoOf(c.design) ? { design: null } : {}),
+      },
+      ctx.actor,
+      ctx.meta,
+    );
+    return { postId: input.postId, fileId, pictures: kept.length + 1, name };
+  },
+};
+
+/**
+ * A copy of one of Your pictures kept among a post's files, as From Your pictures does: the file's id and name. The
+ * post keeps it when the picture leaves the library.
+ */
+export async function copyFromPictures(
+  ctx: AddonScopeContext,
+  postId: string,
+  picture: { readonly name: string; readonly path: string },
+  fileId: string = randomUUID(),
+): Promise<{ fileId: string; name: string }> {
+  const ws = ctx.scope.workspaceId;
+  if (!picture.path.startsWith(`${ws}/`)) throw HfosError.notFound();
+  const bytes = await ctx.store.download(PICTURE_BUCKET, picture.path);
+  const name = `${picture.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 190) || 'picture'}.webp`;
+  const path = storedFilePath(ws, 'custom_record', postId, fileId, name);
+  assertInWorkspace(path, ws);
+  await ctx.store.upload('attachments', path, bytes, 'image/webp', { upsert: true });
+  await executeCommand(
+    ctx.db,
+    fileStore,
+    {
+      workspaceId: ws,
+      id: fileId,
+      recordType: 'custom_record',
+      recordId: postId,
+      name,
+      mimeType: 'image/webp',
+      from: 'your_pictures',
+    },
+    ctx.actor,
+    ctx.meta,
+  );
+  return { fileId, name };
+}
 
 type PostForPictures = {
   title: string;

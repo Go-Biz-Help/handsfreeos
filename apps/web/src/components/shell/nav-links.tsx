@@ -2,6 +2,7 @@
 import * as Popover from '@radix-ui/react-popover';
 import {
   ADDON_CATALOG,
+  ADDON_IDEA_WORDS,
   MENU_KEYS,
   can,
   addonMenuPages,
@@ -171,6 +172,14 @@ export function addonHref(workspaceId: string, addonId: string, path = ''): stri
   return `/app/w/${workspaceId}/a/${addonId}${rest ? `/${rest}` : ''}`;
 }
 
+/** An add-on's AI ideas page (the add-on teamwork plan, round 2): core's, under the add-on's own settings pages. */
+export function addonIdeasHref(workspaceId: string, addonId: string): string {
+  return `/app/w/${workspaceId}/addons/${addonId}/ideas`;
+}
+
+/** Its key among the add-on's pages: not `ideas`, which an add-on may use for ideas of its own. */
+const ADDON_IDEAS_PAGE = 'ai_ideas';
+
 /** The add-ons running in a business, as the menu reads them: their manifests come from the catalogue. */
 export const menuAddons = (running: readonly string[] | undefined): MenuAddons => ({
   running: running ?? [],
@@ -187,12 +196,25 @@ function addonPages(
   permissions: readonly string[] | null | undefined,
 ): NavItem<AddonPageKey>[] {
   const ui = ADDON_UI[addon.id];
-  return addonMenuPages(addon, permissions).map((nav) => ({
+  const pages = addonMenuPages(addon, permissions).map((nav): NavItem<AddonPageKey> => ({
     key: addonPageKey(addon.id, nav.key),
     href: addonHref(workspaceId, addon.id, nav.path),
     label: nav.label,
     icon: ui?.navIcons?.[nav.key] ?? ui?.icon ?? Blocks,
   }));
+  // Its AI's ideas (the add-on teamwork plan, round 2): core's page, last among the pages of any add-on this person
+  // may open, so every add-on lists them the same way.
+  return pages.length
+    ? [
+        ...pages,
+        {
+          key: addonPageKey(addon.id, ADDON_IDEAS_PAGE),
+          href: addonIdeasHref(workspaceId, addon.id),
+          label: ADDON_IDEA_WORDS.listTitle,
+          icon: Lightbulb,
+        },
+      ]
+    : pages;
 }
 
 /**

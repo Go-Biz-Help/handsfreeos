@@ -34,6 +34,7 @@ import type {
   ToolOutcome,
 } from './runtime';
 import {
+  askAddonAiTool,
   capabilityTools,
   commitAddonActionTool,
   commitAddonTool,
@@ -1968,6 +1969,7 @@ export const executorFor = (name: string) =>
   (name === 'make_file' ? makeFile : undefined) ??
   (name === 'make_qr_code' ? makeQrCode : undefined) ??
   (name === 'search_web' ? searchWeb : undefined) ??
+  (name === 'ask_addon_ai' ? askAddonAiTool : undefined) ??
   (name === 'read_website_brand_kit' ? readWebsiteBrandKit : undefined) ??
   confirmTools[name];
 
@@ -2032,6 +2034,9 @@ export function createToolExecutor(
       );
     // A look-up on the web, on the worker's AI and wallet.
     if (tool.name === 'search_web') return searchWeb(db, ctx, args, addonActions?.services ?? null);
+    // An add-on's own AI answering their question as them, on the worker's AI and wallet too.
+    if (tool.name === 'ask_addon_ai')
+      return askAddonAiTool(db, ctx, args, addonCatalog, addonActions?.services ?? null);
     // The brand kit's Match my website: the site read with the worker's safe fetch.
     if (tool.name === 'read_website_brand_kit')
       return readWebsiteBrandKit(db, ctx, args, addonActions?.services ?? null);
@@ -2183,7 +2188,9 @@ export function createToolExecutor(
         tool.name in filesOutServiceTools ||
         // The phone account and what's in Twilio are read, never changed.
         tool.name in channelReadServiceTools ||
-        tool.name in capabilityTools
+        tool.name in capabilityTools ||
+        // An add-on's AI answers, as the person, and changes nothing.
+        tool.name === 'ask_addon_ai'
       );
     },
   };

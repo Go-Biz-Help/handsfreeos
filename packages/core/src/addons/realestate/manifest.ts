@@ -1098,6 +1098,50 @@ export const realestateAddon = defineAddon({
     ],
   },
   // What its commands say happened, for history, the worker and other add-ons (its test holds the list to them).
+  // What it shares with other add-ons (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md): its brief, read first.
+  shares: [
+    {
+      name: 'realestate.brief',
+      what: 'What’s going on in Real Estate Agent now: open deals, and what’s at risk, overdue and due today.',
+    },
+  ],
+  // Its AI (docs/addon-architecture.md, "An add-on's AI"; the add-on teamwork plan, round 6). Its reads need nothing
+  // narrower than realestate.use, so everyone who sees its ideas may see what they come from.
+  brain: {
+    job: 'You look after a real estate agent’s deals, from the first showing to the keys. Watch for what could stop a deal closing or let a client down: duties overdue or at risk, key dates that disagree, contingencies about to end, offers and counters waiting for an answer, showing requests and feedback waiting, new homes that match a buyer’s search, and clients who haven’t had an update in a while. Name the deal and the date, suggest the one next step that keeps it moving, and leave a task when someone has to do it by hand. You may draft a client update for the agent to read; it never goes out until they send it. A reported change of wiring instructions is always urgent: it’s how buyers get robbed.',
+    wakesOn: [
+      'realestate.deal.opened',
+      'realestate.deal.stage_changed',
+      'realestate.deal.wire_change_reported',
+      'realestate.offer.version_added',
+      'realestate.offer.answered',
+      'realestate.contract.read_finished',
+      'realestate.inspection.report_in',
+      'realestate.showing.requested',
+      'realestate.showing.feedback_received',
+      'realestate.search.matched',
+      'realestate.status_email.ready',
+      'realestate.open_house.signed_in',
+      'realestate.listing.live',
+    ],
+    reads: [
+      'realestate.today',
+      'realestate.exceptions',
+      'realestate.waiting_room',
+      'realestate.deal.get',
+      'realestate.deal.risks',
+      'task.list',
+    ],
+    doesAlone: ['task.create', 'realestate.status_email.request', 'realestate.cma.request_summary'],
+    suggests: [
+      'realestate.status_email.send',
+      'realestate.match.send',
+      'realestate.showing.decide',
+      'realestate.showing.share_feedback',
+      'realestate.cma.share',
+      'realestate.offers.share_comparison',
+    ],
+  },
   events: {
     emits: [
       'realestate.deal.opened',

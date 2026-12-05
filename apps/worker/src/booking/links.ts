@@ -65,6 +65,7 @@ const manageMessage = (attendeeId: string, manageVersion: number) =>
   `${attendeeId}:${manageVersion}`;
 const waitlistMessage = (entryId: string) => `waitlist:${entryId}`;
 const joinMessage = (attendeeId: string) => `join:${attendeeId}`;
+const reviewAskMessage = (askId: string) => `review-ask:${askId}`;
 
 /** True when `code` was signed for `message` by any of the keys; every key is tried, so timing says nothing. */
 function matches(links: BookingLinks, code: string, message: string): boolean {
@@ -140,6 +141,21 @@ export function verifyManageCode(
 
 export function verifyWaitlistCode(links: BookingLinks, code: string, entryId: string): boolean {
   return matches(links, code, waitlistMessage(entryId));
+}
+
+/**
+ * A customer's personal link to the business's review page (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 2):
+ * `/r/<site>/<public_ref><code>`, the ask's public reference and its signed code. Nothing secret is kept.
+ */
+export interface ReviewAskLink {
+  readonly publicRef: string;
+  readonly askId: string;
+}
+export function reviewAskToken(links: BookingLinks, link: ReviewAskLink): string {
+  return ref(link.publicRef) + sign(links.keys[0]!, reviewAskMessage(link.askId));
+}
+export function verifyReviewAskCode(links: BookingLinks, code: string, askId: string): boolean {
+  return matches(links, code, reviewAskMessage(askId));
 }
 
 export type ManageTokenResult =

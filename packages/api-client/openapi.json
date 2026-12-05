@@ -51280,6 +51280,72 @@
         }
       }
     },
+    "/v1/commands/wallet.set_ai_ideas_cap": {
+      "post": {
+        "operationId": "command_wallet_set_ai_ideas_cap",
+        "summary": "Set what the add-ons’ AIs may spend in a day looking around and leaving ideas. It’s part of the daily AI limit; zero pauses ideas.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 2. Requires money.manage. Emits wallet.ai_ideas_cap_changed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "aiIdeasDailyCapCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000000
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "aiIdeasDailyCapCents"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "workspaceId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "aiIdeasDailyCapCents": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "workspaceId",
+                    "aiIdeasDailyCapCents"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/commands/wallet.request_card": {
       "post": {
         "operationId": "command_wallet_request_card",
@@ -65387,7 +65453,7 @@
     "/v1/commands/review.reply": {
       "post": {
         "operationId": "command_review_reply",
-        "summary": "Answer a review where people will read it. The words are kept here first and posted after, so a provider having a bad morning delays the answer rather than losing it.",
+        "summary": "Answer a review where people will read it. The words are kept here first and posted after, so a provider having a bad morning delays the answer rather than losing it. An answer to a review on the business’s own page is kept here and shows under it on the business’s website.",
         "tags": [
           "commands"
         ],
@@ -65440,6 +65506,984 @@
                   },
                   "required": [
                     "reviewId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/review.hide": {
+      "post": {
+        "operationId": "command_review_hide",
+        "summary": "Keep a review written on the business’s own review page off its website, with why: spam, rude, not about the business, someone’s private details, or not a real customer. The review stays here for the team, and Show puts it back. Honest bad reviews stay up: hiding them breaks the FTC’s rules.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 2. Requires reviews.manage. Emits review.hidden.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "reviewId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "spam",
+                      "rude",
+                      "not_about_us",
+                      "private_info",
+                      "not_a_customer"
+                    ]
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "reviewId",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reviewId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "required": [
+                    "reviewId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/review.show": {
+      "post": {
+        "operationId": "command_review_show",
+        "summary": "Put a hidden review from the business’s own review page back on its website.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires reviews.manage. Emits review.shown.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "reviewId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "reviewId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reviewId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "required": [
+                    "reviewId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/review.dismiss_draft": {
+      "post": {
+        "operationId": "command_review_dismiss_draft",
+        "summary": "Throw away the answer the AI drafted for a review. The review waits for an answer as before; nothing was ever posted.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires reviews.manage. Emits review.draft_dismissed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "reviewId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "reviewId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reviewId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "saved": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "reviewId",
+                    "saved"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/review.set_answer_drafts": {
+      "post": {
+        "operationId": "command_review_set_answer_drafts",
+        "summary": "Turn answer drafts on or off: whether each new Google review, and each review left on the business’s own page, gets an answer drafted in the business’s voice for a person to post. On to start. Drafts already waiting stay.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires reviews.manage. Emits review.answer_drafts_set.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "on"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "on"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/review_ask.save_settings": {
+      "post": {
+        "operationId": "command_review_ask_save_settings",
+        "summary": "Save Reviews → Ask for reviews: whether customers are asked for a review on their own, after which moments (a job or appointment marked done, an invoice paid, an order done, a deal won), how long after, and whether someone who hasn’t opened it gets one reminder 3 days later. Every ask opens the business’s own review page, where Google is offered to everyone.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 2. Requires reviews.manage. Emits review_ask.settings_saved.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "settings": {
+                    "type": "object",
+                    "properties": {
+                      "on": {
+                        "type": "boolean"
+                      },
+                      "moments": {
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "appointment_completed",
+                            "invoice_paid",
+                            "order_done",
+                            "lead_won"
+                          ]
+                        }
+                      },
+                      "delayMinutes": {
+                        "type": "integer",
+                        "minimum": 15,
+                        "maximum": 10080
+                      },
+                      "reminder": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "on",
+                      "moments",
+                      "delayMinutes",
+                      "reminder"
+                    ]
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "settings"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "settings": {
+                      "type": "object",
+                      "properties": {
+                        "on": {
+                          "type": "boolean"
+                        },
+                        "moments": {
+                          "maxItems": 4,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "appointment_completed",
+                              "invoice_paid",
+                              "order_done",
+                              "lead_won"
+                            ]
+                          }
+                        },
+                        "delayMinutes": {
+                          "type": "integer",
+                          "minimum": 15,
+                          "maximum": 10080
+                        },
+                        "reminder": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "on",
+                        "moments",
+                        "delayMinutes",
+                        "reminder"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "settings"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/review_ask.send": {
+      "post": {
+        "operationId": "command_review_ask_send",
+        "summary": "Ask one customer for a review now (Ask for a review on their page): a text when they’ve agreed to texts, else an email, with their personal link to the business’s review page. Not while one to them is waiting, or within 3 days of the last.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 2. Requires reviews.manage. Emits review_ask.created.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "personId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "personId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "askId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "required": [
+                    "askId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/review_widget.create": {
+      "post": {
+        "operationId": "command_review_widget_create",
+        "summary": "Make a layout of reviews for the business’s own website (Reviews → On your website): a grid, a carousel, a list, a badge or a spotlight in one spot on a page, or a floating badge or a pop-up of recent reviews in a corner of every page. It starts showing every public review, newest first, in the business’s own look, with a Leave a review button; nothing shows on a website until its code is pasted there.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires reviews.manage. Emits review_widget.created.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "name": {
+                    "default": "Reviews on my website",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "layout": {
+                    "default": "grid",
+                    "type": "string",
+                    "enum": [
+                      "grid",
+                      "carousel",
+                      "list",
+                      "badge",
+                      "spotlight",
+                      "floating",
+                      "popup"
+                    ]
+                  }
+                },
+                "required": [
+                  "workspaceId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "widgetId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "required": [
+                    "widgetId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/review_widget.update": {
+      "post": {
+        "operationId": "command_review_widget_update",
+        "summary": "Change a layout of reviews on the business’s website, live at once: its name; its layout (grid, carousel, list, spotlight, badge, or a floating badge or pop-up in a corner of every page); which corner a floating badge or pop-up sits in; which sources it shows (Google, Facebook, the business’s own page); only reviews with at least so many stars; only ones with words; only ones that mention certain words or team members’ names (whole words, any of them; an empty list for any); how many; reviews picked to go first; the Leave a review button; its look (colours, font, corners, light or dark, like a form’s Design tab); and the sites allowed to show it. The average and count beside the reviews always stay the true ones. Switching between a corner layout and one in a spot on a page needs its new code pasted on the site.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 2. Requires reviews.manage. Emits review_widget.updated.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "widgetId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "settings": {
+                    "default": {},
+                    "type": "object",
+                    "properties": {
+                      "layout": {
+                        "type": "string",
+                        "enum": [
+                          "grid",
+                          "carousel",
+                          "list",
+                          "badge",
+                          "spotlight",
+                          "floating",
+                          "popup"
+                        ]
+                      },
+                      "sources": {
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "google",
+                            "facebook",
+                            "own"
+                          ]
+                        }
+                      },
+                      "minStars": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 5
+                      },
+                      "wordsOnly": {
+                        "type": "boolean"
+                      },
+                      "maxCount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "pinned": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "keywords": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        }
+                      },
+                      "corner": {
+                        "type": "string",
+                        "enum": [
+                          "left",
+                          "right"
+                        ]
+                      },
+                      "leaveReview": {
+                        "type": "boolean"
+                      },
+                      "design": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "scheme": {
+                                "default": "light",
+                                "type": "string",
+                                "enum": [
+                                  "light",
+                                  "dark"
+                                ]
+                              },
+                              "colors": {
+                                "default": {},
+                                "type": "object",
+                                "properties": {
+                                  "button": {
+                                    "default": null,
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "buttonText": {
+                                    "default": null,
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "background": {
+                                    "default": null,
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "text": {
+                                    "default": null,
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "field": {
+                                    "default": null,
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "fieldBorder": {
+                                    "default": null,
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "error": {
+                                    "default": null,
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                }
+                              },
+                              "font": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 60,
+                                    "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]| (?! ))*[A-Za-z0-9]$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "textSize": {
+                                "default": "medium",
+                                "type": "string",
+                                "enum": [
+                                  "small",
+                                  "medium",
+                                  "large"
+                                ]
+                              },
+                              "corners": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "square",
+                                      "slight",
+                                      "round"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "fields": {
+                                "default": "boxed",
+                                "type": "string",
+                                "enum": [
+                                  "boxed",
+                                  "filled",
+                                  "underline"
+                                ]
+                              },
+                              "button": {
+                                "default": {},
+                                "type": "object",
+                                "properties": {
+                                  "style": {
+                                    "default": "filled",
+                                    "type": "string",
+                                    "enum": [
+                                      "filled",
+                                      "outline"
+                                    ]
+                                  },
+                                  "fullWidth": {
+                                    "default": true,
+                                    "type": "boolean"
+                                  }
+                                }
+                              },
+                              "spacing": {
+                                "default": "normal",
+                                "type": "string",
+                                "enum": [
+                                  "compact",
+                                  "normal",
+                                  "roomy"
+                                ]
+                              },
+                              "labels": {
+                                "default": "above",
+                                "type": "string",
+                                "enum": [
+                                  "above",
+                                  "inside"
+                                ]
+                              },
+                              "width": {
+                                "default": "medium",
+                                "type": "string",
+                                "enum": [
+                                  "narrow",
+                                  "medium",
+                                  "wide",
+                                  "full"
+                                ]
+                              },
+                              "showLogo": {
+                                "default": false,
+                                "type": "boolean"
+                              },
+                              "showTitle": {
+                                "default": true,
+                                "type": "boolean"
+                              },
+                              "align": {
+                                "default": "left",
+                                "type": "string",
+                                "enum": [
+                                  "left",
+                                  "center"
+                                ]
+                              },
+                              "cover": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "path": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.webp$"
+                                      },
+                                      "width": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 10000
+                                      },
+                                      "height": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 10000
+                                      }
+                                    },
+                                    "required": [
+                                      "path",
+                                      "width",
+                                      "height"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "backdrop": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "path": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.webp$"
+                                      },
+                                      "width": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 10000
+                                      },
+                                      "height": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 10000
+                                      }
+                                    },
+                                    "required": [
+                                      "path",
+                                      "width",
+                                      "height"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "matched": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "site": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                      },
+                                      "at": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      }
+                                    },
+                                    "required": [
+                                      "site",
+                                      "at"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "embedOrigins": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 300
+                        }
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "widgetId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "widgetId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "required": [
+                    "widgetId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/review_widget.archive": {
+      "post": {
+        "operationId": "command_review_widget_archive",
+        "summary": "Take a layout of reviews off the business’s website (it stops showing wherever its code was pasted), or put an archived one back.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 2. Requires reviews.manage. Emits review_widget.archived, review_widget.restored.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "widgetId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "archived": {
+                    "default": true,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "widgetId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "widgetId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "required": [
+                    "widgetId"
                   ],
                   "additionalProperties": false
                 }
@@ -71131,6 +72175,11 @@
                     "type": "string",
                     "maxLength": 64
                   },
+                  "notificationText": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
                   "body": {
                     "type": "string",
                     "maxLength": 10000
@@ -71234,6 +72283,9 @@
                         "title": {
                           "type": "string"
                         },
+                        "notificationText": {
+                          "type": "string"
+                        },
                         "body": {
                           "type": "string"
                         },
@@ -71384,6 +72436,7 @@
                         "subject",
                         "fromName",
                         "title",
+                        "notificationText",
                         "body",
                         "buttonLabel",
                         "buttonUrl",
@@ -71483,6 +72536,9 @@
                         "title": {
                           "type": "string"
                         },
+                        "notificationText": {
+                          "type": "string"
+                        },
                         "body": {
                           "type": "string"
                         },
@@ -71633,6 +72689,7 @@
                         "subject",
                         "fromName",
                         "title",
+                        "notificationText",
                         "body",
                         "buttonLabel",
                         "buttonUrl",
@@ -71733,6 +72790,9 @@
                         "title": {
                           "type": "string"
                         },
+                        "notificationText": {
+                          "type": "string"
+                        },
                         "body": {
                           "type": "string"
                         },
@@ -71883,6 +72943,7 @@
                         "subject",
                         "fromName",
                         "title",
+                        "notificationText",
                         "body",
                         "buttonLabel",
                         "buttonUrl",
@@ -71914,7 +72975,7 @@
     "/v1/commands/platform.broadcast.test": {
       "post": {
         "operationId": "command_platform_broadcast_test",
-        "summary": "Admin → Broadcasts → Send me a test: the broadcast to you alone, as it will look: the email to your own address, and the notification under your bell (on your phones too, for an important notice). Nobody else gets anything.",
+        "summary": "Admin → Broadcasts → Send me a test: the broadcast to you alone, as it will look: the email to your own address, and the notification under your bell and on your phones, news too. Nobody else gets anything.",
         "tags": [
           "commands"
         ],
@@ -72073,6 +73134,225 @@
                     "alertId",
                     "acknowledgedAt",
                     "changed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/addon_idea.yes": {
+      "post": {
+        "operationId": "command_addon_idea_yes",
+        "summary": "Say Yes to an idea an add-on’s AI left: what it suggests runs as you, then it’s done. An idea with nothing to run is just marked Got it. If what it runs is refused, nothing changes and you’re told why.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 2. Requires workspace.read. Emits addon_idea.answered.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "ideaId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "ideaId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ideaId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "new",
+                        "done",
+                        "not_now",
+                        "expired",
+                        "failed"
+                      ]
+                    },
+                    "outcome": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ideaId",
+                    "state",
+                    "outcome"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/addon_idea.not_now": {
+      "post": {
+        "operationId": "command_addon_idea_not_now",
+        "summary": "Set aside an idea an add-on’s AI left. Nothing runs, and its AI won’t suggest the same again for a month.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires workspace.read. Emits addon_idea.answered.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "ideaId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "ideaId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ideaId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "new",
+                        "done",
+                        "not_now",
+                        "expired",
+                        "failed"
+                      ]
+                    },
+                    "outcome": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ideaId",
+                    "state",
+                    "outcome"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/addon.set_ideas": {
+      "post": {
+        "operationId": "command_addon_set_ideas",
+        "summary": "Turn an add-on’s ideas on or off here: whether its AI looks around the business and leaves ideas on Home and in its Ideas list.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires addons.manage. Emits addon.ideas_switched.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "addonId": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2,16}$"
+                  },
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "addonId",
+                  "on"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "addonId": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,16}$"
+                    },
+                    "on": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "addonId",
+                    "on"
                   ],
                   "additionalProperties": false
                 }
@@ -76949,6 +78229,69 @@
                   "required": [
                     "addonId",
                     "promoted",
+                    "changed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/addon_offer.set_ai": {
+      "post": {
+        "operationId": "command_addon_offer_set_ai",
+        "summary": "Staff: let one add-on’s AI look around and leave ideas in every business where the add-on is on and its ideas are (on true), or hold it everywhere (false). Only add-ons with an AI of their own can be turned on. Ideas already left stay.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 3. Requires platform.addons.manage. Emits platform.addon_ai_switched.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "addonId": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2,16}$"
+                  },
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "addonId",
+                  "on"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "addonId": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,16}$"
+                    },
+                    "on": {
+                      "type": "boolean"
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "addonId",
+                    "on",
                     "changed"
                   ],
                   "additionalProperties": false
@@ -133858,7 +135201,7 @@
     "/v1/commands/socialcontent.settings.save": {
       "post": {
         "operationId": "command_socialcontent_settings_save",
-        "summary": "Change content research’s settings: the networks creators are looked for and read on (TikTok and YouTube come in later updates), whose computer does the reading (a person on the team with the HandsFreeOS Social extension in Chrome; null for none), whether new standout videos are watched (frames and sound; it uses a lot more AI, so it starts off), the calendar’s plan for the business’s own posts (for each of Instagram, Facebook, LinkedIn, Threads and X: AI picks, with posts a week, the most a day and the hours it posts between, or I pick, with the times on each weekday), the business’s Facebook Page, where its Facebook posts go (the profile, the Page or both), whether the AI fills the calendar on its own (off stops it, a fill under way too; on fills the open days right away), whether it picks niches and creators on its own (the business’s own niche and the 2 closest, and the best 10 creators on each network, swapped once a month), and how its pictures look (the brand kit’s logo on them, and the fonts and layouts it may use). What isn’t given stays as it is.",
+        "summary": "Change content research’s settings: the networks creators are looked for and read on (TikTok and YouTube come in later updates), whose computer does the reading (a person on the team with the HandsFreeOS Social extension in Chrome; null for none), whether new standout videos are watched (frames and sound; it uses a lot more AI, so it starts off), the calendar’s plan for the business’s own posts (for each of Instagram, Facebook, LinkedIn, Threads and X: AI picks, with posts a week, the most a day and the hours it posts between, or I pick, with the times on each weekday), the business’s Facebook Page, where its Facebook posts go (the profile, the Page or both), whether the AI fills the calendar on its own (off stops it, a fill under way too; on fills the open days right away), whether it picks niches and creators on its own (the business’s own niche and the 2 closest, and the best 10 creators on each network, swapped once a month), how its pictures look (the brand kit’s logo on them, and the fonts and layouts it may use), and whether new 5-star reviews become posts waiting for an OK. What isn’t given stays as it is.",
         "tags": [
           "commands"
         ],
@@ -134065,6 +135408,9 @@
                         ]
                       }
                     }
+                  },
+                  "reviewPosts": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -134556,6 +135902,10 @@
                       ],
                       "additionalProperties": false
                     },
+                    "reviewPosts": {
+                      "default": true,
+                      "type": "boolean"
+                    },
                     "kit": {
                       "default": {
                         "font": null,
@@ -134611,6 +135961,7 @@
                     "autoFill",
                     "autoPick",
                     "pictureLook",
+                    "reviewPosts",
                     "kit"
                   ],
                   "additionalProperties": false
@@ -152161,7 +153512,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Risk level 1. Requires design.use. Emits design.template.used.",
+        "description": "Risk level 1. Requires design.use. Emits design.template.used, design.design.changed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -152183,6 +153534,16 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
+                  },
+                  "designId": {
+                    "description": "The design open in the editor, to put the template on that one instead of starting a new design: it’s laid out again for that design’s size, the design keeps its name, and what was on it is kept in Earlier versions. Asked beside the open editor, it’s that design unless newDesign is true.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "newDesign": {
+                    "description": "True only when they ask for a new or separate design, or for another size than the open design’s, while a design is open in the editor: it’s made as a new design, and the open one stays as it is. Left out: made on the design open in the editor, when one is.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -152211,12 +153572,24 @@
                     },
                     "template": {
                       "type": "boolean"
+                    },
+                    "size": {
+                      "type": "string"
+                    },
+                    "onOpen": {
+                      "type": "boolean"
+                    },
+                    "replaced": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "designId",
                     "name",
-                    "template"
+                    "template",
+                    "size",
+                    "onOpen",
+                    "replaced"
                   ],
                   "additionalProperties": false
                 }
@@ -152233,7 +153606,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Risk level 1. Requires design.use. Emits design.starter.used.",
+        "description": "Risk level 1. Requires design.use. Emits design.starter.used, design.design.changed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -152255,6 +153628,16 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
+                  },
+                  "designId": {
+                    "description": "The design open in the editor, to put the template on that one instead of starting a new design: it’s laid out again for that design’s size, the design keeps its name, and what was on it is kept in Earlier versions. Asked beside the open editor, it’s that design unless newDesign is true.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "newDesign": {
+                    "description": "True only when they ask for a new or separate design, or for another size than the open design’s, while a design is open in the editor: it’s made as a new design, and the open one stays as it is. Left out: made on the design open in the editor, when one is.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -152283,12 +153666,24 @@
                     },
                     "template": {
                       "type": "boolean"
+                    },
+                    "size": {
+                      "type": "string"
+                    },
+                    "onOpen": {
+                      "type": "boolean"
+                    },
+                    "replaced": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "designId",
                     "name",
-                    "template"
+                    "template",
+                    "size",
+                    "onOpen",
+                    "replaced"
                   ],
                   "additionalProperties": false
                 }
@@ -152305,7 +153700,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Risk level 1. Requires design.use. Emits design.design.made.",
+        "description": "Risk level 1. Requires design.use. Emits design.design.made, design.design.changed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -152355,6 +153750,16 @@
                   "height": {
                     "type": "number",
                     "exclusiveMinimum": 0
+                  },
+                  "designId": {
+                    "description": "The design open in the editor, to make it on that one instead of a new design: its pages are laid out again with these words, in its own size (any size given is left aside), and what was on it is kept in Earlier versions. Asked beside the open editor, it’s that design unless newDesign is true.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "newDesign": {
+                    "description": "True only when they ask for a new or separate design, or for another size than the open design’s, while a design is open in the editor: it’s made as a new design, and the open one stays as it is. Left out: made on the design open in the editor, when one is.",
+                    "type": "boolean"
                   },
                   "look": {
                     "description": "band: a band of the brand color with the headline on it. clean: a white page with the brand color as an accent. bold: the whole page in the brand color. Left out: bold for a post, band for paper.",
@@ -152489,6 +153894,12 @@
                     },
                     "leftOut": {
                       "type": "boolean"
+                    },
+                    "onOpen": {
+                      "type": "boolean"
+                    },
+                    "replaced": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -152500,7 +153911,9 @@
                     "size",
                     "look",
                     "small",
-                    "leftOut"
+                    "leftOut",
+                    "onOpen",
+                    "replaced"
                   ],
                   "additionalProperties": false
                 }
@@ -165105,6 +166518,9 @@
                           "title": {
                             "type": "string"
                           },
+                          "notificationText": {
+                            "type": "string"
+                          },
                           "body": {
                             "type": "string"
                           },
@@ -165299,6 +166715,7 @@
                           "subject",
                           "fromName",
                           "title",
+                          "notificationText",
                           "body",
                           "buttonLabel",
                           "buttonUrl",
@@ -165393,6 +166810,9 @@
                           "type": "string"
                         },
                         "title": {
+                          "type": "string"
+                        },
+                        "notificationText": {
                           "type": "string"
                         },
                         "body": {
@@ -165545,6 +166965,7 @@
                         "subject",
                         "fromName",
                         "title",
+                        "notificationText",
                         "body",
                         "buttonLabel",
                         "buttonUrl",
@@ -229082,6 +230503,16 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "aiIdeasDailyCapCents": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "aiIdeasSpentTodayCents": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -229100,7 +230531,9 @@
                     "pendingTopUpCents",
                     "escalation",
                     "aiDailyLimitCents",
-                    "aiSpentTodayCents"
+                    "aiSpentTodayCents",
+                    "aiIdeasDailyCapCents",
+                    "aiIdeasSpentTodayCents"
                   ],
                   "additionalProperties": false
                 }
@@ -235176,7 +236609,7 @@
     "/v1/queries/review.list": {
       "post": {
         "operationId": "query_review_list",
-        "summary": "Reviews from the connected Google Business Profile and Facebook Page, newest first, with what the whole of it looks like and which ones nobody has answered.",
+        "summary": "Reviews from the connected Google Business Profile and Facebook Page and from the business’s own review page, newest first, with what the whole of it looks like, which ones nobody has answered, the answers the AI drafted waiting for an OK, and what customers told the business privately.",
         "tags": [
           "queries"
         ],
@@ -235197,11 +236630,16 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "privateOnly": {
+                    "default": false,
+                    "type": "boolean"
+                  },
                   "provider": {
                     "type": "string",
                     "enum": [
                       "google",
-                      "facebook"
+                      "facebook",
+                      "own"
                     ]
                   },
                   "limit": {
@@ -235245,7 +236683,8 @@
                             "type": "string",
                             "enum": [
                               "google",
-                              "facebook"
+                              "facebook",
+                              "own"
                             ]
                           },
                           "authorName": {
@@ -235335,6 +236774,56 @@
                           },
                           "canReply": {
                             "type": "boolean"
+                          },
+                          "shared": {
+                            "type": "boolean"
+                          },
+                          "contactEmail": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "contactPhone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "hiddenAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "hiddenReason": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "spam",
+                                  "rude",
+                                  "not_about_us",
+                                  "private_info",
+                                  "not_a_customer"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "replyDraft": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -235350,7 +236839,13 @@
                           "personId",
                           "replyBody",
                           "replyPostedAt",
-                          "canReply"
+                          "canReply",
+                          "shared",
+                          "contactEmail",
+                          "contactPhone",
+                          "hiddenAt",
+                          "hiddenReason",
+                          "replyDraft"
                         ],
                         "additionalProperties": false
                       }
@@ -235452,6 +236947,16 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "privateFeedback": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "drafted": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -235459,15 +236964,1467 @@
                         "averageRating",
                         "recommended",
                         "notRecommended",
-                        "unanswered"
+                        "unanswered",
+                        "privateFeedback",
+                        "drafted"
                       ],
                       "additionalProperties": false
+                    },
+                    "answerDrafts": {
+                      "type": "boolean"
+                    },
+                    "page": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "site": {
+                              "type": "string"
+                            },
+                            "googleLink": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "site",
+                            "googleLink"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "reviews",
                     "connections",
-                    "summary"
+                    "summary",
+                    "answerDrafts",
+                    "page"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queries/review_ask.get": {
+      "post": {
+        "operationId": "query_review_ask_get",
+        "summary": "Reviews → Ask for reviews: whether customers are asked for a review on their own, after which moments, how long after and with a reminder; how many asks went out, were opened and turned into a review in the last 30 days; the newest asks with who, when, how and what came of them; and why none can go yet (no web address for the review page).",
+        "tags": [
+          "queries"
+        ],
+        "description": "Requires records.read.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "settings": {
+                      "type": "object",
+                      "properties": {
+                        "on": {
+                          "type": "boolean"
+                        },
+                        "moments": {
+                          "maxItems": 4,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "appointment_completed",
+                              "invoice_paid",
+                              "order_done",
+                              "lead_won"
+                            ]
+                          }
+                        },
+                        "delayMinutes": {
+                          "type": "integer",
+                          "minimum": 15,
+                          "maximum": 10080
+                        },
+                        "reminder": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "on",
+                        "moments",
+                        "delayMinutes",
+                        "reminder"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "last30": {
+                      "type": "object",
+                      "properties": {
+                        "sent": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "opened": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "reviewed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "sent",
+                        "opened",
+                        "reviewed"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "recent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "personId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "personName": {
+                            "type": "string"
+                          },
+                          "moment": {
+                            "type": "string",
+                            "enum": [
+                              "appointment_completed",
+                              "invoice_paid",
+                              "order_done",
+                              "lead_won",
+                              "by_hand"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "waiting",
+                              "sent",
+                              "skipped"
+                            ]
+                          },
+                          "dueAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "sms",
+                                  "email"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "skipReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sentAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "openedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "remindedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "outcome": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "posted",
+                                  "google",
+                                  "private"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "personId",
+                          "personName",
+                          "moment",
+                          "status",
+                          "dueAt",
+                          "channel",
+                          "skipReason",
+                          "sentAt",
+                          "openedAt",
+                          "remindedAt",
+                          "outcome"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "blocked": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "no_review_page"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "settings",
+                    "last30",
+                    "recent",
+                    "blocked"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queries/review_widget.list": {
+      "post": {
+        "operationId": "query_review_widget_list",
+        "summary": "Reviews → On your website: the layouts of reviews the business has for its own website, newest first, each with its layout (a floating badge or a pop-up says which corner), what it shows (sources, at least how many stars, words only, words or team members it must mention, how many, picked ones), its look, the sites allowed to show it, and how often it was seen on a website and clicked in the last 30 days; archived ones carry when.",
+        "tags": [
+          "queries"
+        ],
+        "description": "Requires records.read.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "widgets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "layout": {
+                            "type": "string",
+                            "enum": [
+                              "grid",
+                              "carousel",
+                              "list",
+                              "badge",
+                              "spotlight",
+                              "floating",
+                              "popup"
+                            ]
+                          },
+                          "sources": {
+                            "minItems": 1,
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "google",
+                                "facebook",
+                                "own"
+                              ]
+                            }
+                          },
+                          "minStars": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5
+                          },
+                          "wordsOnly": {
+                            "type": "boolean"
+                          },
+                          "maxCount": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50
+                          },
+                          "pinned": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            }
+                          },
+                          "keywords": {
+                            "maxItems": 10,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            }
+                          },
+                          "corner": {
+                            "type": "string",
+                            "enum": [
+                              "left",
+                              "right"
+                            ]
+                          },
+                          "leaveReview": {
+                            "type": "boolean"
+                          },
+                          "design": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "scheme": {
+                                    "default": "light",
+                                    "type": "string",
+                                    "enum": [
+                                      "light",
+                                      "dark"
+                                    ]
+                                  },
+                                  "colors": {
+                                    "type": "object",
+                                    "properties": {
+                                      "button": {
+                                        "default": null,
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "buttonText": {
+                                        "default": null,
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "background": {
+                                        "default": null,
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "text": {
+                                        "default": null,
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "field": {
+                                        "default": null,
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "fieldBorder": {
+                                        "default": null,
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "error": {
+                                        "default": null,
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "button",
+                                      "buttonText",
+                                      "background",
+                                      "text",
+                                      "field",
+                                      "fieldBorder",
+                                      "error"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "font": {
+                                    "default": null,
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 60,
+                                        "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]| (?! ))*[A-Za-z0-9]$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "textSize": {
+                                    "default": "medium",
+                                    "type": "string",
+                                    "enum": [
+                                      "small",
+                                      "medium",
+                                      "large"
+                                    ]
+                                  },
+                                  "corners": {
+                                    "default": null,
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "square",
+                                          "slight",
+                                          "round"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "fields": {
+                                    "default": "boxed",
+                                    "type": "string",
+                                    "enum": [
+                                      "boxed",
+                                      "filled",
+                                      "underline"
+                                    ]
+                                  },
+                                  "button": {
+                                    "type": "object",
+                                    "properties": {
+                                      "style": {
+                                        "default": "filled",
+                                        "type": "string",
+                                        "enum": [
+                                          "filled",
+                                          "outline"
+                                        ]
+                                      },
+                                      "fullWidth": {
+                                        "default": true,
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "style",
+                                      "fullWidth"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "spacing": {
+                                    "default": "normal",
+                                    "type": "string",
+                                    "enum": [
+                                      "compact",
+                                      "normal",
+                                      "roomy"
+                                    ]
+                                  },
+                                  "labels": {
+                                    "default": "above",
+                                    "type": "string",
+                                    "enum": [
+                                      "above",
+                                      "inside"
+                                    ]
+                                  },
+                                  "width": {
+                                    "default": "medium",
+                                    "type": "string",
+                                    "enum": [
+                                      "narrow",
+                                      "medium",
+                                      "wide",
+                                      "full"
+                                    ]
+                                  },
+                                  "showLogo": {
+                                    "default": false,
+                                    "type": "boolean"
+                                  },
+                                  "showTitle": {
+                                    "default": true,
+                                    "type": "boolean"
+                                  },
+                                  "align": {
+                                    "default": "left",
+                                    "type": "string",
+                                    "enum": [
+                                      "left",
+                                      "center"
+                                    ]
+                                  },
+                                  "cover": {
+                                    "default": null,
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "path": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.webp$"
+                                          },
+                                          "width": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 10000
+                                          },
+                                          "height": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 10000
+                                          }
+                                        },
+                                        "required": [
+                                          "path",
+                                          "width",
+                                          "height"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "backdrop": {
+                                    "default": null,
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "path": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.webp$"
+                                          },
+                                          "width": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 10000
+                                          },
+                                          "height": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 10000
+                                          }
+                                        },
+                                        "required": [
+                                          "path",
+                                          "width",
+                                          "height"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "matched": {
+                                    "default": null,
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "site": {
+                                            "type": "string",
+                                            "maxLength": 300
+                                          },
+                                          "at": {
+                                            "type": "string",
+                                            "format": "date-time",
+                                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                          }
+                                        },
+                                        "required": [
+                                          "site",
+                                          "at"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "scheme",
+                                  "colors",
+                                  "font",
+                                  "textSize",
+                                  "corners",
+                                  "fields",
+                                  "button",
+                                  "spacing",
+                                  "labels",
+                                  "width",
+                                  "showLogo",
+                                  "showTitle",
+                                  "align",
+                                  "cover",
+                                  "backdrop",
+                                  "matched"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "embedOrigins": {
+                            "maxItems": 10,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 300
+                            }
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "archivedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "seen": {
+                            "type": "object",
+                            "properties": {
+                              "views": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "clicks": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "views",
+                              "clicks"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "layout",
+                          "sources",
+                          "minStars",
+                          "wordsOnly",
+                          "maxCount",
+                          "pinned",
+                          "keywords",
+                          "corner",
+                          "leaveReview",
+                          "design",
+                          "embedOrigins",
+                          "id",
+                          "name",
+                          "archivedAt",
+                          "updatedAt",
+                          "seen"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "widgets"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queries/review_widget.get": {
+      "post": {
+        "operationId": "query_review_widget_get",
+        "summary": "One layout of reviews for the business’s website, with the newest public reviews it could show (hidden ones marked), each source’s true totals for its average and count, how often it was seen on a website and clicked in the last 30 days, and the business’s pages’ name for its code.",
+        "tags": [
+          "queries"
+        ],
+        "description": "Requires records.read.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "widgetId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "widgetId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "widget": {
+                      "type": "object",
+                      "properties": {
+                        "layout": {
+                          "type": "string",
+                          "enum": [
+                            "grid",
+                            "carousel",
+                            "list",
+                            "badge",
+                            "spotlight",
+                            "floating",
+                            "popup"
+                          ]
+                        },
+                        "sources": {
+                          "minItems": 1,
+                          "maxItems": 3,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "google",
+                              "facebook",
+                              "own"
+                            ]
+                          }
+                        },
+                        "minStars": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 5
+                        },
+                        "wordsOnly": {
+                          "type": "boolean"
+                        },
+                        "maxCount": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 50
+                        },
+                        "pinned": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "keywords": {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          }
+                        },
+                        "corner": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "leaveReview": {
+                          "type": "boolean"
+                        },
+                        "design": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "scheme": {
+                                  "default": "light",
+                                  "type": "string",
+                                  "enum": [
+                                    "light",
+                                    "dark"
+                                  ]
+                                },
+                                "colors": {
+                                  "type": "object",
+                                  "properties": {
+                                    "button": {
+                                      "default": null,
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "buttonText": {
+                                      "default": null,
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "background": {
+                                      "default": null,
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "text": {
+                                      "default": null,
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "field": {
+                                      "default": null,
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "fieldBorder": {
+                                      "default": null,
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "error": {
+                                      "default": null,
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "button",
+                                    "buttonText",
+                                    "background",
+                                    "text",
+                                    "field",
+                                    "fieldBorder",
+                                    "error"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "font": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 60,
+                                      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]| (?! ))*[A-Za-z0-9]$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "textSize": {
+                                  "default": "medium",
+                                  "type": "string",
+                                  "enum": [
+                                    "small",
+                                    "medium",
+                                    "large"
+                                  ]
+                                },
+                                "corners": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "square",
+                                        "slight",
+                                        "round"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "fields": {
+                                  "default": "boxed",
+                                  "type": "string",
+                                  "enum": [
+                                    "boxed",
+                                    "filled",
+                                    "underline"
+                                  ]
+                                },
+                                "button": {
+                                  "type": "object",
+                                  "properties": {
+                                    "style": {
+                                      "default": "filled",
+                                      "type": "string",
+                                      "enum": [
+                                        "filled",
+                                        "outline"
+                                      ]
+                                    },
+                                    "fullWidth": {
+                                      "default": true,
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "style",
+                                    "fullWidth"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "spacing": {
+                                  "default": "normal",
+                                  "type": "string",
+                                  "enum": [
+                                    "compact",
+                                    "normal",
+                                    "roomy"
+                                  ]
+                                },
+                                "labels": {
+                                  "default": "above",
+                                  "type": "string",
+                                  "enum": [
+                                    "above",
+                                    "inside"
+                                  ]
+                                },
+                                "width": {
+                                  "default": "medium",
+                                  "type": "string",
+                                  "enum": [
+                                    "narrow",
+                                    "medium",
+                                    "wide",
+                                    "full"
+                                  ]
+                                },
+                                "showLogo": {
+                                  "default": false,
+                                  "type": "boolean"
+                                },
+                                "showTitle": {
+                                  "default": true,
+                                  "type": "boolean"
+                                },
+                                "align": {
+                                  "default": "left",
+                                  "type": "string",
+                                  "enum": [
+                                    "left",
+                                    "center"
+                                  ]
+                                },
+                                "cover": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "path": {
+                                          "type": "string",
+                                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.webp$"
+                                        },
+                                        "width": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 10000
+                                        },
+                                        "height": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 10000
+                                        }
+                                      },
+                                      "required": [
+                                        "path",
+                                        "width",
+                                        "height"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "backdrop": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "path": {
+                                          "type": "string",
+                                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.webp$"
+                                        },
+                                        "width": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 10000
+                                        },
+                                        "height": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 10000
+                                        }
+                                      },
+                                      "required": [
+                                        "path",
+                                        "width",
+                                        "height"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "matched": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "site": {
+                                          "type": "string",
+                                          "maxLength": 300
+                                        },
+                                        "at": {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                        }
+                                      },
+                                      "required": [
+                                        "site",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "scheme",
+                                "colors",
+                                "font",
+                                "textSize",
+                                "corners",
+                                "fields",
+                                "button",
+                                "spacing",
+                                "labels",
+                                "width",
+                                "showLogo",
+                                "showTitle",
+                                "align",
+                                "cover",
+                                "backdrop",
+                                "matched"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "embedOrigins": {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 300
+                          }
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "archivedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "seen": {
+                          "type": "object",
+                          "properties": {
+                            "views": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "clicks": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "views",
+                            "clicks"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "layout",
+                        "sources",
+                        "minStars",
+                        "wordsOnly",
+                        "maxCount",
+                        "pinned",
+                        "keywords",
+                        "corner",
+                        "leaveReview",
+                        "design",
+                        "embedOrigins",
+                        "id",
+                        "name",
+                        "archivedAt",
+                        "updatedAt",
+                        "seen"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "candidates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "provider": {
+                            "type": "string",
+                            "enum": [
+                              "google",
+                              "facebook",
+                              "own"
+                            ]
+                          },
+                          "authorName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "authorPhotoUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rating": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sentiment": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "positive",
+                                  "negative"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "body": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "postedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "replyBody": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "hidden": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "provider",
+                          "authorName",
+                          "authorPhotoUrl",
+                          "rating",
+                          "sentiment",
+                          "body",
+                          "postedAt",
+                          "url",
+                          "replyBody",
+                          "hidden"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totals": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "google",
+                          "facebook",
+                          "own"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "starSum": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "starred": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "recommended": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "notRecommended": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "starSum",
+                          "starred",
+                          "recommended",
+                          "notRecommended"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "required": [
+                        "google",
+                        "facebook",
+                        "own"
+                      ]
+                    },
+                    "site": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "widget",
+                    "candidates",
+                    "totals",
+                    "site"
                   ],
                   "additionalProperties": false
                 }
@@ -241245,13 +244202,20 @@
                         "type": "string"
                       },
                       "additionalProperties": {}
+                    },
+                    "ideasOn": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
                     "addonId",
                     "settings",
                     "flags",
-                    "mySettings"
+                    "mySettings",
+                    "ideasOn"
                   ],
                   "additionalProperties": false
                 }
@@ -242669,7 +245633,7 @@
     "/v1/queries/addon_offer.list": {
       "post": {
         "operationId": "query_addon_offer_list",
-        "summary": "Staff: every built add-on in the order the Add-ons page lists them (promoted first), with who can add it (hidden, on sale, stopped selling), its monthly and yearly price, free trial, sale, badge, its price as businesses see it, and how many businesses use it, are in a trial, pay (and yearly), owe a payment or have it free, with what the payers bring in a month.",
+        "summary": "Staff: every built add-on in the order the Add-ons page lists them (promoted first), with who can add it (hidden, on sale, stopped selling), its monthly and yearly price, free trial, sale, badge, its price as businesses see it, and how many businesses use it, are in a trial, pay (and yearly), owe a payment or have it free, with what the payers bring in a month, and whether its AI (if it has one) is held or on.",
         "tags": [
           "queries"
         ],
@@ -242930,6 +245894,12 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "hasAi": {
+                            "type": "boolean"
+                          },
+                          "aiOn": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -242952,7 +245922,9 @@
                           "shownAs",
                           "counts",
                           "changedAt",
-                          "changedBy"
+                          "changedBy",
+                          "hasAi",
+                          "aiOn"
                         ],
                         "additionalProperties": false
                       }
@@ -242960,6 +245932,207 @@
                   },
                   "required": [
                     "addons"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queries/addon_idea.list": {
+      "post": {
+        "operationId": "query_addon_idea_list",
+        "summary": "Ideas your add-ons’ AIs left: every add-on’s new ones (Home), or one add-on’s, new first, then the last 30 days answered (its Ideas list). Each says what Yes would do, if anything. Also today’s ideas money, and whether ideas are paused.",
+        "tags": [
+          "queries"
+        ],
+        "description": "Requires workspace.read.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "addonId": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2,16}$"
+                  },
+                  "only": {
+                    "default": "all",
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "all"
+                    ]
+                  },
+                  "limit": {
+                    "default": 50,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "workspaceId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ideas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "addonId": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2,16}$"
+                          },
+                          "addonName": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "words": {
+                            "type": "string"
+                          },
+                          "urgent": {
+                            "type": "boolean"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "new",
+                              "done",
+                              "not_now",
+                              "expired",
+                              "failed"
+                            ]
+                          },
+                          "yesWhat": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "steps": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "addonId": {
+                                  "type": "string",
+                                  "pattern": "^[a-z]{2,16}$"
+                                },
+                                "did": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 300
+                                }
+                              },
+                              "required": [
+                                "addonId",
+                                "did"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "answeredAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "answeredBy": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "outcome": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "addonId",
+                          "addonName",
+                          "title",
+                          "words",
+                          "urgent",
+                          "state",
+                          "yesWhat",
+                          "steps",
+                          "createdAt",
+                          "answeredAt",
+                          "answeredBy",
+                          "outcome"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "capCents": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "spentTodayCents": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "on": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ideas",
+                    "capCents",
+                    "spentTodayCents",
+                    "paused",
+                    "on"
                   ],
                   "additionalProperties": false
                 }
@@ -299542,6 +302715,10 @@
                           ],
                           "additionalProperties": false
                         },
+                        "reviewPosts": {
+                          "default": true,
+                          "type": "boolean"
+                        },
                         "kit": {
                           "default": {
                             "font": null,
@@ -299597,6 +302774,7 @@
                         "autoFill",
                         "autoPick",
                         "pictureLook",
+                        "reviewPosts",
                         "kit"
                       ],
                       "additionalProperties": false

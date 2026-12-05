@@ -229,6 +229,26 @@ export function addonToolArguments(
 }
 
 /**
+ * The model's arguments with the id the screen holds put on, where the operation takes one from there
+ * (`ai.fromScreen`) and the model left it out: "make me a flyer" asked beside Design Studio's open editor is made on
+ * the design that's open, whichever way the model wrote the call. Left as they are when the model gave that id, said
+ * it wants a new one (`unless` true), or the screen holds no id of that kind (`screenIds`, as the screen's place names
+ * them). The kernel still checks the id is the business's own when the call runs.
+ */
+export function withScreenId(
+  tool: Pick<AddonAiTool, 'input' | 'op'>,
+  args: Record<string, unknown>,
+  screenIds: readonly { readonly name: string; readonly id: string }[],
+): Record<string, unknown> {
+  const from = tool.op.ai?.fromScreen;
+  if (!from || !(from.input in tool.input.shape)) return args;
+  if (args[from.input] !== undefined && args[from.input] !== null) return args;
+  if (from.unless && args[from.unless] === true) return args;
+  const id = screenIds.find((i) => i.name === from.id)?.id;
+  return id ? { ...args, [from.input]: id } : args;
+}
+
+/**
  * The operation's input for one call: the arguments, then the business's ids on top — last, so nothing in the
  * arguments can ever choose another business the person also works in (audit AI-3).
  */

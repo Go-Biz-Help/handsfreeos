@@ -117,6 +117,45 @@ export interface AddonPermission {
 export const CORE_FEATURES = ['main_offer', 'partners'] as const;
 export type CoreFeature = (typeof CORE_FEATURES)[number];
 
+/** One of an add-on's own operations it lets other add-ons run (`shares`, `takesAsks`). */
+export interface AddonShare {
+  /** The operation, `<id>.…`. */
+  readonly name: string;
+  /** What it answers or does, in a sentence another add-on's AI reads to pick it (up to 200 characters). */
+  readonly what: string;
+}
+
+/**
+ * An add-on's own AI (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md, round 3): words and lists, never a loop of its
+ * own. Core's worker runs it: a look when one of `wakesOn` happens (gathered for 10 minutes) and one each morning,
+ * reading its own brief and the other add-ons' first, then what changed since its last look. It may run its `reads`,
+ * do its `doesAlone` work by itself, and leave up to three ideas, whose Yes runs one of `suggests` as the person who
+ * presses it. Each name is an operation: the add-on's own, one another add-on shares (`shares`, `takesAsks`), or
+ * core's (`addonBrainIssues` holds every one to the rules).
+ */
+/**
+ * The generator's `brain.job` until the add-on writes its own (the add-on teamwork plan, round 6): `manifestIssues`
+ * refuses it, so a new add-on's tests fail until its AI's job says something real.
+ */
+export const UNWRITTEN_BRAIN_JOB =
+  'Not written yet: say in a paragraph what this add-on’s AI looks out for in a business.';
+
+export interface AddonBrain {
+  /** One paragraph on what this AI looks out for (40–1,000 characters): what the AI reads first. */
+  readonly job: string;
+  /** The events that start a look: its own, core's or another add-on's. */
+  readonly wakesOn: readonly string[];
+  /** The look-ups it may run: its own, another add-on's shared ones, or core's. Its own brief is always read first. */
+  readonly reads: readonly string[];
+  /**
+   * What it may do by itself: risk 0–1 inside work only (a task, a note, a draft a person sends later), never one that
+   * reaches a customer, spends money or deletes.
+   */
+  readonly doesAlone: readonly string[];
+  /** What it may put on an idea's Yes button: risk 2–3, its own or one another add-on takes asks for. */
+  readonly suggests: readonly string[];
+}
+
 /** Another add-on this one uses. */
 export interface AddonDependency {
   readonly addon: AddonId;
@@ -484,13 +523,30 @@ export interface AddonManifest {
   readonly capabilities: readonly AddonCapability[];
   readonly permissions: readonly AddonPermission[];
   readonly requires?: readonly AddonDependency[];
+  /**
+   * Its own queries that other add-ons (and, later, their AIs and the Assistant) may run through the kernel, with its
+   * rules and privacy (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md): each with a line saying what it answers.
+   * Every add-on with code shares its brief, `<id>.brief` (`addonTeamworkIssues`). Another add-on reads it this way,
+   * never its tables.
+   */
+  readonly shares?: readonly AddonShare[];
+  /**
+   * Its own commands another add-on may ask it to run, through the kernel: its permission, its rules and its risk
+   * apply unchanged, and history names the add-on that asked. Never one that deletes for good.
+   */
+  readonly takesAsks?: readonly AddonShare[];
+  /** Its own AI, which looks around the business and leaves ideas (round 3). None: it has no AI of its own yet. */
+  readonly brain?: AddonBrain;
   /** The parts of core it uses that show only for add-ons that need them (`CORE_FEATURES`). */
   readonly uses?: readonly CoreFeature[];
   readonly recordKinds?: readonly AddonRecordKind[];
   readonly relationshipTypes?: readonly AddonRelationshipType[];
   /** Tables in its own schema `addon_<id>`, listed so purge and the database checks can find them. */
   readonly tables?: readonly string[];
-  /** Event types it emits (`<id>.*`) and consumes (core's or a declared dependency's). */
+  /**
+   * Event types it emits (`<id>.*`) and consumes: core's or any other add-on's (add-on teamwork, 2026-12-04). One it
+   * consumes reaches it only while the add-on that emits it runs.
+   */
   readonly events?: {
     readonly emits?: readonly string[];
     readonly consumes?: readonly string[];
@@ -967,9 +1023,51 @@ export function manifestIssues(m: AddonManifest): AddonIssue[] {
     phoneShapes.add(shape);
   }
 
+  for (const [list, shared] of [
+    ['shares', m.shares ?? []],
+    ['takesAsks', m.takesAsks ?? []],
+  ] as const) {
+    for (const op of shared) {
+      if (!dotted.test(op.name))
+        say(`${list} names "${op.name}", which must start with "${m.id}."`);
+      if (!op.what.trim() || op.what.length > 200)
+        say(`${list} "${op.name}" says what it does in 1–200 characters`);
+    }
+    unique(
+      list,
+      shared.map((op) => op.name),
+    );
+  }
+
+  if (m.brain) {
+    const b = m.brain;
+    if (b.job.trim().length < 40 || b.job.length > 1000)
+      say('brain.job says what its AI looks out for in 40–1000 characters');
+    if (b.job === UNWRITTEN_BRAIN_JOB)
+      say(
+        'brain.job isn’t written yet: say what its AI looks out for, and what it wakes on, reads, does and suggests',
+      );
+    const named = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+    for (const [list, names, most] of [
+      ['wakesOn', b.wakesOn, 30],
+      ['reads', b.reads, 30],
+      ['doesAlone', b.doesAlone, 20],
+      ['suggests', b.suggests, 20],
+    ] as const) {
+      for (const n of names) if (!named.test(n)) say(`brain.${list} names "${n}", which isn't one`);
+      if (names.length > most) say(`brain.${list} names at most ${most}`);
+      unique(`brain.${list}`, names);
+    }
+    if (b.reads.includes(`${m.id}.brief`))
+      say('brain.reads needn’t name its own brief: its AI always reads that first');
+  }
+
   if (m.catalog.status === 'planned') {
+    if (m.brain) say('a planned add-on has no code yet, so it has no AI');
     if ((m.tables ?? []).length || (m.jobs ?? []).length || (m.recordKinds ?? []).length)
       say('a planned add-on has no code yet, so it declares no tables, jobs or record kinds');
+    if ((m.shares ?? []).length || (m.takesAsks ?? []).length)
+      say('a planned add-on has no code yet, so it shares nothing with other add-ons');
     if (m.liveCalls) say('a planned add-on has no code yet, so it hears no calls');
     if (m.callScripts) say('a planned add-on has no code yet, so it writes no call scripts');
   }

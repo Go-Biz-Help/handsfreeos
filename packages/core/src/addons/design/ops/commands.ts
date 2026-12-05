@@ -67,7 +67,10 @@ import {
   DesignSaveOutput,
   DesignVersionRef,
   DesignVersionRestoreOutput,
+  ReviewMakeInput,
+  ReviewMakeOutput,
   StarterUseInput,
+  TemplateUsedOutput,
   TemplateUseInput,
 } from '../schemas';
 import {
@@ -84,6 +87,13 @@ import {
   type DesignSizeKept,
   type DesignUnit,
 } from '../sizes';
+import {
+  REVIEW_STARTER,
+  reviewDesignDoc,
+  reviewDesignName,
+  reviewDesignSize,
+  reviewDrawable,
+} from '../review';
 import { starterDoc, starterOf, starterSize } from '../starters';
 import { applySteps, fileIdsIn, pictureIdsIn, StepRefused } from '../steps';
 import { designs } from '../tables';
@@ -114,6 +124,33 @@ import { readFills } from './fill';
 
 const PATHS = { designs: 'a/design', templates: 'a/design/templates' } as const;
 const str = (v: unknown, key: string) => String((v as Record<string, unknown>)?.[key] ?? '');
+
+/**
+ * Whether a call works on the design open in the editor: it names one (the Assistant's calls get it from the screen,
+ * `ai.fromScreen`), and doesn't say to make a new one.
+ */
+const onOpenAsked = (input: unknown): boolean => {
+  const i = input as { designId?: unknown; newDesign?: unknown } | null;
+  return typeof i?.designId === 'string' && i.designId !== '' && i.newDesign !== true;
+};
+
+/**
+ * The card for a template going on the design open in the editor: where it goes, in which size, and that what's on it
+ * now goes. Null for a new design, which the usual lines say.
+ */
+function onOpenCard(rehearsed: unknown) {
+  const o = rehearsed as { onOpen?: boolean; replaced?: boolean };
+  if (!o.onOpen) return null;
+  const name = str(rehearsed, 'name');
+  return {
+    title: W.templates.cardTitleOn(name),
+    lines: [
+      { label: W.make.where, value: W.make.whereOn(name) },
+      { label: W.make.size, value: str(rehearsed, 'size') },
+    ],
+    ...(o.replaced ? { warning: W.make.replaces } : {}),
+  };
+}
 
 type Size = DesignSizeKept;
 
@@ -180,7 +217,7 @@ export const designCreate = defineAddonCommand(designAddon, {
   ai: {
     tool: 'design_start_design',
     description:
-      'Start a blank design in Design Studio: a ready size by sizeKey (post, square, story, wide, email for an email header, flyer, newsletter, card, postcard, poster, sign), or a size of your own (unit in or px, with width and height). The person then adds its words, pictures and shapes in the editor, at the link in the answer. Asks the person first.',
+      'Start a blank design in Design Studio: a ready size by sizeKey (post, square, story, wide, email for an email header, flyer, newsletter, card, postcard, poster, sign), or a size of your own (unit in or px, with width and height). The person then adds its words, pictures and shapes in the editor, at the link in the answer. While a design is open in the editor (On screen now shows a design id), don’t start another unless they ask for a new or separate one: to make a design there, make it on the open one (design_make_design, or a template with design_use_ready_made), which keeps its size. Asks the person first.',
     autonomy: 'confirm',
     keywords: ['flyer', 'newsletter', 'post', 'business card', 'sign', 'poster', 'graphic'],
     what: (input) => {
@@ -667,28 +704,42 @@ export const templateUse = defineAddonCommand(designAddon, {
     'Start a new design from one of the business’s templates: a copy of the template goes on Designs, ready to change, named after it unless a name is given. The template stays as it is.',
   risk: 1,
   input: TemplateUseInput,
-  output: DesignMadeOutput,
+  output: TemplateUsedOutput,
   permission: 'design.use',
   scope: inWorkspace,
   ai: {
     tool: 'design_use_template',
     description:
-      'Start a new design from one of the business’s templates (templateId from design_list_designs with show templates), with a name of its own if given (“December newsletter”). The template stays as it is. Asks the person first.',
+      'Start a design from one of the business’s templates (templateId from design_list_designs with show templates), with a name of its own if given (“December newsletter”). Asked while a design is open in the editor (On screen now shows a design id), the template goes on that design, laid out again for its size, and what was on it is kept in Earlier versions; set newDesign true only when they ask for a new or separate design. The template stays as it is. Asks the person first.',
     autonomy: 'confirm',
     keywords: ['template', 'newsletter', 'start from a template'],
+    fromScreen: { id: 'design', input: 'designId', unless: 'newDesign' },
     what: (input) => {
+      if (onOpenAsked(input)) return W.templates.whatOn;
       const name = str(input, 'name');
       return name ? `Start “${name}” from the template` : 'Start a design from the template';
     },
+    card: (rehearsed) => onOpenCard(rehearsed),
     outcome: (output) => ({
-      words: W.templates.used(str(output, 'name')),
+      words: (output as { onOpen?: boolean }).onOpen
+        ? W.make.doneOn(str(output, 'name'), (output as { replaced?: boolean }).replaced === true)
+        : W.templates.used(str(output, 'name')),
       path: designPath(str(output, 'designId')),
     }),
   },
-  emits: ['design.template.used'],
+  emits: ['design.template.used', 'design.design.changed'],
   async handler(ctx, input) {
     const t = await loadDesign(ctx, input.templateId);
     if (!t.template) throw HfosError.rule('design_not_template', 409, DESIGN_REFUSALS.notTemplate);
+    if (onOpenAsked(input)) {
+      const open = await loadDesign(ctx, input.designId!, { lock: true });
+      return templateOnOpen(
+        ctx,
+        open,
+        { doc: DesignDoc.parse(t.doc), size: sizeOfRow(t), name: t.name },
+        { templateId: t.id },
+      );
+    }
     const name = input.name ?? t.name;
     const designId = await copyOf(ctx, t, { name, template: false });
     await ctx.emit({
@@ -698,7 +749,14 @@ export const templateUse = defineAddonCommand(designAddon, {
       payload: { designId, templateId: t.id },
       after: { name },
     });
-    return { designId, name, template: false };
+    return {
+      designId,
+      name,
+      template: false,
+      size: sizeWords(sizeOfRow(t)),
+      onOpen: false,
+      replaced: false,
+    };
   },
 });
 
@@ -1151,13 +1209,13 @@ export const starterUse = defineAddonCommand(designAddon, {
     'Start a new design from a ready-made template: it arrives in the business’s logo, color and font, with its phone number, website and address, and words for its line of work, ready to change. Named after the template unless a name is given.',
   risk: 1,
   input: StarterUseInput,
-  output: DesignMadeOutput,
+  output: TemplateUsedOutput,
   permission: 'design.use',
   scope: inWorkspace,
   ai: {
     tool: 'design_use_ready_made',
     description:
-      'Start a new design from one of Design Studio’s ready-made templates (starterKey from design_list_ready_made), with a name of its own if given (“Spring special flyer”). It arrives in the business’s logo, color and font, with its own details on it, and the person changes the words in the editor at the link in the answer. Asks the person first.',
+      'Start a design from one of Design Studio’s ready-made templates (starterKey from design_list_ready_made), with a name of its own if given (“Spring special flyer”). It arrives in the business’s logo, color and font, with its own details on it, and the person changes the words in the editor at the link in the answer. Asked while a design is open in the editor (On screen now shows a design id), the template goes on that design, laid out again for its size, and what was on it is kept in Earlier versions; set newDesign true only when they ask for a new or separate design. Asks the person first.',
     autonomy: 'confirm',
     keywords: [
       'template',
@@ -1169,24 +1227,38 @@ export const starterUse = defineAddonCommand(designAddon, {
       'postcard',
       'yard sign',
     ],
+    fromScreen: { id: 'design', input: 'designId', unless: 'newDesign' },
     what: (input) => {
-      const name = str(input, 'name');
       const from = starterOf(str(input, 'starterKey'))?.name;
+      if (onOpenAsked(input)) return W.templates.whatStarterOn(from ?? null);
+      const name = str(input, 'name');
       const of = from ? `the ${from} template` : 'a ready-made template';
       return name ? `Start “${name}” from ${of}` : `Start a design from ${of}`;
     },
+    card: (rehearsed) => onOpenCard(rehearsed),
     outcome: (output) => ({
-      words: W.templates.used(str(output, 'name')),
+      words: (output as { onOpen?: boolean }).onOpen
+        ? W.make.doneOn(str(output, 'name'), (output as { replaced?: boolean }).replaced === true)
+        : W.templates.used(str(output, 'name')),
       path: designPath(str(output, 'designId')),
     }),
   },
-  emits: ['design.starter.used'],
+  emits: ['design.starter.used', 'design.design.changed'],
   async handler(ctx, input) {
     const def = starterOf(input.starterKey);
     if (!def) throw HfosError.rule('design_starter_gone', 404, DESIGN_REFUSALS.starterGone);
     const size = starterSize(def);
     const doc = starterDoc(def, fillOf(await loadKit(ctx)));
     checkDoc(ctx, doc);
+    if (onOpenAsked(input)) {
+      const open = await loadDesign(ctx, input.designId!, { lock: true });
+      return templateOnOpen(
+        ctx,
+        open,
+        { doc, size: { sizeKey: size.key, unit: size.unit, width: size.width, height: size.height }, name: def.name },
+        { starterKey: def.key },
+      );
+    }
     const name = input.name ?? def.name;
     const designId = await newRecord(ctx, name);
     const me = userIdOf(ctx.actor);
@@ -1208,7 +1280,83 @@ export const starterUse = defineAddonCommand(designAddon, {
       payload: { designId, starterKey: def.key, sizeKey: size.key },
       after: { name, template: def.name },
     });
-    return { designId, name, template: false };
+    return {
+      designId,
+      name,
+      template: false,
+      size: sizeWords({ sizeKey: size.key, unit: size.unit, width: size.width, height: size.height }),
+      onOpen: false,
+      replaced: false,
+    };
+  },
+});
+
+// ------------------------------------------------------------------------------------------------ a 5-star review
+
+export const reviewMake = defineAddonCommand(designAddon, {
+  name: 'design.review.make',
+  description:
+    'Worker: a customer’s new 5-star review drawn on the Customer review template, in the business’s logo, color and font, a page for each size asked for (the sizes another add-on’s posts take). It’s an ordinary design in Designs, and each page is then drawn and kept in Your pictures.',
+  risk: 0,
+  input: ReviewMakeInput,
+  output: ReviewMakeOutput,
+  permission: 'design.use',
+  actors: ['system'],
+  scope: inWorkspace,
+  emits: ['design.review.made'],
+  async handler(ctx, input) {
+    const ws = ctx.scope.workspaceId!;
+    const [r] = await rows<{
+      provider: string;
+      rating: number | null;
+      body: string | null;
+      author_name: string | null;
+      shared: boolean;
+      hidden: boolean;
+    }>(
+      ctx.tx,
+      sql`select provider::text as provider, rating, body, author_name, shared, hidden_at is not null as hidden
+          from app.reviews where id = ${input.reviewId}::uuid and workspace_id = ${ws}`,
+    );
+    if (!r) throw HfosError.notFound(DESIGN_REFUSALS.reviewGone);
+    if (!reviewDrawable(r)) throw HfosError.rule('design_review_unfit', 409, DESIGN_REFUSALS.reviewUnfit);
+    const doc = reviewDesignDoc(
+      fillOf(await loadKit(ctx)),
+      { body: r.body, authorName: r.author_name, provider: r.provider },
+      input.sizes,
+    );
+    if (!doc) throw HfosError.rule('design_starter_gone', 404, DESIGN_REFUSALS.starterGone);
+    checkDoc(ctx, doc);
+    const name = reviewDesignName(r.author_name);
+    const pictures = doc.pages.map((p, n) => ({
+      page: n + 1,
+      pictureId: randomUUID(),
+      name: `${name}, ${p.size!.width} × ${p.size!.height}`,
+    }));
+    if ((await picturesKept(ctx)) + pictures.length > PICTURE_LIBRARY_MAX)
+      throw pictureLibraryFull(pictures[0]!.name, 'keep');
+    const size = reviewDesignSize(input.sizes[0]!);
+    const designId = await newRecord(ctx, name);
+    await ctx.tx.insert(designs).values({
+      recordId: designId,
+      workspaceId: ws,
+      sizeKey: size.sizeKey,
+      unit: size.unit,
+      width: size.width,
+      height: size.height,
+      doc,
+      createdBy: null,
+      editedBy: null,
+    });
+    // The worker draws each page and keeps it in Your pictures, then hands them on (apps/worker/src/addons/design).
+    await ctx.emit({
+      type: 'design.review.made',
+      entityType: 'custom_record',
+      entityId: designId,
+      payload: { designId, reviewId: input.reviewId, pictures },
+      after: { name, template: REVIEW_STARTER },
+    });
+    return { designId, name, pictures };
   },
 });
 
@@ -1247,11 +1395,13 @@ export const designMake = defineAddonCommand(designAddon, {
   input: DesignMakeInput,
   output: DesignMakeOutput,
   permission: 'design.use',
+  // The add-on’s AI makes designs too, as the system: new ones only (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: {
     tool: 'design_make_design',
     description:
-      'Make a flyer, post, story, newsletter, business card, postcard, poster or sign from what it should say, laid out in the business’s logo, color and font. Give a size (sizeKey: post, square, story, wide, email, flyer, newsletter, card, postcard, poster or sign; or unit, width and height), and for each page a short headline, with a kicker (a few words above it), a sub (a sentence under it), up to six points, an offer and an action as they fit. Write the words yourself from what the person asked for and what you know of the business; keep them short, and don’t invent prices, dates or claims they didn’t give. More pages make a carousel or a two-sided card. look is band, clean or bold. The answer has a link to open it and says when the words came out small or something was left off. To change it afterwards, use design_change_design. Asks the person first.',
+      'Make a flyer, post, story, newsletter, business card, postcard, poster or sign from what it should say, laid out in the business’s logo, color and font. For a new design give a size (sizeKey: post, square, story, wide, email, flyer, newsletter, card, postcard, poster or sign; or unit, width and height), and for each page a short headline, with a kicker (a few words above it), a sub (a sentence under it), up to six points, an offer and an action as they fit. Write the words yourself from what the person asked for and what you know of the business; keep them short, and don’t invent prices, dates or claims they didn’t give. More pages make a carousel or a two-sided card. look is band, clean or bold. Asked while a design is open in the editor (On screen now shows a design id), it’s made on that design, in its own size and with its own name (a size given is left aside), and what was on it is kept in Earlier versions; that’s what they want when they ask for a design there. Set newDesign true only when they ask for a new or separate design, or for another size than the open one’s, and give the size. It’s kept in Design Studio, under Designs: call it a design there, not a post on a calendar. The answer has a link to open it and says when the words came out small or something was left off. To change it afterwards, use design_change_design. Asks the person first.',
     autonomy: 'confirm',
     keywords: [
       'flyer',
@@ -1267,7 +1417,10 @@ export const designMake = defineAddonCommand(designAddon, {
       'make a design',
       'design me',
     ],
+    // Asked beside the open editor, it's made on the design that's open, unless they asked for a new one.
+    fromScreen: { id: 'design', input: 'designId', unless: 'newDesign' },
     what: (input) => {
+      if (onOpenAsked(input)) return W.make.whatOn;
       const name = str(input, 'name');
       return name ? `Make a design called “${name}”` : 'Make a design';
     },
@@ -1277,7 +1430,13 @@ export const designMake = defineAddonCommand(designAddon, {
         logo?: boolean;
         details?: boolean;
       };
-      const o = rehearsed as { small?: boolean; leftOut?: boolean; look?: string };
+      const o = rehearsed as {
+        small?: boolean;
+        leftOut?: boolean;
+        look?: string;
+        onOpen?: boolean;
+        replaced?: boolean;
+      };
       const pages = i.pages ?? [];
       const look = lookSaid(o.look);
       const pictures = pages.filter((p) => p.pictureId).length;
@@ -1286,11 +1445,24 @@ export const designMake = defineAddonCommand(designAddon, {
         ...(i.details === false ? [] : [W.make.withDetails]),
         ...(pictures ? [W.make.withPicture(pictures)] : []),
       ];
-      // Up to nine lines: the size, the look, what comes with it, then what the first pages say.
+      // Up to nine lines: where it's kept, the size, the look, what comes with it, then what the first pages say.
       const shown = pages.slice(0, pages.length > 5 ? 4 : 5);
+      const name = str(rehearsed, 'name');
+      // What's on the design now going is said first, above a page too small to hold it all.
+      const warning = o.replaced
+        ? W.make.replaces
+        : o.leftOut
+          ? W.make.leftOut
+          : o.small
+            ? W.make.small
+            : null;
       return {
-        title: W.make.cardTitle(str(rehearsed, 'name')),
+        title: o.onOpen ? W.make.cardTitleOn(name) : W.make.cardTitle(name),
         lines: [
+          {
+            label: W.make.where,
+            value: o.onOpen ? W.make.whereOn(name) : W.make.whereValue,
+          },
           { label: W.make.size, value: str(rehearsed, 'size') },
           ...(look ? [{ label: W.make.look, value: W.make.looks[look] }] : []),
           ...(withIt.length ? [{ label: W.make.with, value: withIt.join(', ') }] : []),
@@ -1302,13 +1474,18 @@ export const designMake = defineAddonCommand(designAddon, {
             ? [{ label: '', value: W.make.more(pages.length - shown.length) }]
             : []),
         ],
-        ...(o.leftOut ? { warning: W.make.leftOut } : o.small ? { warning: W.make.small } : {}),
+        ...(warning ? { warning } : {}),
       };
     },
-    outcome: (output) => ({
-      words: W.make.done(str(output, 'name'), Number((output as { pages?: number }).pages ?? 1)),
-      path: designPath(str(output, 'designId')),
-    }),
+    outcome: (output) => {
+      const pages = Number((output as { pages?: number }).pages ?? 1);
+      return {
+        words: (output as { onOpen?: boolean }).onOpen
+          ? W.make.doneOn(str(output, 'name'), (output as { replaced?: boolean }).replaced === true)
+          : W.make.done(str(output, 'name'), pages),
+        path: designPath(str(output, 'designId')),
+      };
+    },
     answer: (output) => {
       const o = output as { small?: boolean; leftOut?: boolean };
       return {
@@ -1318,9 +1495,16 @@ export const designMake = defineAddonCommand(designAddon, {
       };
     },
   },
-  emits: ['design.design.made'],
+  emits: ['design.design.made', 'design.design.changed'],
   async handler(ctx, input) {
-    const size = sizeOf(input);
+    // An add-on's AI makes a new design: one someone made is theirs to change.
+    if (ctx.actor.type !== 'human' && onOpenAsked(input))
+      throw HfosError.rule('design_ai_new_only', 409, DESIGN_REFUSALS.aiNewOnly);
+    // The design open in the editor keeps its own size; a new one takes the size asked for.
+    const open = onOpenAsked(input)
+      ? await loadDesign(ctx, input.designId!, { lock: true })
+      : null;
+    const size = open ? sizeOfRow(open) : sizeOf(input);
     const kit = await loadKit(ctx);
     const have = await picturesById(
       ctx,
@@ -1346,6 +1530,7 @@ export const designMake = defineAddonCommand(designAddon, {
       paper: size.unit === 'in',
     });
     checkDoc(ctx, made.doc);
+    if (open) return madeOnOpen(ctx, open, made, look);
     const name = input.name ?? W.make.untitled(input.pages[0]!.headline);
     const designId = await newRecord(ctx, name);
     const me = userIdOf(ctx.actor);
@@ -1383,9 +1568,102 @@ export const designMake = defineAddonCommand(designAddon, {
       look,
       small: made.small,
       leftOut: made.leftOut,
+      onOpen: false,
+      replaced: false,
     };
   },
 });
+
+/**
+ * A drawing put on the design open in the editor, in place of a new design: one made from words, or a template laid
+ * out again for its size. The design keeps its own name and size. What was on it is kept in Earlier versions first, as
+ * a change from outside the editor always is, and the editor shows the new drawing as soon as it's done.
+ */
+async function drawnOnOpen(
+  ctx: CommandContext,
+  d: Design,
+  doc: DesignDoc,
+  change: { readonly said: string; readonly payload: Record<string, unknown> },
+): Promise<{ revision: number; replaced: boolean }> {
+  const replaced = d.doc.pages?.some((p) => p.layers.length > 0) ?? false;
+  await keepVersion(ctx, d, 'sitting');
+  const revision = d.revision + 1;
+  await ctx.tx
+    .update(designs)
+    .set({
+      doc,
+      revision,
+      editedBy: userIdOf(ctx.actor),
+      changedAt: changeMoment(ctx.meta),
+      preview: null,
+      previewRevision: null,
+    })
+    .where(eq(designs.recordId, d.id));
+  await ctx.emit({
+    type: 'design.design.changed',
+    entityType: 'custom_record',
+    entityId: d.id,
+    payload: { designId: d.id, revision, template: d.template, ...change.payload },
+    after: { changes: [change.said] },
+  });
+  return { revision, replaced };
+}
+
+/** A design made from words on the design open in the editor (`drawnOnOpen`), in its own size and with its own name. */
+async function madeOnOpen(
+  ctx: CommandContext,
+  d: Design,
+  made: ReturnType<typeof compose>,
+  look: DesignLook,
+): Promise<DesignMakeOutput> {
+  const pages = made.doc.pages.length;
+  const { revision, replaced } = await drawnOnOpen(ctx, d, made.doc, {
+    said: W.make.madeOn(pages),
+    payload: { made: true, pages },
+  });
+  return {
+    designId: d.id,
+    name: d.name,
+    template: d.template,
+    revision,
+    pages,
+    size: sizeWords(sizeOfRow(d)),
+    look,
+    small: made.small,
+    leftOut: made.leftOut,
+    onOpen: true,
+    replaced,
+  };
+}
+
+/**
+ * A template's drawing put on the design open in the editor (`drawnOnOpen`): laid out again for that design's size,
+ * every page, the way Change size does it, so it keeps the size the person was working in.
+ */
+async function templateOnOpen(
+  ctx: CommandContext,
+  d: Design,
+  from: { readonly doc: DesignDoc; readonly size: DesignSizeKept; readonly name: string },
+  payload: Record<string, unknown>,
+): Promise<TemplateUsedOutput> {
+  const size = sizeOfRow(d);
+  const read = DesignDoc.safeParse(withPagesSized(from.doc, from.size, size));
+  if (!read.success)
+    throw HfosError.rule('design_change_wont_keep', 422, DESIGN_REFUSALS.changeWontKeep);
+  checkDoc(ctx, read.data);
+  const { replaced } = await drawnOnOpen(ctx, d, read.data, {
+    said: W.templates.putOn(from.name),
+    payload,
+  });
+  return {
+    designId: d.id,
+    name: d.name,
+    template: d.template,
+    size: sizeWords(size),
+    onOpen: true,
+    replaced,
+  };
+}
 
 export const designChange = defineAddonCommand(designAddon, {
   name: 'design.design.change',
@@ -1555,6 +1833,7 @@ export const designCommands = [
   templateSave,
   templateUse,
   starterUse,
+  reviewMake,
   designMake,
   designChange,
   versionRestore,

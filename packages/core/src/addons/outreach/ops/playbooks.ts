@@ -191,6 +191,8 @@ export const playbookList = defineAddonQuery(outreachAddon, {
   input: PlaybookListInput,
   output: PlaybookListOutput,
   permission: 'outreach.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   ai: {
     tool: 'outreach_playbooks',
     description:

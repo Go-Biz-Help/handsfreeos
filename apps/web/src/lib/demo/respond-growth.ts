@@ -60,6 +60,12 @@ function reviewRow(r: DemoReview): Reviews['reviews'][number] {
     replyBody: r.reply?.body ?? null,
     replyPostedAt: r.reply ? iso(r.reply.at) : null,
     canReply: true,
+    shared: true,
+    contactEmail: null,
+    contactPhone: null,
+    hiddenAt: null,
+    hiddenReason: null,
+    replyDraft: null,
   };
 }
 
@@ -72,6 +78,8 @@ export function reviewsWith(w: DemoWorld, got: Reviews): Reviews {
   const rated = s.averageRating === null ? 0 : s.total;
   return {
     reviews: [...mine, ...got.reviews],
+    page: got.page,
+    answerDrafts: got.answerDrafts,
     connections:
       w.reviewsConnected && !google
         ? [

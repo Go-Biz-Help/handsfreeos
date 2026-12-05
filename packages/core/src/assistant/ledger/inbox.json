@@ -1,7 +1,7 @@
 {
   "area": "inbox",
   "title": "Inbox, a conversation, phone calls and video calls",
-  "checkedOn": "2026-12-03",
+  "checkedOn": "2026-12-05",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/inbox.tsx": "310744fe4a62",
     "apps/mobile/src/app/app/w/[workspaceId]/call/[callId].tsx": "1113c4963af3",
@@ -104,13 +104,14 @@
     "apps/web/src/components/video-call/call-frame.tsx": "7b091210e351",
     "apps/web/src/components/video-call/call-notes.tsx": "571d64d4cdef",
     "apps/web/src/components/video-call/call-panels.tsx": "327306ddc841",
-    "apps/web/src/components/video-call/call-room.tsx": "27b4235b2483",
-    "apps/web/src/components/video-call/call-stage.tsx": "6640fa5416c2",
+    "apps/web/src/components/video-call/call-room.tsx": "df8028379fef",
+    "apps/web/src/components/video-call/call-stage.tsx": "de8aa413602f",
     "apps/web/src/components/video-call/chat-text.tsx": "4bf41ffbf897",
     "apps/web/src/components/video-call/coach-float.tsx": "f4d4132cb46e",
     "apps/web/src/components/video-call/customer-call.tsx": "95df1e2ea086",
     "apps/web/src/components/video-call/link-call.tsx": "463d1bf669c9",
     "apps/web/src/components/video-call/mic.tsx": "b240072282ea",
+    "apps/web/src/components/video-call/own-share.tsx": "90ab3d425b7f",
     "apps/web/src/components/video-call/poll-panel.tsx": "e0c0aae73199",
     "apps/web/src/components/video-call/poll-popup.tsx": "e772074533b3",
     "apps/web/src/components/video-call/pre-join.tsx": "0951bedd2674",
@@ -2073,6 +2074,13 @@
       "file": "apps/web/src/components/video-call/screen-marks.tsx:523",
       "covered": "person",
       "by": "drawing on own screen"
+    },
+    {
+      "path": "Video → your own shared screen → 'You’re sharing your screen' while it has the call in it; Show it anyway, Hide it",
+      "kind": "do",
+      "file": "apps/web/src/components/video-call/own-share.tsx:123",
+      "covered": "person",
+      "by": "the person’s own view of what they share; the Assistant isn’t in the call"
     },
     {
       "path": "Video → Leave",

@@ -18,6 +18,7 @@ import {
   BROADCAST_LIMITS as L,
   BROADCAST_PEOPLE,
   BROADCAST_WORDS as W,
+  broadcastNotificationBody,
   broadcastNotReady,
   type BroadcastBusinesses,
   type BroadcastKind,
@@ -55,6 +56,7 @@ interface Draft {
   subject: string;
   fromName: string;
   title: string;
+  notificationText: string;
   body: string;
   buttonLabel: string;
   buttonUrl: string;
@@ -72,6 +74,7 @@ const draftOf = (b: View | null): Draft =>
         subject: b.subject,
         fromName: b.fromName,
         title: b.title,
+        notificationText: b.notificationText,
         body: b.body,
         buttonLabel: b.buttonLabel,
         buttonUrl: b.buttonUrl,
@@ -86,6 +89,7 @@ const draftOf = (b: View | null): Draft =>
         subject: '',
         fromName: BROADCAST_FROM_NAME,
         title: '',
+        notificationText: '',
         body: '',
         buttonLabel: '',
         buttonUrl: '',
@@ -102,6 +106,7 @@ const saveBody = (d: Draft) => ({
   subject: d.subject,
   fromName: d.fromName,
   title: d.title,
+  notificationText: d.notificationText,
   body: d.body,
   buttonLabel: d.buttonLabel,
   buttonUrl: d.buttonUrl,
@@ -408,6 +413,7 @@ export function BroadcastEditor({
                     ...d,
                     subject: w.subject || d.subject,
                     title: w.title || d.title,
+                    notificationText: w.notificationText || d.notificationText,
                     body: w.body,
                     buttonLabel: w.buttonLabel || d.buttonLabel,
                   }))
@@ -451,6 +457,36 @@ export function BroadcastEditor({
                   placeholder={draft.subject || undefined}
                   onChange={(e) => set('title', e.target.value)}
                   data-testid="broadcast-title"
+                />
+              </Field>
+            ) : null}
+            {draft.sendApp ? (
+              <Field
+                label={W.notificationText}
+                htmlFor="broadcast-notification-text"
+                hint={
+                  <span className="flex items-start justify-between gap-3">
+                    <span>{W.notificationTextAbout}</span>
+                    <span
+                      className="flex-none tabular-nums"
+                      data-testid="broadcast-notification-text-count"
+                    >
+                      {W.notificationTextCount(draft.notificationText.length, L.notificationText)}
+                    </span>
+                  </span>
+                }
+              >
+                <Textarea
+                  id="broadcast-notification-text"
+                  value={draft.notificationText}
+                  maxLength={L.notificationText}
+                  rows={2}
+                  placeholder={
+                    broadcastNotificationBody({ notificationText: '', body: draft.body }) ||
+                    undefined
+                  }
+                  onChange={(e) => set('notificationText', e.target.value)}
+                  data-testid="broadcast-notification-text"
                 />
               </Field>
             ) : null}

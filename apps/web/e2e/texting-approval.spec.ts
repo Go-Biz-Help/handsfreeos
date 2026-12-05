@@ -42,8 +42,14 @@ test('guided texting approval: what’s coming, four parts, example texts by kin
   await page.getByLabel('Your EIN').fill('12-3456789');
   await page.getByLabel('The date on your IRS letter').fill('2019-04-02');
   const legalName = await page.getByLabel('The name on your IRS letter').inputValue();
+  // Next from the bottom of a question opens the next one at the top of the page (the owner, 4 Dec 2026).
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await next.click();
   await expect(card).toHaveAttribute('data-screen', 'where');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.setViewportSize({ width: 1280, height: 832 });
   // What was answered sits beside the next question.
   const answered = page.getByTestId('guided-step-business');
   await expect(answered).toHaveAttribute('data-state', 'done');

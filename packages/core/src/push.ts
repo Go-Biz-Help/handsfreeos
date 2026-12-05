@@ -4,7 +4,8 @@
  * contract in prose).
  *
  * - **Switches:** `users.settings.push`, one per moment, a key of its own beside the email switches (0058). Each is
- *   on unless the person turned it off, except `payment`, which is off until they turn it on. `pushSwitchOn` reads
+ *   on unless the person turned it off, except `payment` and `news`, which are off until they turn them on (`news`
+ *   is HandsFreeOS's own news: Apple allows a promotional push only to people who opted in). `pushSwitchOn` reads
  *   one exactly as `private.push_on` does. A save sends them all: `user.update_profile` replaces a top-level key
  *   whole. `customerWaiting` is a new message nobody has answered yet, as it arrives; `missedCall` is a call nobody
  *   took, and the voicemail if one was left; `urgent` is what can't wait, a customer left waiting past the reply
@@ -58,19 +59,27 @@ export const PUSH_SWITCHES = [
    * someone set ("tell me when Dana writes").
    */
   'assistant',
+  /**
+   * HandsFreeOS news (the owner, 4 Dec 2026): a news broadcast from Admin → Broadcasts, a new feature or a tip. Off
+   * until the person says yes (the phone's one-time ask, `NEWS_ASK`, or Settings → Notifications), since Apple allows a
+   * promotional push only to people who opted in. An important notice goes whatever this says.
+   */
+  'news',
 ] as const;
 export type PushSwitch = (typeof PUSH_SWITCHES)[number];
+/** The switches that are off until the person turns them on: payments, and HandsFreeOS news. */
+export const OFF_UNTIL_TURNED_ON: readonly PushSwitch[] = ['payment', 'news'];
 /** The kinds nobody turns off (a check-in's): not a switch in Settings, and always on (`private.push_on`). */
 export const ALWAYS_ON = 'safety' as const;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** One of a person's push switches, from their settings: the stored choice, else on (payments: off). */
+/** One of a person's push switches, from their settings: the stored choice, else on (payments and news: off). */
 export function pushSwitchOn(settings: unknown, key: PushSwitch): boolean {
   const push = isRecord(settings) ? settings['push'] : undefined;
   const chosen = isRecord(push) ? push[key] : undefined;
-  return typeof chosen === 'boolean' ? chosen : key !== 'payment';
+  return typeof chosen === 'boolean' ? chosen : !OFF_UNTIL_TURNED_ON.includes(key);
 }
 
 /** Every switch, as a save sends them (`settings: { push: … }`). */
@@ -92,6 +101,7 @@ export const PushSwitches = z.object({
   stock: z.boolean(),
   tasks: z.boolean(),
   assistant: z.boolean(),
+  news: z.boolean(),
 });
 export type PushSwitches = z.infer<typeof PushSwitches>;
 
@@ -276,10 +286,16 @@ export const PUSH_CATEGORIES = {
   /**
    * An important notice from HandsFreeOS (Admin → Broadcasts, 20261027039900): an outage, a change to prices or terms.
    * To the person's own phones, about no business; Open goes to the message (`/app/announcements/<id>`). Never
-   * switched off: staff send one only for what everyone must know. News broadcasts never push (the owner, 3 Dec 2026:
-   * the bell only), since Apple allows promotional pushes only to people who opted in.
+   * switched off: staff send one only for what everyone must know. A staff member's own test of a broadcast, news
+   * too, goes as one of these, so they see it on their phone whatever their news switch says.
    */
   announcement: { switch: 'safety', buttons: ['open'] },
+  /**
+   * HandsFreeOS news (Admin → Broadcasts' News, the owner's pick, 4 Dec 2026): the same as an important notice, but
+   * only to the phones of people who turned HandsFreeOS news on, since Apple allows promotional pushes only to people
+   * who opted in. Open goes to the message.
+   */
+  news: { switch: 'news', buttons: ['open'] },
 } as const satisfies Record<
   string,
   { readonly switch: PushSwitch | typeof ALWAYS_ON; readonly buttons: readonly PushButton[] }
@@ -302,6 +318,7 @@ export const isStaffPush = (category: PushCategory): boolean =>
 export const PERSONAL_PUSH_CATEGORIES: readonly PushCategory[] = [
   'extension_sign_in',
   'announcement',
+  'news',
 ];
 export const isPersonalPush = (category: PushCategory): boolean =>
   PERSONAL_PUSH_CATEGORIES.includes(category);
@@ -311,6 +328,7 @@ export const PERSONAL_PUSH_PATH = '/app/extension-sign-in/';
 export const PERSONAL_PUSH_PATHS: Readonly<Partial<Record<PushCategory, string>>> = {
   extension_sign_in: PERSONAL_PUSH_PATH,
   announcement: '/app/announcements/',
+  news: '/app/announcements/',
 };
 
 /** The buttons of a category that run a command: the ones a push carries a command id for. */

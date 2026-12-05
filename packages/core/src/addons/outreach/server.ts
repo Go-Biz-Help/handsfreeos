@@ -8,6 +8,7 @@ import { OUTREACH_LOOK_ALIKES, OUTREACH_PLACES } from './ai-places';
 import { OutreachSettingsSchema } from './chat-read';
 import { outreachAddon } from './manifest';
 import { activityCommands, activityQueries } from './ops/activity';
+import { briefQueries } from './ops/brief';
 import { askCommands, askQueries } from './ops/asks';
 import { alertCommands } from './ops/alerts';
 import { automationCommands, automationQueries } from './ops/automation';
@@ -122,6 +123,7 @@ export const outreachAddonServer: AddonServerModule = {
   ],
   queries: [
     ...playbookQueries,
+    ...briefQueries,
     ...saveQueries,
     ...activityQueries,
     ...friendQueries,

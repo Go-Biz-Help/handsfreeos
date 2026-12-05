@@ -12,6 +12,7 @@ import {
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useStepTop } from '@/lib/use-step-top';
 
 export interface FormSteps {
   /** One page per screen (the form's `onePageAtATime`, and more than one page showing). */
@@ -55,11 +56,12 @@ export function useFormSteps(
   const found = state.pages.findIndex((p) => p.page.id === current);
   const index = found < 0 ? 0 : found;
   const count = state.pages.length;
+  // Each page opens at the top.
+  useStepTop(stepped ? (state.pages[index]?.page.id ?? null) : null);
 
   const go = (pageId: string | undefined) => {
     if (!pageId) return;
     setCurrent(pageId);
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const problemsHere = () => {

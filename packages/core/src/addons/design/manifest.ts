@@ -82,6 +82,22 @@ export const designAddon = defineAddon({
     covers: ['design_design'],
     permission: 'design.use',
   },
+  // What it shares with other add-ons (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md): its brief, read first.
+  shares: [
+    {
+      name: 'design.brief',
+      what: 'What’s going on in Design Studio now: designs made and edited lately, and pictures the AI is making.',
+    },
+  ],
+  // Its AI (docs/addon-architecture.md, "An add-on's AI"; the add-on teamwork plan, round 6): mostly the one other
+  // add-ons' AIs hand a design to. It makes new designs only; one someone made is theirs to change.
+  brain: {
+    job: 'You make the business look sharp and the same everywhere: flyers, social posts, stories, cards, postcards, signs and email headers in its own logo, colors and font. When another add-on’s AI asks for a design (a Just Listed flyer, a finished-job post, a promotion), make it from the words you’re given, keep the words short, never invent prices, dates or claims, and say what you made and its name. On your own, look for designs started lately and left unfinished, and for a ready-made template that fits something coming up. Always make a new design: never change one someone on the team made. An AI picture costs money, so it waits for a person’s yes.',
+    wakesOn: ['look.changed'],
+    reads: ['design.design.list', 'design.starter.list'],
+    doesAlone: ['design.design.make'],
+    suggests: ['design.picture.make', 'design.picture.cut_out'],
+  },
   events: {
     emits: [
       'design.design.created',
@@ -99,6 +115,7 @@ export const designAddon = defineAddon({
       'design.design.resized',
       'design.aipicture.asked',
       'design.aipicture.finished',
+      'design.review.made',
     ],
     consumes: [
       // The brand kit changed: every design that follows it catches up (design.brand.follow).
@@ -111,6 +128,11 @@ export const designAddon = defineAddon({
       'design.photo.used',
       // Someone asked the AI for a picture, or for a background taken away: the worker makes it.
       'design.aipicture.asked',
+      // A customer left a new 5-star review (core's): drawn on the Customer review template when Content Creator
+      // wants posts from reviews.
+      'review.received',
+      // A review was drawn: the worker draws each page into Your pictures and hands them to Content Creator.
+      'design.review.made',
     ],
   },
   // Drawing a design's file or picture, one at a time (the worker module's `heavyJobs`), and making an AI picture.

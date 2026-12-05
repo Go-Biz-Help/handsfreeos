@@ -127,6 +127,8 @@ export const coordinateToday = defineAddonQuery(realestateAddon, {
   input: CoordinateInput,
   output: TodayOutput,
   permission: 'realestate.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: {
     tool: 'realestate_today',
@@ -207,6 +209,8 @@ export const coordinateExceptions = defineAddonQuery(realestateAddon, {
   input: CoordinateInput,
   output: ExceptionsOutput,
   permission: 'realestate.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: {
     tool: 'realestate_exceptions',
@@ -374,6 +378,8 @@ export const coordinateWaitingRoom = defineAddonQuery(realestateAddon, {
   input: CoordinateInput,
   output: WaitingRoomOutput,
   permission: 'realestate.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: {
     tool: 'realestate_waiting_room',

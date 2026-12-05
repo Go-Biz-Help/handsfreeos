@@ -29,6 +29,7 @@ A plain "step 5" means step 5 of the list you are reading, or of the part named 
 - [The Assistant: Anthropic](#the-assistant-anthropic)
 - [The backup AI: OpenAI](#the-backup-ai-openai)
 - [The calendar: Google, Outlook and online booking](#the-calendar-google-outlook-and-online-booking)
+- [Reviews: Google Business Profile](#reviews-google-business-profile)
 - [Video calls: LiveKit](#video-calls-livekit)
 - [Workflows, the knowledge base and agency templates](#workflows-the-knowledge-base-and-agency-templates)
 - [The AI teammate and website chat](#the-ai-teammate-and-website-chat)
@@ -150,6 +151,7 @@ Make one folder in your password manager named `HandsFreeOS`. Every secret in th
 | Microsoft Entra app                                                        | The **Application (client) ID**, the client secret **Value**, its expiry date, and your Partner Global Account (PGA) ID                                                                                                                                                                                                             | Fly.io secrets `MICROSOFT_OAUTH_CLIENT_ID` and `MICROSOFT_OAUTH_CLIENT_SECRET` on `handsfreeos-worker`. The PGA ID goes only into the Entra app's **Branding & properties** page, under **Add Partner ID to verify publisher**. |
 | Google Gmail client                                                        | The Gmail OAuth client's **Client ID** and **Client secret**                                                                                                                                                                                                                                                                        | Fly.io secrets `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` on `handsfreeos-worker`                                                                                                                                |
 | Google Calendar client                                                     | The Google Calendar OAuth client's **Client ID** and **Client secret**, in the separate `HandsFreeOS Calendar` project                                                                                                                                                                                                              | Fly.io secrets `GOOGLE_CALENDAR_OAUTH_CLIENT_ID` and `GOOGLE_CALENDAR_OAUTH_CLIENT_SECRET` on `handsfreeos-worker`                                                                                                              |
+| Zoho CRM client                                                            | The Zoho API Console client's **Client ID** and **Client Secret**                                                                                                                                                                                                                                                                   | Fly.io secrets `ZOHO_CLIENT_ID` and `ZOHO_CLIENT_SECRET` on `handsfreeos-worker`                                                                                                                                                |
 | Google sign-in client                                                      | The separate OAuth client for Sign in with Google                                                                                                                                                                                                                                                                                   | Supabase's Google provider only                                                                                                                                                                                                 |
 | Google local sign-in client                                                | The OAuth client for Sign in with Google on the local stack (see "Local development")                                                                                                                                                                                                                                               | The repository-root `.env` on your Mac only, as `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`. Git ignores that file.                                                                    |
 | Anthropic API key                                                          | The production key (starts with `sk-ant-api`), linked to the `handsfreeos-worker` service account. A key for your laptop is a separate entry, "Anthropic local key".                                                                                                                                                                | Fly.io secret `ANTHROPIC_API_KEY` on `handsfreeos-worker` only. The local key goes only in `apps/worker/.env` on your Mac.                                                                                                      |
@@ -1837,6 +1839,8 @@ If the Twilio or Postmark screens have moved, search their consoles for "Account
 | `MICROSOFT_OAUTH_CLIENT_SECRET`       | Only for Outlook mailboxes and calendars                                                                                                     | Same as above.                                                                                                                                                                                                                                                                                                                                                                                                                    | The Entra app, **Certificates & secrets**: the client secret value. It expires.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `GOOGLE_OAUTH_CLIENT_ID`              | Only for Connect Gmail                                                                                                                       | Connect Gmail shows a page titled "Gmail isn’t set up yet".                                                                                                                                                                                                                                                                                                                                                                       | The Google Cloud OAuth client (type Web application).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `GOOGLE_OAUTH_CLIENT_SECRET`          | Only for Connect Gmail                                                                                                                       | Same as above.                                                                                                                                                                                                                                                                                                                                                                                                                    | The same Google Cloud OAuth client (starts with `GOCSPX-`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `ZOHO_CLIENT_ID`                      | Only for moving a business from Zoho CRM                                                                                                     | Signing in to Zoho, in **Migrations**, stops at a page saying it isn’t set up on this server. The worker refuses to start with only one of the pair.                                                                                                                                                                                                                                                                              | The Zoho API Console's server-based client. See "Zoho CRM" in "Moving a business here from another CRM".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `ZOHO_CLIENT_SECRET`                  | With `ZOHO_CLIENT_ID`                                                                                                                        | Same as above.                                                                                                                                                                                                                                                                                                                                                                                                                    | The same Zoho client.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `FACEBOOK_APP_ID`                     | Only for Facebook Messenger, Instagram messages and Facebook reviews                                                                         | **Connect Facebook**, in **Settings** → **Facebook & Instagram** and in **Reviews**, shows a page titled “Facebook isn’t set up yet”.                                                                                                                                                                                                                                                                                             | The Meta app, **App settings** → **Basic**: the **App ID**. See “Facebook and Instagram messages: Meta”.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `FACEBOOK_APP_SECRET`                 | With `FACEBOOK_APP_ID`                                                                                                                       | Same as above. A wrong one refuses every webhook from Meta (`rejected an unsigned or mis-signed Meta webhook`).                                                                                                                                                                                                                                                                                                                   | The same page: **App secret** → **Show**. Worker only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `META_WEBHOOK_VERIFY_TOKEN`           | Once, when Meta's webhook is saved                                                                                                           | Meta can’t verify `https://hooks.handsfreeos.com/webhooks/meta`, so no message arrives.                                                                                                                                                                                                                                                                                                                                           | You make it up with `openssl rand -hex 24`; the same value goes into Meta’s webhook setup (Meta Part 3 and 4). It must be 16 characters or more. Worker only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -2965,6 +2969,7 @@ The console steps below describe the goal. If a console has moved or works diffe
 | `MICROSOFT_OAUTH_CLIENT_SECRET`        | The Entra app, **Certificates & secrets**                | See "Rotating the client secrets" in "Connected mailboxes: Outlook and Gmail". Put the new expiry date in your calendar. Outlook calendars use the same secret.                                                                                                                                 |
 | `GOOGLE_OAUTH_CLIENT_SECRET`           | The Google Cloud OAuth client                            | See "Rotating the client secrets" in "Connected mailboxes: Outlook and Gmail".                                                                                                                                                                                                                  |
 | `GOOGLE_CALENDAR_OAUTH_CLIENT_SECRET`  | The `HandsFreeOS Calendar` project's Google OAuth client | See "Rotating the Google Calendar client secret" in "The calendar: Google, Outlook and online booking".                                                                                                                                                                                         |
+| `ZOHO_CLIENT_SECRET`                   | The Zoho API Console, **Client Secret**                  | See "Zoho CRM" in "Moving a business here from another CRM".                                                                                                                                                                                                                                    |
 | `TURNSTILE_SECRET_KEY`                 | Cloudflare's **Turnstile** page, the widget's settings   | See the end of "Protect the booking page with Turnstile (optional)" in "The calendar: Google, Outlook and online booking". Give the worker the new secret at once.                                                                                                                              |
 | `FLY_API_TOKEN`                        | `fly tokens create org` (Fly Part 9)                     | Store the new token in GitHub, then find the old token's ID and revoke it (end of Fly Part 9).                                                                                                                                                                                                  |
 | `WORKER_ENCRYPTION_KEY`                | `openssl rand -base64 32`                                | See "Rotating the worker encryption key" below.                                                                                                                                                                                                                                                 |
@@ -8833,6 +8838,50 @@ The other seeded calendars show the other shapes: **Dale’s calendar** books Da
 
 The seed also connected Dale's stand-in Google calendar and read in three busy times, which show as **Busy** in **Calendar**. The stand-in lives in the memory of the process that made it, so the running worker's first check of Dale's calendar, within about five minutes, clears them. To see busy times again, add one as in "Trying the calendar locally" and click **Sync now** as Dale.
 
+## Reviews: Google Business Profile
+
+A business connects its Google Business Profile on **Reviews** (**Connect** on Google's card). HandsFreeOS then reads its reviews every hour, lets the team answer them, and keeps the place's own "write a review" link (Google's `newReviewUri`). The business's review page offers that link for **Post on Google** whenever **Settings** → **Workspace** has no **Review link** of its own; a typed link always wins (`docs/reviews.md`).
+
+Google opens the Business Profile APIs to an app only after it approves the Cloud project. Until then the worker has no Google client, and **Connect** shows a page titled “Google isn’t set up yet”.
+
+### Ask Google for access
+
+Google only says yes when the person applying manages a Business Profile that is verified, has been live for 60 days or more, and lists a website. Use the Google account that is an owner or manager on that profile for every step.
+
+1. Open `https://console.cloud.google.com`.
+2. Open the project picker in the top bar and click **New project**.
+3. In **Project name**, enter `HandsFreeOS Reviews`, then click **Create**.
+4. Select `HandsFreeOS Reviews` in the project picker.
+5. On the project's **Dashboard**, copy the **Project number** from the **Project info** card.
+6. Open `https://support.google.com/business/contact/api_default`.
+7. In the drop-down, choose **Application for Basic API Access**.
+8. Fill in the form with the profile's owner email, `Go Biz Help (HandsFreeOS)`, `https://handsfreeos.com` and the project number. For what it's for, say that each business connects its own Business Profile to see and answer its reviews and to get its own "leave a review" link.
+9. Click **Submit**.
+
+   Google answers by email, usually in about two weeks. To check: **APIs & Services** → **Quotas** for the Business Profile APIs shows **0** requests per minute until it's approved, and **300** after.
+
+### After Google says yes
+
+1. In `HandsFreeOS Reviews`, go to **APIs & Services** → **Library** and enable **My Business Account Management API**, **My Business Business Information API** and **Google My Business API**.
+2. Go to **Google Auth platform** → **Branding** and fill it in as for the calendar project ("Fill in Branding" in "The Google Calendar project").
+3. Go to **Google Auth platform** → **Data Access**, click **Add or remove scopes**, add `https://www.googleapis.com/auth/business.manage`, then click **Save**.
+4. Go to **Google Auth platform** → **Clients** and click **Create client**.
+5. Choose **Web application**, name it `HandsFreeOS reviews worker`, and under **Authorized redirect URIs** add exactly `https://hooks.handsfreeos.com/oauth/google/callback`.
+6. Click **Create**, and copy the **Client ID** and **Client secret** into a password manager entry named "Google Reviews client".
+7. In Terminal, run (with your own two values):
+
+   ```bash
+   fly secrets set --app handsfreeos-worker GOOGLE_REVIEWS_OAUTH_CLIENT_ID="…apps.googleusercontent.com" GOOGLE_REVIEWS_OAUTH_CLIENT_SECRET="GOCSPX-…"
+   ```
+
+   The worker restarts on its own.
+
+8. In a business, open **Reviews** and click **Connect** on Google's card, then sign in with an account that manages a Business Profile.
+
+   You should see Google's card say **Connected**, the profile's reviews in the list within a minute, and **Post on Google** on the review page.
+
+`business.manage` is a sensitive scope: until Google verifies the app (**Google Auth platform** → **Verification Center**), people see an "unverified app" warning, and only test users can connect while the app is in Testing.
+
 ## Video calls: LiveKit
 
 HandsFreeOS video calls (`docs/video-calls.md`) run on LiveKit Cloud. Only the worker holds LiveKit's three values,
@@ -11934,6 +11983,88 @@ What is different about this door, and what to tell a business:
 - **It does not expire, and it cannot be refreshed.** If one stops working — usually because somebody deleted the private integration — the connection asks for a new one rather than trying to renew.
 - **Deleting it ends our access completely.** After the move, the business deletes the private integration in GoHighLevel. That is the whole of it; there is nothing to revoke on our side.
 
+### HubSpot
+
+HubSpot connects the same way: a key the business makes in its own HubSpot account and pastes here (**Settings** → **Migrations** → **Connect** → **HubSpot**; the words on that dialog are HubSpot's entry in `MIGRATION_SOURCE_DOORS`, `packages/core/src/schemas/migration.ts`). The adapter is `apps/worker/src/migrations/adapters/hubspot.ts`, its test is `apps/worker/test/migrations-hubspot.test.ts`, and nothing in it writes to HubSpot. There is no HubSpot app to set up and no secret on the worker.
+
+What the business does, in their own HubSpot (a super admin, or someone with developer tools access):
+
+1. **Development** → **Keys** → **Service keys** → **Create service key**. Call it HandsFreeOS.
+2. **Add new scope**, and tick the read access for what they want brought: contacts (`crm.objects.contacts.read`), companies, deals, owners, the contact, company and deal schemas (`crm.schemas.contacts.read` and the two beside it) for custom fields, `sales-email-read` for the words of their emails, `files` and `files.ui_hidden.read` for the files on emails and notes, and `e-commerce` for products. The full list is `HUBSPOT_SCOPES` in the adapter. Contacts is the least it can usefully have.
+3. **Create**, then click the key, **Show**, **Copy**.
+
+A legacy private app's token works too (**Development** → **Legacy apps** → the app → **Auth** → **Show token**). HubSpot stopped new private apps on 26 October 2026, but the ones already made keep working. No account ID is asked for: the key knows its account, and the worker reads the account number back from it.
+
+What comes across, and how it lands:
+
+- **Contacts, companies, owners** (as the team), **deals** (as leads, in their pipeline and stage, won or lost by HubSpot's own flags; on the company when no contact is named on one), and **custom contact, company and deal properties** (as custom fields with their values; a choice comes across as its label, not HubSpot's internal value). The lifecycle stage ("Lead", "Customer") becomes a tag, and a job title goes in the customer's notes.
+- **Notes and tasks**, on the contact, deal and company they are on, each one that came across.
+- **Files on notes**, under **Files**, in the Files of the contact, deal or company the note is on. The scan counts the notes that hold files (a note can hold more than one), and asks for one file's link, so a key without the two file scopes is told before anything moves: HubSpot answers it as if the file weren't there.
+- **Emails, texts, WhatsApp and LinkedIn messages, and calls**, with recordings and email attachments copied. HubSpot keeps each one on the contact rather than in a thread, so the adapter makes the threads: an email thread for every contact with emails, a phone thread for every contact with calls or texts. The notes typed against a call come across as a note beside it.
+- **Meetings**, as visits on one calendar called "HubSpot meetings", switched off until its hours are set.
+- **Products**, at their price.
+
+What stays in HubSpot, and the scan says so: emails, calls and texts that are only on a company or a deal (a conversation here is with a customer), anything on no record at all, files on anything but a note or an email, forms, quotes, invoices and tickets. A deal in another currency comes across as the same number, with the currency kept beside it.
+
+HubSpot's limits: 100 requests every ten seconds on Free and Starter (190 on Professional and Enterprise), and 250,000 a day. The adapter keeps one request every 110 ms per key and asks again up to three times after a 429. Past that, or on the daily limit, it hands the batch back to the engine to wait (`SourceRateLimitError`): half a minute for the ten-second limit, an hour at a time for the daily one, which HubSpot resets at midnight in the account's time zone. Neither uses up a try. Search, used only to count, keeps to its own five a second.
+
+**Not yet run against a real HubSpot account from this repository.** The endpoints and fields follow HubSpot's docs as of 3 Dec 2026. Before the first client, do the steps in "Before the first real migration" with a HubSpot test account.
+
+### Pipedrive
+
+Pipedrive connects with the person's own **API token**. There is no sign-in and no account id to find: a Pipedrive token reaches exactly one company. The reader is `apps/worker/src/migrations/adapters/pipedrive.ts`.
+
+What the business does, in their own Pipedrive:
+
+1. Sign in as an **admin**. A token sees what its owner sees, so a non-admin's token leaves out records that are private to other people, and the scan says so.
+2. Click the profile picture → **Personal preferences** → **API**, and copy the token.
+
+Then, in HandsFreeOS: **Migrations** → **Connect a CRM** → **Pipedrive**, and paste it. It goes straight to the worker and is sealed there, like a GoHighLevel token, and it is sent to Pipedrive in the `x-api-token` header, never in an address.
+
+What comes across, and where it lands:
+
+- **People** → customers, with their labels as tags. **Organizations** → companies. **Users** → the team, matched by email.
+- **Pipelines and stages** → pipelines. **Deals**, archived ones too → leads in their stage, won or lost where those live here. The **Leads Inbox** → leads on a board of its own called "Leads Inbox".
+- **Activities** that are a meeting or lunch at a time of day → appointments on one calendar, "Meetings from Pipedrive", which arrives as a draft like any moved calendar. Every other activity (calls, tasks, deadlines, emails to send) → tasks. **Notes** → notes on the customer's timeline.
+- **Custom fields** on people, organizations and deals → fields on customers, companies and leads, with their values. Fields that pick another Pipedrive record (a person, an organization, a user) stay behind, because their value is Pipedrive's own number for that record; the scan counts them.
+- **Products** → products, at their first price.
+- **Files** on a person, organization, deal or lead → files on that record (the person first, then the deal or lead, then the company). Files that came in with an email stay with it in Pipedrive.
+
+A deal on an organization with nobody named becomes a lead on that company. An activity or a note keeps every record it hangs off in Pipedrive: its person, its deal or lead, its organization. One on a deal or lead with nobody named also goes on that deal's person. Nobody is ever guessed from an organization's people, and one with nothing behind it is set aside with the reason.
+
+What stays behind: emails synced into Pipedrive (its API shares only the token owner's mailbox), call logs, projects, and anything only a Pipedrive automation knew about.
+
+Pipedrive retired its v1 lists of people, organizations, deals, activities, products, pipelines and stages in 2026, so those are read from **v2** (cursor paging, 500 a page). Notes, files, users and the Leads Inbox have no v2 list and are read from v1. A token gets about 20 requests every two seconds on the smallest plan and a company shares one daily budget. The reader waits out a short 429 and asks again. A longer one, or a day's budget spent, goes back to the engine, which puts the batch back in the queue and asks again within the hour, so a move never stops because Pipedrive was busy. The scan pages at most 40 pages per list before it says "about".
+
+### Zoho CRM
+
+A business on Zoho CRM connects by signing in to Zoho: there is no token to paste. It reads leads, contacts, accounts, deals, tasks, notes, calls, meetings, attachments and custom fields, read-only, through Zoho's v8 API. The adapter is `apps/worker/src/migrations/adapters/zoho.ts`, and what maps to what is at the top of it.
+
+**Setting up the Zoho app, once.** Sign in to Zoho as the HandsFreeOS account, not a client's:
+
+1. Open [api-console.zoho.com](https://api-console.zoho.com) → **Add Client** → **Server-based Applications** → **Create Now**.
+2. **Client Name**: `HandsFreeOS`. **Homepage URL**: `https://handsfreeos.com`. **Authorized Redirect URIs**: `https://hooks.handsfreeos.com/migrations/callback`. Then **Create**.
+3. Open the new client's **Settings** tab. Turn on every data center listed, tick **Use the same OAuth credentials for all data centers**, and **Save**. Without this, a business whose Zoho lives in Europe, India, Australia or anywhere else outside the US can’t sign in.
+4. Open **Client Secret**, and copy the **Client ID** and the **Client Secret**.
+5. On your computer: `fly secrets set ZOHO_CLIENT_ID=… ZOHO_CLIENT_SECRET=… -a handsfreeos-worker`. Both together: the worker refuses to start with only one.
+
+**What a business does.** **Migrations** → **Connect a CRM** → **Zoho CRM** → **Sign in to Zoho CRM** → sign in at Zoho → **Accept**. Whoever signs in should be a Zoho administrator: Zoho shows the import only what that person’s own profile may see, and the scan lists anything it was refused as refused, never as empty.
+
+What is different about Zoho, and what to tell a business:
+
+- **Zoho is in several data centers.** The sign-in starts at accounts.zoho.com, and Zoho sends the person back with where their account really is. The worker matches that against Zoho's own list and nothing else, and keeps it at the front of the connection's account id (`eu:20123456`), because every later request has to go to the same place.
+- **Deals, tasks and notes keep what they hung off.** A deal comes with its contact and its company. A task or a note on a deal sits on that lead and on the deal's contact; one on an account sits on that company. A call or a meeting needs a person, so one on a deal or an account lands on the deal's contact, or the account's first contact, and says so in its own words ("On the deal “Roof repair”"). One with nothing behind it is reported as not linked.
+- **A lead becomes a customer tagged "Zoho lead".** A converted lead isn’t brought twice: it is the contact it became.
+- **Calls come as calls with a summary.** Zoho logs calls by hand, so what was written (subject, purpose, result, description) is the call's summary on the customer's timeline. A call that was only scheduled comes as a task to make it.
+- **Meetings land on one calendar**, "Meetings from Zoho CRM", as a draft, because Zoho has no calendars of its own.
+- **Custom fields come on all four**: Leads and Contacts as customer fields, Accounts as company fields, Deals as lead fields. A lookup, subform or file-upload field has no kind here; the scan names them, and their values are kept with each record.
+- **Files are read one record at a time.** Zoho has no list of every attachment, so files cost one request per customer, company and deal. On a large account that is most of a day's Zoho API allowance, and the move waits and carries on when Zoho says to slow down.
+- **Afterwards, the business revokes access** in Zoho: their profile → **Connected Apps** → HandsFreeOS → **Revoke**.
+
+**Rotating the secret.** In the API Console, open the client → **Client Secret** → **Regenerate**, then set the new `ZOHO_CLIENT_SECRET` on `handsfreeos-worker`. Connections already made keep working: their refresh tokens are tied to the client id, not the secret.
+
+**Not yet run against a live Zoho org.** The endpoints, data centers, paging and error shapes follow Zoho's published v8 API (checked 3 Dec 2026), and `apps/worker/test/migrations-zoho.test.ts` holds them. Before the first client, run "Before the first real migration" below with a Zoho trial account.
+
 ### Salesforce: HandsFreeOS's app, and connecting
 
 Salesforce has no key a business can paste, so it is the one source that connects only by signing in: a person signs in to their own Salesforce org through HandsFreeOS's app, and the move reads that org. The adapter is `apps/worker/src/migrations/adapters/salesforce.ts`. It reads every category with Salesforce's REST API (v64.0), and never writes to Salesforce.
@@ -11995,6 +12126,53 @@ Locally and in tests, migrations read a stand-in agency instead of GoHighLevel: 
 - **A batch keeps failing.** `app.migration_errors` holds a sanitized reason per record, and **Try N again** requeues them. Records that already came across are not brought twice — the source identity sees to that.
 - **A customer is waiting on a decision.** The engine never guesses between two people. Those sit in the review queue and the rest of the import carries on around them.
 - **The counts do not add up.** A source that is still being used while it is read is normal, and the check says so rather than failing. A _duplicate_ is not normal: the identity check would fail, and that is worth stopping for.
+
+### Jobber
+
+Jobber is read through its GraphQL API with a sign-in (OAuth): the business presses **Sign in to Jobber**, approves HandsFreeOS on Jobber's own page, and comes back. Jobber has no tokens to paste. One sign-in is one Jobber account, which is one business here. The adapter is `apps/worker/src/migrations/adapters/jobber.ts`.
+
+**What comes across, and where it lands:**
+
+| In Jobber                         | Here                                                                                                                                                                                                  |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Clients                           | Customers, with every email, phone and tag. A client's other service addresses go on a note beside them. A number with texts switched off in Jobber stays off.                                        |
+| Custom fields on clients          | Custom fields. Fields on jobs are written into each job's notes; fields on properties, quotes and invoices stay in Jobber, and the scan says so.                                                      |
+| Requests                          | Deals on one pipeline, **Jobber requests**, a column for each of Jobber's request stages. A request's assessment is an appointment.                                                                   |
+| Quotes                            | Estimates, with their lines. A quote archived after it became a job counts as accepted.                                                                                                               |
+| Jobs                              | Jobs (the ones Contractor Operations and the job buttons use), titled with their number ("#42 Water heater swap"), on the customer. What the crew was told goes on the customer's timeline as a note. |
+| Visits                            | Appointments on one calendar, **Jobber schedule**, each on the job it belongs to. Visits nobody has booked a time for stay in Jobber.                                                                 |
+| Invoices                          | Invoices, with their lines and what was already paid. Tips are kept beside the invoice.                                                                                                               |
+| Products and services             | Products.                                                                                                                                                                                             |
+| Notes on clients, requests, jobs… | Notes on the customer, each saying which request, quote, job or invoice it was written on.                                                                                                            |
+
+**Limits it lives within.** Jobber charges each question in points, from a bucket of 10,000 per app and account that refills at 500 a second, and allows 2,500 requests in five minutes. Pages are sized to cost a few thousand points at most, the adapter waits when the bucket runs low, and a "slow down" is waited out and asked again. Access tokens last an hour. Jobber turns a refresh token off the moment it hands out the next, so the engine refreshes one connection at a time (`engine/connection.ts`) and always keeps the newest.
+
+**Setting up the Jobber app (once, by an owner of HandsFreeOS):**
+
+1. Go to [developer.getjobber.com](https://developer.getjobber.com) and sign up for a Developer Center account. It is free and separate from any Jobber account a business has.
+2. **Apps** → **New**.
+3. **App name**: HandsFreeOS. **Developer name**: Go Biz Help. **App description**: something like "Moves your clients, jobs, visits, quotes and invoices into HandsFreeOS."
+4. **Scopes**: read access only, never write, for clients, requests, quotes, jobs, scheduled items (visits and assessments), invoices, users, products and services, and custom fields. Jobber rejects a published app that asks for more than it needs, and anything left out comes back from the scan as "Jobber wouldn't let us read this", never as an empty account.
+5. **OAuth Callback URL**: `https://hooks.handsfreeos.com/migrations/callback` (the worker's `WORKER_PUBLIC_URL` plus `/migrations/callback`).
+6. Leave **Refresh token rotation** on. Jobber requires it for published apps, and the engine handles it.
+7. Save, then copy the **Client ID** and the **Client secret** from **Manage Apps**.
+8. Set both on the worker together (it refuses to start with only one):
+
+   ```bash
+   fly secrets set --app handsfreeos-worker JOBBER_CLIENT_ID="…" JOBBER_CLIENT_SECRET="…"
+   ```
+
+Scopes added later mean every business already connected has to sign in again, so tick them all at the start.
+
+**Before the first business.** A new Jobber app is a draft. A draft app works for any Jobber account that signs in to it, but Jobber stops it once it is connected to more than five paying Jobber accounts. Before then, submit it for Jobber's **App Review** from the same page. Jobber also asks a published app to listen for its `APP_DISCONNECT` webhook; HandsFreeOS doesn't have a webhook route for Jobber yet, so that is a small follow-up to build before submitting. Until then, the first five businesses can move.
+
+**Try it first** on a Jobber developer test account (Jobber's "developer testing signup" in its Getting Started guide gives one for 90 days), into a throwaway business here, the same way as "Before the first real migration" above, then take it back with **Take it back**.
+
+**When it goes wrong:**
+
+- **"Jobber didn't accept the sign-in."** The business disconnected HandsFreeOS in Jobber's App Marketplace, or the refresh token was used twice. Pressing **Test in GraphiQL** in the Developer Center does that too, for the account it signs in to. Sign in to Jobber again from **Migrations**.
+- **"Jobber wouldn't let us read …"** The app's scopes in the Developer Center are missing that box. Tick it there, then the business signs in again and scans again.
+- **"Jobber refused the way we asked for …"** Jobber changed its API. The adapter asks Jobber which fields exist before reading and leaves out any that are gone, so this means something bigger changed. The pinned version is `JOBBER_API_VERSION` in the adapter; Jobber supports each version for at least 12 months.
 
 ## Our own books: Admin → Money
 
@@ -12086,22 +12264,36 @@ it, for staff admins (`platform.broadcasts.manage`). Anyone else in support gets
 ### What a broadcast is
 
 - **News** (offers, what's new) or an **Important notice** (an outage, a change to prices or terms). A news email
-  carries an unsubscribe link, the `List-Unsubscribe` headers and the company's postal address, and skips anyone who
-  unsubscribed. A notice goes to everyone, unsubscribed or not, and is never for an offer.
-- **Send as** an email, a notification under the bell (web and phone), or both. Every broadcast shows under the bell
-  without buzzing a phone; only an important notice also goes to people's phones (the owner's pick, 3 Dec 2026). The
-  push is `announcement` in apps/worker/src/push/README.md.
+  carries an unsubscribe link, the `List-Unsubscribe` headers and, as one small line at the very bottom, the company's
+  postal address (CAN-SPAM wants one on any email that promotes something), and skips anyone who unsubscribed. A
+  notice goes to everyone, unsubscribed or not, is never for an offer, and has no address, since a notice about
+  someone's account isn't marketing (the owner asked for less of the address, 4 Dec 2026). Every broadcast email's
+  footer starts by asking anyone who found it in spam to mark it Not spam and move it to their inbox (the owner's
+  ask, 4 Dec 2026).
+- **Send as** an email, a notification under the bell (web and phone), or both. Every broadcast shows under the bell.
+  An important notice also goes to every phone people have on. News goes only to the phones of people who turned on
+  **HandsFreeOS news**, since Apple allows a promotional push only to people who opted in (the owner's pick, 4 Dec
+  2026). That switch is off until they say yes: the phone asks once, on Home, "Get HandsFreeOS news on your phone?",
+  and it's a row in Settings → Notifications on the phone and the web (`news`, migration 20261027040710). The pushes
+  are `announcement` and `news` in apps/worker/src/push/README.md.
+- **The notification has its own short words** (the owner's ask, 4 Dec 2026: "the notification should be shorter so
+  it fits"). Under its title, the bell and phones show **Notification text**, up to 120 characters, with a count
+  beside the box. Left empty, they show the start of the message, cut at a word to fit. The email always has the whole
+  message (`notification_text`, migration 20261027041040; `broadcastNotificationBody` in core).
 - **Who gets it:** the owners (and their agency's owners), or everyone on the team, of every business, those in a free
   trial, those on a paid plan, those with no plan, or businesses picked by name. Practice businesses, businesses being
-  deleted and deleted accounts are never in it (`private.broadcast_audience`).
+  deleted and deleted accounts are never in it (`private.broadcast_audience`). An account on our own domain (an
+  `app@handsfreeos.com` or test account) gets the notification but no email: its copy would only land in HandsFreeOS's
+  own inbox as a new email from "support" (the owner, 4 Dec 2026). How it went shows it as Skipped, saying why.
 - **From** `hello@handsfreeos.com`, with the From name staff type (HandsFreeOS unless changed). Replies go to
   `support@handsfreeos.com` and land on the support desk as tickets.
 - **Send now or at a time,** up to a year out. **Don't send yet** takes a scheduled one back to a draft. **Send me a
-  test** sends the email and the bell's line to the staff member alone.
+  test** sends the email, the bell's line and the push to the staff member alone: to their phones even for news,
+  whatever their own news switch says.
 - **Write with AI** sits above the words (the owner's ask, 3 Dec 2026). **Write it** turns a few words about what to
-  say into the subject, the notification title, the message and the button's words (only with a button link).
-  **Improve it** rewrites what's in the boxes as asked, or in one press: Shorter, Friendlier, Clearer, Fix spelling.
-  The AI's version shows first; nothing changes until **Use this**. It's told never to invent a feature, date, price
+  say into the subject, the notification title and its short text, the message and the button's words (only with a
+  button link). **Improve it** rewrites what's in the boxes as asked, or in one press: Shorter, Friendlier, Clearer,
+  Fix spelling. The AI's version shows first; nothing changes until **Use this**. It's told never to invent a feature, date, price
   or number, and to put anything it wasn't given in [brackets]. The worker asks the model
   (`POST /v1/admin/broadcasts/write`, apps/worker/src/broadcasts/write.ts) with core's prompt
   (packages/core/src/broadcasts/write.ts), for staff with `platform.broadcasts.manage` only. Like support's drafts,
@@ -12112,7 +12304,8 @@ it, for staff admins (`platform.broadcasts.manage`). Anyone else in support gets
 - Send records the event `platform.broadcast_scheduled`; the worker queues `broadcasts.send` for the time
   (apps/worker/src/broadcasts/send.ts). At the time, `private.broadcast_start` writes down everyone the audience
   names right then (`platform.broadcast_recipients`), once.
-- The bell's lines go first, for everyone, then the push for a notice. The emails go 50 a run, a second apart, on
+- The bell's lines go first, for everyone, then the push: a notice's to every phone on, news's to the phones of people
+  with HandsFreeOS news on. The emails go 50 a run, a second apart, on
   Postmark's Broadcasts stream. Each person is marked as sending before their email goes and sent after, so nobody is
   emailed twice. An address Postmark turns away is marked with why; Postmark not answering tries again later.
 - **No Broadcasts stream yet** (`POSTMARK_BROADCAST_STREAM`, "Postmark Part L"): it pauses after the notifications go,

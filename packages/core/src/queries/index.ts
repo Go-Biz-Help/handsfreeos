@@ -12,6 +12,8 @@ import { contactAiQueries } from './contact-ai';
 import { maintenanceForPerson } from './maintenance';
 import { callRingsGet } from './call-rings';
 import { reviewQueries } from './review';
+import { reviewAskQueries } from './review-ask';
+import { reviewWidgetQueries } from './review-widget';
 import { relationshipQueries } from './relationship';
 import { supportAccessList } from './support-access';
 import { recordHoldQueries } from './record-hold';
@@ -322,6 +324,9 @@ export const {
 } = addonRoadmapQueries(ADDON_CATALOG);
 export { addonRoadmapQueries, ADDON_NEWS_DAYS } from './addon-roadmap';
 
+import { addonIdeaList } from './addon-idea';
+export { addonIdeaList } from './addon-idea';
+
 export const queries: readonly QueryDef[] = [
   ...migrationQueries,
   portalAccessGet,
@@ -518,6 +523,8 @@ export const queries: readonly QueryDef[] = [
   ...contactAiQueries,
   ...templateQueries,
   ...reviewQueries,
+  ...reviewAskQueries,
+  ...reviewWidgetQueries,
   ...relationshipQueries,
   // HandsFreeOS support let into private records (Real Estate step 4).
   supportAccessList,
@@ -541,6 +548,8 @@ export const queries: readonly QueryDef[] = [
   addonPickOverview,
   // Admin → Add-on prices (20261027040200).
   addonOfferList,
+  // Ideas from add-ons' AIs: Home's card and each add-on's Ideas list (the add-on teamwork plan, round 2).
+  addonIdeaList,
   // Getting started.
   onboardingStatus,
   onboardingClients,
@@ -615,6 +624,8 @@ export * from './maintenance';
 export * from './extension-sign-in';
 export * from './template';
 export * from './review';
+export * from './review-ask';
+export * from './review-widget';
 export * from './migration';
 export * from './number-import';
 export * from './social';

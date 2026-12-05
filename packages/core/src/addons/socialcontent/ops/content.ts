@@ -195,6 +195,7 @@ function fromRaw(r: RawRow): ContentRow {
     lookFailure: (r['look_failure'] as string | null) ?? null,
     lookAsked: r['look_asked'] === true,
     linkPlace: isLinkPlace(r['link_place']) ? r['link_place'] : null,
+    fromReview: (r['from_review'] as string | null) ?? null,
     createdBy: (r['created_by'] as string | null) ?? null,
     createdAt: asDate(r['created_at'])!,
     updatedAt: asDate(r['updated_at'])!,
@@ -481,6 +482,8 @@ export const contentList = defineAddonQuery(socialcontentAddon, {
   input: ContentListInput,
   output: ContentListOutput,
   permission: 'socialcontent.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: { tool: 'socialcontent_list_own_posts' },
   async handler(ctx, input) {

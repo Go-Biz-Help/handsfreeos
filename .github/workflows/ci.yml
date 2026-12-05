@@ -112,6 +112,15 @@ jobs:
             run: pnpm exec turbo run test --filter=!@hfos/core --filter=!@hfos/worker
             seed: true
     steps:
+      # The stack's ports (54420–54429, supabase/config.toml) sit inside the range Linux picks the runner's outgoing
+      # connections from (32768–60999). A reserved port is never picked for an outgoing connection, and the stack can
+      # still listen on it. First thing, before any step opens a connection: reserved later (as it was until
+      # 4 Dec 2026), a connection the setup steps had already opened still held 54422 or 54424 now and then, and the
+      # job failed before a single test had run (11 jobs in 8 hours on 3 and 4 Dec). scripts/supabase.mjs waits out
+      # any that's left.
+      - name: Keep the stack's ports free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54420-54429
+
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
@@ -135,16 +144,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # The stack's ports (54420–54429, supabase/config.toml) sit inside the range Linux picks the runner's outgoing
-      # connections from (32768–60999). On 2026-10-24 something on the runner already held 54424 when the mail container
-      # asked for it, twice running, and the job failed before a single test had run. A reserved port is never picked for
-      # an outgoing connection, and the stack can still listen on it.
-      - name: Keep the stack's ports free
-        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54420-54429
-
       # When a registry won't hand over an image, scripts/supabase.mjs stops and tries again a minute later, up to
       # ten times, instead of failing the job before a single test has run. On a bad day that is 9 minutes of
-      # waiting, which the limit above has room for.
+      # waiting, which the limit above has room for. A taken port gets two more tries the same way.
       - name: Start the local Supabase stack (auth, database, realtime, storage, mailpit)
         # supabase/setup-cli points the CLI at ghcr.io alone. Without it, the CLI tries each image at
         # public.ecr.aws, then ghcr.io, then Docker Hub, so one registry refusing downloads doesn't stop the stack.
@@ -177,8 +179,9 @@ jobs:
     name: Browser tests (${{ matrix.shard }} of 4)
     runs-on: ubuntu-latest
     # About 7 minutes to start the stack and build, then a quarter of the old 52 minutes of tests, more with retries,
-    # and up to 9 more when a registry holds the stack's images back.
-    timeout-minutes: 40
+    # and up to 9 more when a registry holds the stack's images back. 15 more for a slow Ubuntu mirror (below): on
+    # 3 Dec 2026 the browser's packages took 14 minutes instead of 30 seconds and cut a shard off with no test failed.
+    timeout-minutes: 55
     permissions:
       contents: read
       packages: read
@@ -187,6 +190,10 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
+      # As in `tests`.
+      - name: Keep the stack's ports free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54420-54429
+
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
@@ -207,10 +214,6 @@ jobs:
         run: echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      # As in `tests`.
-      - name: Keep the stack's ports free
-        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54420-54429
 
       - name: Start the local Supabase stack (auth, database, realtime, storage, mailpit)
         run: env -u SUPABASE_INTERNAL_IMAGE_REGISTRY node scripts/supabase.mjs start -x imgproxy,studio,edge-runtime,logflare,vector
@@ -246,8 +249,45 @@ jobs:
             echo "A provider secret or its name is in the web assets"; exit 1
           fi
 
+      # The browser itself downloads in seconds. The Ubuntu packages it needs (fonts, Mesa) come from the runner's
+      # Ubuntu mirror, which some days crawls: 35 MB at 41 kB/s on 3 Dec 2026. So the packages are kept between runs,
+      # and apt finds them already downloaded. A new runner image or Playwright starts from the last copy, and only
+      # what changed comes from the mirror. A pull request's copy is its own; main's is everyone's.
+      - name: Name the browser packages' cache
+        id: browser-packages-key
+        run: |
+          version=$(pnpm --filter @hfos/web exec playwright --version | awk '{print $2}')
+          echo "prefix=playwright-apt-$ImageOS-" >> "$GITHUB_OUTPUT"
+          echo "key=playwright-apt-$ImageOS-$version-$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      - name: Bring back the browser's packages
+        id: browser-packages
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/playwright-apt
+          key: ${{ steps.browser-packages-key.outputs.key }}
+          restore-keys: ${{ steps.browser-packages-key.outputs.prefix }}
+
       - name: Install the Playwright browser
-        run: pnpm --filter @hfos/web exec playwright install --with-deps chromium
+        run: |
+          kept=~/.cache/playwright-apt
+          mkdir -p "$kept"
+          if compgen -G "$kept/*.deb" > /dev/null; then sudo cp "$kept"/*.deb /var/cache/apt/archives/; fi
+          pnpm --filter @hfos/web exec playwright install --with-deps chromium
+          # Drop packages the mirror has replaced, then keep what's left for the next run.
+          sudo apt-get autoclean -qq
+          rm -f "$kept"/*.deb
+          if compgen -G "/var/cache/apt/archives/*.deb" > /dev/null; then cp /var/cache/apt/archives/*.deb "$kept"/; fi
+          echo "$(find "$kept" -name '*.deb' | wc -l) packages kept for the next run"
+
+      # Saved straight away, so a failed test doesn't throw the packages away. The four shards race to save the same
+      # key; one wins and the others only warn.
+      - name: Keep the browser's packages
+        if: steps.browser-packages.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/playwright-apt
+          key: ${{ steps.browser-packages-key.outputs.key }}
 
       - name: Browser tests (${{ matrix.shard }} of 4)
         run: pnpm exec turbo run test:e2e -- --shard=${{ matrix.shard }}/4

@@ -1128,16 +1128,15 @@ describe('crews, work orders and dispatch (the owner’s decisions 7 and 8)', ()
     );
     const day = await as(member, 'contractor.dispatch');
     expect(day.day).toBe(day.today);
-    const byId = new Map<string, Any>(day.visits.map((v: Any) => [v.appointmentId, v]));
-    // Booked a minute or two from now, they're on today or, run at midnight, tomorrow: ask for the day they're on.
-    const shown = byId.has(mine)
-      ? day
-      : await as(member, 'contractor.dispatch', {
-          day: new Date(Date.parse(`${day.today}T00:00:00Z`) + 86_400_000)
-            .toISOString()
-            .slice(0, 10),
-        });
-    const visits = new Map<string, Any>(shown.visits.map((v: Any) => [v.appointmentId, v]));
+    // Booked a minute or two from now, each is on today or, run at midnight, tomorrow: one can be on each, so look on
+    // both days.
+    const next = await as(member, 'contractor.dispatch', {
+      day: new Date(Date.parse(`${day.today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10),
+    });
+    const shown = day.visits.some((v: Any) => v.appointmentId === mine) ? day : next;
+    const visits = new Map<string, Any>(
+      [...day.visits, ...next.visits].map((v: Any) => [v.appointmentId, v]),
+    );
     expect(visits.get(mine)).toMatchObject({
       job: { id: today, name: 'On today' },
       stage: 'scheduled',
@@ -2567,6 +2566,13 @@ describe('the AI helpers (part 7; the owner’s rule, and decisions 6 and 11)', 
       expect(await refused(as(member, 'contractor.job.costing', { jobId }))).toBe('forbidden');
       expect(await seen(member, 'budget_watch')).toBe(0);
       expect(await seen(estimator, 'budget_watch')).toBeGreaterThan(0);
+      // Other add-ons read it in its brief, which names a job's money only to people who may see job costs.
+      expect((await as(estimator, 'contractor.brief')).lines).toContain(
+        '“Over budget” is over budget: Other costs are $200 over the $1,000 planned.',
+      );
+      expect((await as(member, 'contractor.brief')).lines).not.toContainEqual(
+        expect.stringContaining('“Over budget”'),
+      );
 
       // Another step over is news again, and what the AI said about how things stood is asked afresh.
       await cost(jobId, 'Second permit', 100_00);

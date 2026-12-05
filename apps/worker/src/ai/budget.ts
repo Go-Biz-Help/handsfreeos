@@ -42,7 +42,11 @@ export type AiUsageSource =
   // Writing About you from the person's answers to its interview.
   | 'about_you'
   // Reading the IRS letter a business added for its texting registration.
-  | 'irs_letter';
+  | 'irs_letter'
+  // An add-on's AI looking around the business and leaving ideas (the add-on teamwork plan): under its own cap.
+  | 'ideas'
+  // Drafting an answer to a review in the business's voice, for a person to OK.
+  | 'reviews';
 
 /** What an AI call was for, for app.ai_usage. */
 export interface AiUsageRef {
@@ -55,7 +59,7 @@ export interface AiUsageRef {
   /** The AI teammate's calls: the teammate (for its share of the limit) and its run. */
   readonly teammateId?: string | null;
   readonly teammateRunId?: string | null;
-  /** An add-on's own use (source addon): which add-on. */
+  /** An add-on's own use (source addon), or its AI's looks (source ideas): which add-on. */
   readonly addonId?: string | null;
   /**
    * The statement's line for this call, when the source's own (`AI_SUBJECTS`) doesn't say what it was: a rewrite on
@@ -83,7 +87,7 @@ export async function recordAiUsage(
     values (private.system_scope_workspace(), ${input.source}::app.ai_usage_source, ${input.userId ?? null},
       ${input.workflowId ?? null}, ${input.runId ?? null}, ${input.stepKey ? input.stepKey.slice(0, 100) : null},
       ${input.teammateId ?? null}, ${input.teammateRunId ?? null},
-      ${input.source === 'addon' ? (input.addonId ?? null) : null},
+      ${input.source === 'addon' || input.source === 'ideas' ? (input.addonId ?? null) : null},
       ${input.model.slice(0, 100) || 'unknown'}, ${count(input.usage.inputTokens)}, ${count(input.usage.outputTokens)},
       ${count(input.usage.cacheReadTokens)}, ${count(input.usage.cacheWriteTokens)},
       ${Math.min(count(input.usage.cacheWriteHourTokens ?? 0), count(input.usage.cacheWriteTokens))})
@@ -112,11 +116,15 @@ const AI_SUBJECTS: Readonly<Record<AiUsageSource, string>> = {
   site_screenshot: 'AI reading a screenshot of your website',
   about_you: 'AI writing your About you',
   irs_letter: 'AI reading your IRS letter',
+  ideas: 'An add-on’s AI looking for ideas',
+  reviews: 'AI drafting an answer to a review',
 };
 
 /**
  * Record an AI call's tokens **and** charge for them (M16, step 3). The two are one act everywhere else in the
  * worker, so they are one call here — five places used to write the tokens and none of them charged.
+ *
+ * Answers the app.ai_usage row's id (null when nothing was recorded), for a caller that prices its own calls.
  *
  * The charge is a second transaction on purpose, after the tokens are safely recorded. Joining the first would
  * be neater, but a wallet that cannot be written must never take the token record down with it, and in Postgres
@@ -126,9 +134,9 @@ export async function recordAndChargeAi(
   deps: { readonly db: Db; readonly log: Logger; readonly wallet: WalletDeps },
   scope: TenantScope,
   input: AiUsageRef & { readonly model: string; readonly usage: AiUsage },
-): Promise<void> {
+): Promise<string | null> {
   const id = await asWorker(deps.db, scope, (tx) => recordAiUsage(tx, input));
-  if (!id) return;
+  if (!id) return null;
   await chargeAi(deps.wallet, scope, {
     tokens: input.usage,
     idempotencyKey: aiUsageKey(id),
@@ -140,6 +148,7 @@ export async function recordAndChargeAi(
     known: true,
     model: input.model,
   });
+  return id;
 }
 
 /**

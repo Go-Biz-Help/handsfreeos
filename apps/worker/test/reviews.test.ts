@@ -20,8 +20,10 @@ import {
   reviewConnectionConnect,
   reviewConnectionDisconnect,
   reviewConnectionSyncNow,
+  reviewDismissDraft,
   reviewList,
   reviewReply,
+  reviewSetAnswerDrafts,
   type HumanActor,
 } from '@hfos/core/server';
 import { rows, sql } from '@hfos/db/client';
@@ -34,6 +36,7 @@ import {
 } from '@hfos/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { scriptedAi } from '../src/ai/scripted';
 import { buildHttpServer } from '../src/http/server';
 import { handlers } from '../src/handlers/index';
 import { processJobs } from '../src/jobs';
@@ -156,7 +159,8 @@ beforeAll(async () => {
     timezone: 'America/Chicago',
   });
   workspaceId = org.workspaceId;
-  s = testServices();
+  // The scripted stand-in drafts answers to new reviews (reviews/drafts.ts).
+  s = testServices({ ai: { provider: scriptedAi() } as never });
   app = await buildHttpServer({
     ...s,
     httpDb: testDbs().worker.db,
@@ -230,6 +234,45 @@ describe('connecting the place the reviews live', () => {
       sql`select status::text as status from app.review_connections where id = ${signed.connectionId}::uuid`,
     );
     expect(still!.status).toBe('pending');
+    s.reviews.fake.setPlaces('google', [
+      { externalId: 'locations/austin', displayName: 'Lone Star HVAC', publicUrl: null },
+    ]);
+  }, 60_000);
+});
+
+describe('Google’s own review link (part 3)', () => {
+  it('is kept with the place when it connects, and only an https one', async () => {
+    s.reviews.fake.setPlaces('google', [
+      {
+        externalId: 'locations/austin',
+        displayName: 'Lone Star HVAC',
+        publicUrl: null,
+        reviewUrl: 'https://search.google.com/local/writereview?placeid=austin',
+      },
+    ]);
+    const signed = await connect('google');
+    const [kept] = await rows<{ review_url: string | null }>(
+      admin(),
+      sql`select review_url from app.review_connections where id = ${signed.connectionId}::uuid`,
+    );
+    expect(kept!.review_url).toBe('https://search.google.com/local/writereview?placeid=austin');
+    await run(reviewConnectionDisconnect, { workspaceId, connectionId: signed.connectionId });
+
+    s.reviews.fake.setPlaces('google', [
+      {
+        externalId: 'locations/austin',
+        displayName: 'Lone Star HVAC',
+        publicUrl: null,
+        reviewUrl: 'http://not-safe.example/review',
+      },
+    ]);
+    const again = await connect('google');
+    const [plain] = await rows<{ review_url: string | null }>(
+      admin(),
+      sql`select review_url from app.review_connections where id = ${again.connectionId}::uuid`,
+    );
+    expect(plain!.review_url).toBeNull();
+    await run(reviewConnectionDisconnect, { workspaceId, connectionId: again.connectionId });
     s.reviews.fake.setPlaces('google', [
       { externalId: 'locations/austin', displayName: 'Lone Star HVAC', publicUrl: null },
     ]);
@@ -361,6 +404,86 @@ describe('answering', () => {
       sql`select reply_body from app.reviews where id = ${maria.id}::uuid`,
     );
     expect(kept!.reply_body).toBeNull();
+  }, 60_000);
+});
+
+describe('answer drafts', () => {
+  interface Drafted {
+    reviews: {
+      id: string;
+      authorName: string | null;
+      replyBody: string | null;
+      replyDraft: string | null;
+    }[];
+    summary: { drafted: number };
+    answerDrafts: boolean;
+  }
+  const named = (got: Drafted, name: string) => got.reviews.find((r) => r.authorName === name)!;
+
+  it('drafts an answer to each new Google review in the business’s voice, and posts nothing', async () => {
+    s.reviews.fake.add('google', { author: 'Lena Ortiz', rating: 5, body: 'Fast and friendly.' });
+    await syncNow();
+    await drain();
+    const got = await ask<Drafted>(reviewList, { workspaceId });
+    expect(got.answerDrafts).toBe(true);
+    const lena = named(got, 'Lena Ortiz');
+    expect(lena.replyDraft).toBe('Thank you, Lena! We’re so glad you had a good experience.');
+    expect(lena.replyBody).toBeNull();
+    expect(got.summary.drafted).toBeGreaterThanOrEqual(1);
+    // Only words on Reviews: nothing went to Google.
+    expect(s.reviews.fake.replies().some((r) => r.body.includes('Lena'))).toBe(false);
+    // Years-old ones brought across when Google was connected get none.
+    expect(named(got, 'Dave Smith').replyDraft).toBeNull();
+    // A new one tells the add-ons too (a 5-star one can become a post, docs/socialcontent.md); old ones don't.
+    const told = await rows<{ entity_id: string; payload: Record<string, unknown> }>(
+      admin(),
+      sql`select entity_id::text, payload from app.events
+          where workspace_id = ${workspaceId}::uuid and event_type = 'review.received'`,
+    );
+    expect(told.find((t) => t.entity_id === lena.id)?.payload).toMatchObject({
+      provider: 'google',
+      rating: 5,
+      shared: true,
+    });
+    expect(told.some((t) => t.entity_id === named(got, 'Dave Smith').id)).toBe(false);
+    // The business's own AI use, on its own line.
+    const [used] = await rows<{ n: number }>(
+      admin(),
+      sql`select count(*)::int as n from app.ai_usage
+          where workspace_id = ${workspaceId}::uuid and source = 'reviews'`,
+    );
+    expect(used!.n).toBeGreaterThanOrEqual(1);
+
+    // Posting it, as written or changed, is a person's answer; the draft has done its job.
+    await run(reviewReply, { workspaceId, reviewId: lena.id, body: lena.replyDraft });
+    const [after] = await rows<{ reply_draft: string | null; reply_body: string | null }>(
+      admin(),
+      sql`select reply_draft, reply_body from app.reviews where id = ${lena.id}::uuid`,
+    );
+    expect(after).toEqual({ reply_draft: null, reply_body: lena.replyDraft });
+  }, 60_000);
+
+  it('throws one away on Dismiss, and drafts none while they’re turned off', async () => {
+    s.reviews.fake.add('google', { author: 'Omar Haddad', rating: 2, body: 'Late again.' });
+    await syncNow();
+    await drain();
+    const omar = named(await ask<Drafted>(reviewList, { workspaceId }), 'Omar Haddad');
+    expect(omar.replyDraft).toBe(
+      'Omar, we’re sorry it wasn’t what you hoped for. Please call us so we can put it right.',
+    );
+    await run(reviewDismissDraft, { workspaceId, reviewId: omar.id });
+    expect(named(await ask<Drafted>(reviewList, { workspaceId }), 'Omar Haddad').replyDraft).toBe(
+      null,
+    );
+
+    await run(reviewSetAnswerDrafts, { workspaceId, on: false });
+    s.reviews.fake.add('google', { author: 'Nia Brooks', rating: 5, body: 'Great.' });
+    await syncNow();
+    await drain();
+    const off = await ask<Drafted>(reviewList, { workspaceId });
+    expect(off.answerDrafts).toBe(false);
+    expect(named(off, 'Nia Brooks').replyDraft).toBeNull();
+    await run(reviewSetAnswerDrafts, { workspaceId, on: true });
   }, 60_000);
 });
 

@@ -100,6 +100,23 @@ export const salescoachAddon = defineAddon({
     },
   ],
   tables: ['playbooks', 'calls', 'cards', 'suggestions', 'lessons'],
+  // What it shares with other add-ons (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md): its brief, read first.
+  shares: [
+    {
+      name: 'salescoach.brief',
+      what: 'What’s going on in AI Sales Coach this week: calls coached, better answers waiting, reply ideas offered.',
+    },
+  ],
+  // Its AI (docs/addon-architecture.md, "An add-on's AI"; the add-on teamwork plan, round 6). A coached call is its
+  // rep's and the reviewers' alone, so it reads no calls or reps' trends: only a conversation's suggested replies
+  // (each idea names the conversation, so only those who see it see the idea), the playbooks and a customer.
+  brain: {
+    job: 'You coach the business’s sales team from their written conversations with customers. Watch for customers who raised a question or an objection and are still waiting for an answer, promises made in a conversation that nobody has kept yet, and better answers the coach learned from wins that wait for an owner or admin to approve. Name the customer and the conversation, say what to answer from the reply the coach suggests and the business’s playbook, and leave a follow-up task when a customer is waiting. A customer waiting on an answer is urgent. You never write to a customer yourself.',
+    wakesOn: ['salescoach.conversation.finished', 'salescoach.lessons.found'],
+    reads: ['salescoach.suggestions', 'salescoach.playbook.list', 'person.get', 'task.list'],
+    doesAlone: ['task.create'],
+    suggests: [],
+  },
   events: {
     emits: [
       'salescoach.playbook.saved',

@@ -24,6 +24,8 @@ export const SCREEN_READS = [
   'addon.settings',
   'addon.suggestion',
   'addon_connection.list',
+  // Ideas from add-ons' AIs: Home's card and each add-on's AI ideas page (the add-on teamwork plan, round 2).
+  'addon_idea.list',
   'affiliate.mine',
   // A message from HandsFreeOS, as the page its line under the bell opens (Admin → Broadcasts, 20261027039900).
   'announcement.get',
@@ -104,6 +106,11 @@ export const SCREEN_READS = [
   'registration.get_policies',
   'registration.letter.get',
   'registration.review.get',
+  // Reviews → Ask for reviews: its settings, the last 30 days and the newest asks (the reviews plan, part 2).
+  'review_ask.get',
+  // Reviews → On your website: the layouts, and one with the reviews it could show (the reviews plan, part 4).
+  'review_widget.list',
+  'review_widget.get',
   'safety.alert',
   'safety.mine',
   'schedule.team',

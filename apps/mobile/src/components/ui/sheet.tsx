@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { listenToKeyboard } from '@/components/shell/keyboard';
 import { Text } from '@/components/ui/text';
 import { ToastLayer } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
@@ -89,20 +90,19 @@ function useKeyboardLift(active: boolean, onShown: (e: KeyboardEvent) => void): 
         update: { duration, type: LayoutAnimation.Types.keyboard },
       });
     };
-    const up = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
-      ease(e);
-      setHeight(e.endCoordinates.height);
-      shown.current(e);
+    // Every show and change of size counts, as a keyboard from an app settles at its own height a moment later; the
+    // field being typed in comes into view again each time it comes up, moves to another field, or grows.
+    let last = Keyboard.isVisible() ? (Keyboard.metrics()?.height ?? 0) : 0;
+    const stop = listenToKeyboard((cover, e, cameUp) => {
+      if (cover !== last) {
+        ease(e);
+        setHeight(cover);
+      }
+      if (cover > 0 && (cameUp || cover !== last)) shown.current(e);
+      last = cover;
     });
-    const down = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', (e) => {
-      ease(e);
-      setHeight(0);
-    });
-    if (Keyboard.isVisible()) setHeight(Keyboard.metrics()?.height ?? 0);
-    return () => {
-      up.remove();
-      down.remove();
-    };
+    if (last) setHeight(last);
+    return stop;
   }, [active]);
   return height ? height + (Platform.OS === 'android' ? insets.bottom : 0) : 0;
 }

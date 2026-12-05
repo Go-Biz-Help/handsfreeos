@@ -196,6 +196,18 @@ export const DesignPreviewsOutput = z.object({
 });
 
 /**
+ * A new design even while one is open in the editor: the Assistant's way to say the person asked for a separate design
+ * (or another size), when a design open beside it would otherwise be the one made on (`ai.fromScreen`). A `designId`
+ * given with it is left aside.
+ */
+const NewDesign = z
+  .boolean()
+  .optional()
+  .describe(
+    'True only when they ask for a new or separate design, or for another size than the open design’s, while a design is open in the editor: it’s made as a new design, and the open one stays as it is. Left out: made on the design open in the editor, when one is.',
+  );
+
+/**
  * Starting a design: a ready size by its key, or a size of your own (its unit, width and height). Flat, so the
  * Assistant can fill it in.
  */
@@ -281,12 +293,45 @@ export const DesignResizeOutput = z.object({
 
 export const DesignRenameInput = z.object({ workspaceId: uuid, designId: uuid, name: Name });
 
-/** Starting a design from one of the business's templates. Left out, it's named after the template. */
+/**
+ * The design open in the editor, to put a template on in place of a new design: laid out again for its size, with its
+ * own name kept, and what was on it kept in Earlier versions.
+ */
+const OpenDesign = uuid
+  .optional()
+  .describe(
+    'The design open in the editor, to put the template on that one instead of starting a new design: it’s laid out again for that design’s size, the design keeps its name, and what was on it is kept in Earlier versions. Asked beside the open editor, it’s that design unless newDesign is true.',
+  );
+
+/**
+ * Starting a design from one of the business's templates. Left out, it's named after the template. With `designId`,
+ * it goes on that design instead (the one open in the editor).
+ */
 export const TemplateUseInput = z.object({
   workspaceId: uuid,
   templateId: uuid,
   name: Name.optional(),
+  designId: OpenDesign,
+  newDesign: NewDesign,
 });
+
+/**
+ * A template used: the design it's on, a new one or the one that was open. `size` says its size in words; `onOpen`
+ * and `replaced` say whether it went on the open design and whether that design had things on it, now in Earlier
+ * versions.
+ */
+export const TemplateUsedOutput = z.object({
+  designId: uuid,
+  name: z.string(),
+  template: z.boolean(),
+  /** "Flyer · 8.5 × 11 in". */
+  size: z.string(),
+  /** Whether it went on a design that was open (`designId`), not a new one. */
+  onOpen: z.boolean(),
+  /** Whether that design had things on it, which it no longer has: they're kept in Earlier versions. */
+  replaced: z.boolean(),
+});
+export type TemplateUsedOutput = z.infer<typeof TemplateUsedOutput>;
 
 export const DesignSaveInput = z.object({
   workspaceId: uuid,
@@ -376,11 +421,35 @@ export const StarterListInput = z.object({
 export const StarterListOutput = z.object({ starters: z.array(StarterRow) });
 export type StarterListOutput = z.infer<typeof StarterListOutput>;
 
-/** Starting a design from a ready-made template. Left out, it's named after the template. */
+/**
+ * Starting a design from a ready-made template. Left out, it's named after the template. With `designId`, it goes on
+ * that design instead (the one open in the editor).
+ */
 export const StarterUseInput = z.object({
   workspaceId: uuid,
   starterKey: z.string().trim().min(1).max(60),
   name: Name.optional(),
+  designId: OpenDesign,
+  newDesign: NewDesign,
+});
+
+/**
+ * A customer's new 5-star review drawn on the Customer review template (review.ts): a page for each size asked for,
+ * the sizes another add-on's posts take (docs/designstudio.md, "A 5-star review as a post"). The worker's alone.
+ */
+export const ReviewMakeInput = z.object({
+  workspaceId: uuid,
+  reviewId: uuid,
+  sizes: z
+    .array(z.object({ width: z.int().min(200).max(4000), height: z.int().min(200).max(4000) }))
+    .min(1)
+    .max(5),
+});
+export const ReviewMakeOutput = z.object({
+  designId: uuid,
+  name: z.string(),
+  /** Each page's picture, kept in Your pictures by the worker once it's drawn. */
+  pictures: z.array(z.object({ page: z.int().min(1), pictureId: uuid, name: z.string() })),
 });
 
 /** What the catch-up after a brand kit change answers: how many designs it brought up to the kit. */
@@ -607,6 +676,12 @@ export type DesignMakePage = z.infer<typeof DesignMakePage>;
  * Flat, so the Assistant can fill it in.
  */
 export const DesignMakeInput = DesignCreateInput.extend({
+  designId: uuid
+    .optional()
+    .describe(
+      'The design open in the editor, to make it on that one instead of a new design: its pages are laid out again with these words, in its own size (any size given is left aside), and what was on it is kept in Earlier versions. Asked beside the open editor, it’s that design unless newDesign is true.',
+    ),
+  newDesign: NewDesign,
   look: z
     .enum(DESIGN_LOOKS)
     .optional()
@@ -637,6 +712,10 @@ export const DesignMakeOutput = DesignMadeOutput.extend({
   small: z.boolean(),
   /** Whether some page had to leave something off to fit: its points first, then the line under the headline. */
   leftOut: z.boolean(),
+  /** Whether it was made on a design that was open (`designId`), not a new one. */
+  onOpen: z.boolean(),
+  /** Whether that design had things on it, which it no longer has: they're kept in Earlier versions. */
+  replaced: z.boolean(),
 });
 export type DesignMakeOutput = z.infer<typeof DesignMakeOutput>;
 

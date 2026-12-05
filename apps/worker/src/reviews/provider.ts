@@ -31,6 +31,8 @@ export interface ReviewPlace {
   readonly displayName: string;
   /** Where the public reads it. */
   readonly publicUrl: string | null;
+  /** Where someone writes a review of it, when the provider says: Google's newReviewUri. */
+  readonly reviewUrl?: string | null;
 }
 
 /**

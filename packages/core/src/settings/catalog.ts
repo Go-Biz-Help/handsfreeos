@@ -400,6 +400,14 @@ const ROWS = {
     words: ['ai limit', 'ai spending', 'assistant limit', 'ai budget', 'pause the ai', 'ai cap'],
     phone: 'settings/usage',
   },
+  // What add-ons' AIs may spend on ideas in a day (the add-on teamwork plan, round 2).
+  'usage.ai_ideas_cap': {
+    page: 'usage',
+    section: null,
+    label: 'Ideas from add-ons',
+    words: ['ideas cap', 'add-on ai', 'addon ai spending', 'ideas budget', 'pause ideas'],
+    phone: 'settings/usage',
+  },
   // One list of cards pays the plan and refills the balance (20261027023600): the default first, then the backups.
   'usage.card': {
     page: 'usage',

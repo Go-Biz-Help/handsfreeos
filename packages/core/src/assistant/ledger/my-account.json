@@ -1,7 +1,7 @@
 {
   "area": "my-account",
   "title": "My account: profile, appearance, notifications, the side menu, my cell, my businesses and the More menu",
-  "checkedOn": "2026-12-01",
+  "checkedOn": "2026-12-04",
   "files": {
     "apps/mobile/src/app/app/extension-sign-in/[requestId].tsx": "41fb49747e27",
     "apps/mobile/src/app/app/w/[workspaceId]/_layout.tsx": "8f49780b15cf",
@@ -76,7 +76,7 @@
     "apps/web/src/components/support/get-help.tsx": "c3f92126c7a5",
     "apps/worker/src/assistant/my-account.ts": "24b1bdcb4ecf",
     "packages/core/src/account/about-you.ts": "7893be08878a",
-    "packages/core/src/account/notification-rows.ts": "bcc2d3ea8acf"
+    "packages/core/src/account/notification-rows.ts": "b0fba61317cd"
   },
   "items": [
     {
@@ -1191,6 +1191,13 @@
       "file": "packages/core/src/account/notification-rows.ts:114",
       "covered": "yes",
       "by": "update_my_alerts assistant"
+    },
+    {
+      "path": "Notifications → HandsFreeOS news → push (off until turned on)",
+      "kind": "do",
+      "file": "packages/core/src/account/notification-rows.ts:197",
+      "covered": "yes",
+      "by": "update_my_alerts news"
     },
     {
       "path": "Notifications → What you asked the Assistant for → the list, each with its question and when, or what it watches for, and whether it's paused",

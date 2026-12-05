@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { defineAddonQuery, type AddonServerModule } from '../server';
+import { AddonBriefInput, AddonBriefOutput, unwrittenBrief } from '../together';
 import { __CONST__ } from './manifest';
 
 const inWorkspace = (i: { workspaceId: string }) => ({
@@ -25,10 +26,27 @@ const overview = defineAddonQuery(__CONST__, {
   handler: async () => ({ name: __CONST__.name, version: __CONST__.version }),
 });
 
+/**
+ * Its brief: a few plain lines on what's going on in it now, which other add-ons read first (docs/addon-architecture.md,
+ * "Working together"). One line starting "No" or "Nothing" when there's nothing, through `briefLines`. Never a route of
+ * its own. Its tests fail until the handler is its own: write what's going on in place of `unwrittenBrief`.
+ */
+const brief = defineAddonQuery(__CONST__, {
+  name: '__ID__.brief',
+  description: 'What’s going on in __NAME__ now, for other add-ons.',
+  input: AddonBriefInput,
+  output: AddonBriefOutput,
+  permission: '__ID__.use',
+  scope: inWorkspace,
+  actors: ['human', 'system'],
+  route: false,
+  handler: unwrittenBrief,
+});
+
 export const __CONST__Server: AddonServerModule = {
   manifest: __CONST__,
   commands: [],
-  queries: [overview],
+  queries: [overview, brief],
   // What only a server reads goes here, never in the manifest, which every signed-in page loads: the shapes of its
   // settings (`settings: { workspace: Schema }`, with `settings: { version: 1 }` in the manifest) and where its pages
   // are for the Assistant (`ai: { places, lookAlikes }`). See "The manifest stays light" in docs/addon-architecture.md.

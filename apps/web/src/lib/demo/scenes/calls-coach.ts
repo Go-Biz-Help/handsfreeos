@@ -321,8 +321,8 @@ const salesCoach: DemoScene = {
       },
       live: COACH_LIVE,
       run: async (p) => {
-        // The add-on's one row in the menu, then where the call is in the script.
-        await p.point(`aside a[href="/app/w/${p.workspaceId}/a/salescoach"]`);
+        // The add-on's one row in the menu (its page and its AI ideas open from it), then where the call is in the script.
+        await p.point('aside [data-testid="menu-addon-salescoach"]');
         await p.waitFor('@coach-step');
         await p.point('@coach-stage');
       },

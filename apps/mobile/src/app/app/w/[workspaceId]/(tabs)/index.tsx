@@ -19,6 +19,7 @@ import { CaughtUp, HandledByHandsFree } from '@/components/home/handled';
 import { HomeEnvProvider, type HomeEnv } from '@/components/home/home-context';
 import { HomeHeader } from '@/components/home/home-header';
 import { EmailSetupCard } from '@/components/home/email-setup-card';
+import { NewsAskCard } from '@/components/home/news-ask-card';
 import { DismissSheet, ItemSheet, PickTimeSheet } from '@/components/home/item-sheets';
 import { LetHandleSheet } from '@/components/home/let-handle-sheet';
 import { WaitingChanges } from '@/components/home/waiting-changes';
@@ -270,6 +271,8 @@ export default function Home() {
               <GettingStartedCard className="mx-3" />
               {/* "Set up your business email", outside the guided setup, for whoever can change it. */}
               <EmailSetupCard className="mx-3" />
+              {/* Once, on a phone that gets notifications: HandsFreeOS news, yes or not now. */}
+              <NewsAskCard className="mx-3" />
               {home.waiting.length || refusedElsewhere.length ? (
                 <View className="px-3">
                   <WaitingChanges

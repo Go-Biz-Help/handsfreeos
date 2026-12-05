@@ -65,6 +65,7 @@ import { toast } from '@/components/ui/toast';
 import { ApiError, errorMessage } from '@/lib/api';
 import { useGrants } from '@/lib/grants';
 import { useNetwork } from '@/lib/network';
+import { useStepTop } from '@/lib/step-top';
 import type {
   OnboardingSetupCalls,
   OnboardingSetupFinished,
@@ -187,6 +188,8 @@ export function OnboardingQuickSetup({
   const latest = React.useRef({ answers, state });
   latest.current = { answers, state };
   const scroller = React.useRef<ScrollView>(null);
+  // Each step opens at its top, however it was reached.
+  useStepTop(checking ? 'check' : confirming ? 'confirm' : screen, scroller);
 
   const facts = aiSetupFlowFactsOf(state);
   const name = answers.ai.name.trim() || 'Ava';
@@ -310,8 +313,6 @@ export function OnboardingQuickSetup({
     setProblems((p) => (Object.keys(p).some((k) => k.startsWith('business.')) ? {} : p));
   }
 
-  const toTop = () => scroller.current?.scrollTo({ y: 0, animated: false });
-
   function go(next: OnboardingSetupScreen, ownerPart = !!walk) {
     setScreen(next);
     setChecking(false);
@@ -320,7 +321,6 @@ export function OnboardingQuickSetup({
     setError(null);
     // So the screen opens there again if it's drawn afresh.
     router.setParams({ at: next, part: ownerPart ? 'owner' : undefined });
-    toTop();
   }
 
   /** "Finish my part": the owner's own screens only, from the first. */
@@ -344,7 +344,6 @@ export function OnboardingQuickSetup({
     setProblems({});
     setError(null);
     router.setParams({ at: undefined, part: undefined });
-    toTop();
   }
 
   /** "Your booking page is ready": made from the answers so far as the screen opens, then shown. */
@@ -418,7 +417,6 @@ export function OnboardingQuickSetup({
         setAnswers(clean);
         if (state.teammate && !confirming) {
           setConfirming(true);
-          toTop();
         } else await finish(clean);
       } else {
         const emails = invites.map((e) => e.trim()).filter(Boolean);

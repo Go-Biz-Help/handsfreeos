@@ -3,6 +3,8 @@ import { formCommands } from './form';
 import { documentCommands } from './document';
 import { documentTemplateCommands } from './document-template';
 import { reviewCommands } from './review';
+import { reviewAskCommands } from './review-ask';
+import { reviewWidgetCommands } from './review-widget';
 import { templateCommands } from './template';
 import { formResponseCommands } from './form-response';
 import { supportStaffCommands } from './support-staff';
@@ -167,6 +169,14 @@ import { adminMoneyCommands } from './admin-money';
 import { adminBroadcastCommands } from './admin-broadcasts';
 import { addonAlertCommands } from './addon-alert';
 export { addonAlertAcknowledge } from './addon-alert';
+import { addonIdeaCommands } from './addon-idea';
+export {
+  addonIdeaKeep,
+  addonIdeaNotNow,
+  addonIdeaYes,
+  addonSetIdeas,
+  ideaActionCommand,
+} from './addon-idea';
 export {
   supportAccessDecline,
   supportAccessEnd,
@@ -606,6 +616,7 @@ export const {
   setSelling: addonOfferSetSelling,
   arrange: addonOfferArrange,
   promote: addonOfferPromote,
+  setAi: addonOfferSetAi,
 } = addonOfferCommands(ADDON_CATALOG);
 export { addonOfferCommands } from './addon-offer';
 
@@ -1346,6 +1357,10 @@ export const commands: readonly CommandDef[] = [
   ...documentCommands,
   ...templateCommands,
   ...reviewCommands,
+  // Asking for reviews on their own (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 2).
+  ...reviewAskCommands,
+  // Reviews on the business's own website (part 4).
+  ...reviewWidgetCommands,
   ...formResponseCommands,
   ...portCommands,
   // Numbers already in Twilio: a business's own account, or GoHighLevel's LC Phone (20261010000900).
@@ -1376,6 +1391,8 @@ export const commands: readonly CommandDef[] = [
   ...adminBroadcastCommands,
   // Saying you've seen an add-on's alert, from its Home card (Real Estate step 5).
   ...addonAlertCommands,
+  // Ideas an add-on's AI left, answered with Yes or Not now, and each add-on's switch (the add-on teamwork plan, round 2).
+  ...addonIdeaCommands,
   ...relationshipCommands,
   // Ideas, the roadmap and What's new (0102).
   ...ideaCommands,
@@ -1415,6 +1432,7 @@ export const commands: readonly CommandDef[] = [
   addonOfferSetSelling,
   addonOfferArrange,
   addonOfferPromote,
+  addonOfferSetAi,
   // An add-on's accounts at other services (round five).
   addonConnectionSave,
   addonConnectionDisconnect,
@@ -1482,6 +1500,8 @@ export * from './document';
 export * from './document-template';
 export * from './template';
 export * from './review';
+export * from './review-ask';
+export * from './review-widget';
 export * from './form-response';
 export * from './workflow';
 export * from './workflow-run';

@@ -181,6 +181,8 @@ export const personGet = defineQuery({
   input: PersonGetInput,
   output: PersonGetOutput,
   permission: 'records.read',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: (i) => ({ kind: 'workspace', workspaceId: i.workspaceId }),
   async handler(ctx, input) {
     const [row] = await rows<Row>(

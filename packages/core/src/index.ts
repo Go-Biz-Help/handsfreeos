@@ -23,7 +23,15 @@ export * from './meetings/chat-links';
 export * from './meetings/polls';
 export * from './meetings/slides';
 export * from './meetings/screen-marks';
+export * from './meetings/own-share';
 export * from './meetings/leads';
+// Reviews: Google, Facebook and the business's own review page (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md).
+export * from './reviews/words';
+export * from './reviews/asks';
+export * from './reviews/google-link';
+export * from './reviews/widgets';
+export * from './reviews/install';
+export * from './reviews/answer-draft';
 export * from './schemas/index';
 export { slugify } from './slug';
 export const CORE_VERSION = '0.1.0';

@@ -1,21 +1,21 @@
 {
   "area": "socialcontent",
   "title": "The AI Social Media Content Creator add-on: Creators, Standouts, Playbook, Ideas, Calendar and Settings, on the web and the phone",
-  "checkedOn": "2026-11-27",
+  "checkedOn": "2026-12-04",
   "files": {
     "apps/mobile/src/addons/socialcontent/activity.tsx": "9744b485ef7b",
     "apps/mobile/src/addons/socialcontent/calendar-picking.tsx": "ae5dd25fd599",
-    "apps/mobile/src/addons/socialcontent/calendar.tsx": "fa13d3d4e4ef",
+    "apps/mobile/src/addons/socialcontent/calendar.tsx": "2280e06ec551",
     "apps/mobile/src/addons/socialcontent/creators.tsx": "afbddca04aa6",
     "apps/mobile/src/addons/socialcontent/home.tsx": "6973e687d399",
     "apps/mobile/src/addons/socialcontent/ideas.tsx": "355ae79366b6",
     "apps/mobile/src/addons/socialcontent/kit.tsx": "f3734b26ca2f",
     "apps/mobile/src/addons/socialcontent/link.tsx": "6b15b0b2e56b",
     "apps/mobile/src/addons/socialcontent/more.tsx": "41a0e2e099f1",
-    "apps/mobile/src/addons/socialcontent/own-post.tsx": "4b6d255d5720",
+    "apps/mobile/src/addons/socialcontent/own-post.tsx": "a06786fa0773",
     "apps/mobile/src/addons/socialcontent/playbook.tsx": "0e93691d546c",
     "apps/mobile/src/addons/socialcontent/post-card.tsx": "047b4bb8df26",
-    "apps/mobile/src/addons/socialcontent/settings.tsx": "fdd3d305d3f2",
+    "apps/mobile/src/addons/socialcontent/settings.tsx": "f07c5021e324",
     "apps/mobile/src/addons/socialcontent/setup.tsx": "0f359ad31454",
     "apps/mobile/src/addons/socialcontent/standouts.tsx": "dd105b04655a",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/socialcontent/_layout.tsx": "70a8fb6d279c",
@@ -26,10 +26,10 @@
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/socialcontent/playbook.tsx": "1ece804bcab9",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/socialcontent/settings.tsx": "b7e6c2a6389d",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/socialcontent/standouts.tsx": "adbc9f8ec4fe",
-    "apps/web/src/addons/registry.ts": "2fe0786fa4ef",
+    "apps/web/src/addons/registry.ts": "a4878e9e2f71",
     "apps/web/src/addons/socialcontent/activity-card.tsx": "ac129c506362",
     "apps/web/src/addons/socialcontent/calendar-grids.tsx": "da4fca23f6a0",
-    "apps/web/src/addons/socialcontent/calendar-page.tsx": "a37dfb2c3a39",
+    "apps/web/src/addons/socialcontent/calendar-page.tsx": "4d512c598fdc",
     "apps/web/src/addons/socialcontent/calendar-picking.tsx": "4da8f81635be",
     "apps/web/src/addons/socialcontent/creators-page.tsx": "7981cd799c44",
     "apps/web/src/addons/socialcontent/ideas-page.tsx": "38ccbdb2a0f8",
@@ -37,8 +37,8 @@
     "apps/web/src/addons/socialcontent/offer-notice.tsx": "bd18d03766c4",
     "apps/web/src/addons/socialcontent/playbook-page.tsx": "93c8d0cc6847",
     "apps/web/src/addons/socialcontent/post-card.tsx": "67aaf4c54254",
-    "apps/web/src/addons/socialcontent/post-sheet.tsx": "b57ba4af9c74",
-    "apps/web/src/addons/socialcontent/settings-page.tsx": "a4852c6ca361",
+    "apps/web/src/addons/socialcontent/post-sheet.tsx": "9a35802e876e",
+    "apps/web/src/addons/socialcontent/settings-page.tsx": "4bd2fe06a487",
     "apps/web/src/addons/socialcontent/setup-card.tsx": "c30a470b168c",
     "apps/web/src/addons/socialcontent/standout-links.tsx": "1d5a6acf8414",
     "apps/web/src/addons/socialcontent/standouts-page.tsx": "432ad6ca185d",
@@ -489,21 +489,21 @@
     {
       "path": "Settings → Watching videos: what it does, and the notice that it uses a lot more AI",
       "kind": "see",
-      "file": "apps/web/src/addons/socialcontent/settings-page.tsx:193",
+      "file": "apps/web/src/addons/socialcontent/settings-page.tsx:268",
       "covered": "yes",
       "by": "the place’s words; socialcontent_save_settings description"
     },
     {
       "path": "Settings → Watching videos → Watch new standout videos (asks first, with the notice)",
       "kind": "do",
-      "file": "apps/web/src/addons/socialcontent/settings-page.tsx:222",
+      "file": "apps/web/src/addons/socialcontent/settings-page.tsx:274",
       "covered": "yes",
       "by": "socialcontent_save_settings (watchVideos), on a Confirm card"
     },
     {
       "path": "Settings → Watching videos → Try it on a few videos",
       "kind": "do",
-      "file": "apps/web/src/addons/socialcontent/settings-page.tsx:236",
+      "file": "apps/web/src/addons/socialcontent/settings-page.tsx:291",
       "covered": "yes",
       "by": "socialcontent_try_watching, on a Confirm card"
     },
@@ -776,7 +776,7 @@
     {
       "path": "Phone → Settings → Watching videos switch (asks first in a sheet, with the notice) and Try it on a few videos",
       "kind": "do",
-      "file": "apps/mobile/src/addons/socialcontent/settings.tsx:250",
+      "file": "apps/mobile/src/addons/socialcontent/settings.tsx:349",
       "covered": "yes",
       "by": "socialcontent_save_settings (watchVideos) and socialcontent_try_watching, on Confirm cards"
     },
@@ -793,6 +793,13 @@
       "file": "apps/mobile/src/addons/socialcontent/settings.tsx:338",
       "covered": "yes",
       "by": "the place’s words; socialcontent_save_settings (autoFill), on a Confirm card"
+    },
+    {
+      "path": "Phone → Settings → Posting → 5-star reviews as posts: a new 5-star review becomes a thank-you post on each network, waiting for an OK",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/socialcontent/settings.tsx:408",
+      "covered": "yes",
+      "by": "the place’s words; socialcontent_save_settings (reviewPosts), on a Confirm card; socialcontent_overview (settings.reviewPosts)"
     },
     {
       "path": "Phone → Settings → Posting → each network: AI picks or I pick",
@@ -1701,8 +1708,8 @@
       "path": "Post → Picture → From Your pictures (pick one of the business’s own pictures; a copy is kept on the post, like a photo they added)",
       "kind": "do",
       "file": "apps/web/src/addons/socialcontent/post-sheet.tsx:1144",
-      "covered": "no",
-      "by": "no tool yet: the person’s browser copies the picture from Your pictures onto the post (gap socialcontent-1). The Assistant reads Your pictures and the post, and says where the button is"
+      "covered": "yes",
+      "by": "socialcontent_add_your_picture (pictureId from read_picture_list; instead puts it in place of the post’s pictures), on its own: the worker keeps a copy among the post’s files, as Your own, and an OK’d post waits for an OK again"
     },
     {
       "path": "Post → Save",
@@ -1773,6 +1780,13 @@
       "file": "apps/web/src/addons/socialcontent/settings-page.tsx:604",
       "covered": "yes",
       "by": "socialcontent_save_settings (autoFill), on a Confirm card"
+    },
+    {
+      "path": "Settings → Posting → 5-star reviews as posts: a new 5-star review becomes a thank-you post on each network, waiting for an OK",
+      "kind": "do",
+      "file": "apps/web/src/addons/socialcontent/settings-page.tsx:685",
+      "covered": "yes",
+      "by": "the place’s words; socialcontent_save_settings (reviewPosts), on a Confirm card; socialcontent_overview (settings.reviewPosts)"
     },
     {
       "path": "Settings → Posting → each network: AI picks or I pick",
@@ -1944,8 +1958,8 @@
       "where": "AI Social Media Content Creator → Calendar → a post → Picture → From Your pictures",
       "gap": "A picture from Your pictures becomes a post’s picture only in the person’s browser, which fetches it and uploads a copy to the post’s files. The Assistant can’t put one of Your pictures on a post.",
       "fix": "A command in Content Creator that asks the worker to copy a picture from Your pictures onto a post’s files, then keeps it as the post’s picture; the Assistant runs it on a Confirm card. It goes with part 4 of HANDSFREEOS_DESIGN_STUDIO_IMPLEMENTATION_PLAN.md, where the Assistant learns to keep a design as a picture.",
-      "status": "open",
-      "pr": null
+      "status": "fixed",
+      "pr": 934
     }
   ]
 }

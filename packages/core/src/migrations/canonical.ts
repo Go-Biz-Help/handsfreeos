@@ -273,6 +273,11 @@ export const CanonicalCall = z.object({
   recordingUrl: z.string().max(2000).nullish(),
   recordingSeconds: z.number().int().min(0).max(86_400).nullish(),
   transcript: z.string().max(100_000).nullish(),
+  /**
+   * What someone wrote about the call, for a CRM that logs calls by hand (Zoho's "Call result" and
+   * description). It is the body of the call's line on the customer's timeline here.
+   */
+  summary: z.string().max(4000).nullish(),
   providerCallId: z.string().max(200).nullish(),
 });
 export type CanonicalCall = z.infer<typeof CanonicalCall>;
@@ -348,6 +353,27 @@ export const CanonicalAppointment = z.object({
   where: z.string().max(500).nullish(),
 });
 export type CanonicalAppointment = z.infer<typeof CanonicalAppointment>;
+
+/**
+ * A job: the work a customer is waiting on or has had done, in the systems trades businesses use. Its visits are
+ * appointments that point at it (relationship role `job`), so one job with three trips is one job here too.
+ *
+ * Narrowed to the statuses a job has here: the source's finer ones ("requires invoicing", "late", "on hold") are
+ * the adapter's to fold into these, and to keep in extensions.
+ */
+export const CanonicalJob = z.object({
+  title: z.string().min(1).max(200),
+  /** The old system's own number for it, so it can still be found by the number people know it by. */
+  number: z.string().max(40).nullish(),
+  status: z.enum(['scheduled', 'in_progress', 'done', 'cancelled']).default('scheduled'),
+  /** What the customer may be told about it. */
+  customerNote: z.string().max(500).nullish(),
+  /** What the crew was told — instructions, the address, the work — kept on the customer's timeline. */
+  notes: z.string().max(10_000).nullish(),
+  /** When it was finished or called off, when the source says. */
+  closedAt: z.iso.datetime({ offset: true }).nullish(),
+});
+export type CanonicalJob = z.infer<typeof CanonicalJob>;
 
 /** Something still to do, for a customer. */
 export const CanonicalTask = z.object({
@@ -626,6 +652,7 @@ export const CANONICAL_TYPES = {
   lead: CanonicalLead,
   calendar: CanonicalCalendar,
   appointment: CanonicalAppointment,
+  job: CanonicalJob,
   task: CanonicalTask,
   note: CanonicalNote,
   product: CanonicalProduct,

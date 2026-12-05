@@ -4,7 +4,8 @@
  *   - points Docker at Colima when that is the Docker on this machine and DOCKER_HOST is unset
  *   - on `start`: creates .env from .env.example when missing (config.toml reads env() values from it)
  *     and generates the gitignored ES256 signing key the local Auth server signs tokens with
- *   - on `start`: tries again after a pause when an image download fails (see `start` below)
+ *   - on `start`: tries again after a pause when an image download fails, or in CI when a port is taken
+ *     (see `start` below)
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, writeFileSync } from 'node:fs';
@@ -67,7 +68,7 @@ function runReading(args) {
  * downloads for a long time: on 2026-09-23 ghcr.io answered `toomanyrequests` to every CI run for over an hour, and
  * the CLI's own three tries, 4 and 8 seconds apart, all fell inside it, so the job failed before lint or a single test
  * had run. So when the CLI fails saying an image didn't download, stop whatever did start and try again a minute
- * later, up to ten times. Any other failure, a broken migration or a port in use, ends it at once as before.
+ * later, up to ten times. Any other failure, such as a broken migration, ends it at once as before.
  *
  * Many short tries beat a few long waits. ghcr.io counts its limit per minute, and every image that finished
  * downloading stays for the next try, so each try asks only for what is left. That day, four tries 1, 2 and 4 minutes
@@ -82,11 +83,40 @@ const PULL_FAILED = /failed to pull docker image/i;
 const TRIES = 10;
 const PAUSE_SECONDS = 60;
 
+/**
+ * In CI, a port the stack listens on can be taken by one of the runner's own outgoing connections, which Linux gave
+ * that port number before ci.yml reserved the stack's ports. It happened to 54422 (the database) and 54424 (mail) in
+ * 11 jobs in 8 hours on 3 and 4 Dec 2026, each failing before a single test had run. Such a connection is gone within
+ * a minute or so, so stop, say who held the port, and try again after a minute, three tries in all. On a laptop a
+ * taken port is usually another stack that's still running, which waiting doesn't fix, so it ends at once there.
+ */
+const PORT_TAKEN = /failed to bind host port \S*:(\d+)\/tcp: address already in use/i;
+const PORT_TRIES = 3;
+
+/** Prints every socket on the port and the process holding it, so a log says what took it. Linux runners only. */
+function showWhoHolds(port) {
+  console.log(`What holds port ${port}:`);
+  spawnSync('sudo', ['-n', 'ss', '-tanpe', `sport = :${port}`], { stdio: 'inherit' });
+}
+
 async function start(args) {
-  for (let attempt = 1; ; attempt++) {
+  let pulls = 0;
+  let ports = 0;
+  for (;;) {
     const { status, tail } = await runReading(args);
-    if (status === 0 || attempt === TRIES || !PULL_FAILED.test(tail)) return status;
-    const message = `A Supabase image didn't download (try ${attempt} of ${TRIES}), so trying again in ${PAUSE_SECONDS} s.`;
+    if (status === 0) return 0;
+    const port = process.env.CI ? PORT_TAKEN.exec(tail)?.[1] : undefined;
+    let message;
+    if (port) {
+      showWhoHolds(port);
+      if (++ports === PORT_TRIES) return status;
+      message = `Port ${port} was taken when the stack started (try ${ports} of ${PORT_TRIES}), so trying again in ${PAUSE_SECONDS} s.`;
+    } else if (PULL_FAILED.test(tail)) {
+      if (++pulls === TRIES) return status;
+      message = `A Supabase image didn't download (try ${pulls} of ${TRIES}), so trying again in ${PAUSE_SECONDS} s.`;
+    } else {
+      return status;
+    }
     console.log(process.env.GITHUB_ACTIONS ? `::warning::${message}` : message);
     // A runner is thrown away afterwards, so it starts again from nothing; a laptop keeps its local database.
     run(process.env.CI ? ['stop', '--no-backup'] : ['stop']);

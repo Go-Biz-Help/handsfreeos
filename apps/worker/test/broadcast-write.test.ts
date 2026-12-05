@@ -119,6 +119,7 @@ describe('Write with AI on Broadcasts', () => {
     expect(written.json()).toEqual({
       subject: 'News: Video calls are now in every plan',
       title: 'Video calls are now in every plan',
+      notificationText: 'Video calls are now in every plan.',
       body: 'Video calls are now in every plan.\n\nThe HandsFreeOS team',
       buttonLabel: 'See what’s new',
     });

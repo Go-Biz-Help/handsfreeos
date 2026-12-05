@@ -50,6 +50,7 @@ import {
   saveOfferDraft,
   scoreOffer,
 } from '@/lib/main-offer/actions';
+import { useStepTop } from '@/lib/use-step-top';
 import { cn } from '@/lib/utils';
 import { AiButton, AiChoice, AiChoices, OfferBoxField } from './box';
 import { DirectionBox, PartCard, ScoreGlance, Versions, type VersionItem } from './review';
@@ -175,7 +176,6 @@ export function OfferBuilder({
   const dirtyRef = useRef(false);
   // The same, for drawing: Leave without saving? asks while it's on.
   const [unsaved, setUnsaved] = useState(false);
-  const top = useRef<HTMLDivElement>(null);
   // The owner's direction as typed, and as kept; the notes and kept parts start from the latest try's.
   const [direction, setDirection] = useState(offer.direction ?? '');
   const keptDirectionRef = useRef(offer.direction ?? '');
@@ -185,6 +185,8 @@ export function OfferBuilder({
   const opened = startAt === 'score' && tries.some((t) => t.id === openTry) ? openTry : null;
   const [view, setView] = useState<View>(opened ? 'compare' : 'review');
   const [tryId, setTryId] = useState<string | null>(opened);
+  // Each step, a try's comparison and what it changed open at their top.
+  const top = useStepTop(`${view}:${step}:${view === 'compare' ? tryId : ''}`);
   const [picks, setPicks] = useState<Picks>(allPicks('mine'));
   const [applied, setApplied] = useState<{
     tryId: string;
@@ -261,13 +263,11 @@ export function OfferBuilder({
     setPicks(allPicks('mine'));
     setView('compare');
     remember(id);
-    top.current?.scrollIntoView({ block: 'start' });
   }
 
   function backToReview() {
     setView('review');
     remember(null);
-    top.current?.scrollIntoView({ block: 'start' });
   }
 
   async function goTo(next: OfferStep) {
@@ -280,7 +280,6 @@ export function OfferBuilder({
     if (next === 'line' && !filled(partsRef.current.line))
       update((p) => withPart(p, 'line', offerLineFrom(p)));
     setStep(next);
-    top.current?.scrollIntoView({ block: 'start' });
   }
 
   async function finishLater() {
@@ -355,7 +354,6 @@ export function OfferBuilder({
       setLineChoice(NO_LINE_CHOICE);
       setView('applied');
       remember(null);
-      top.current?.scrollIntoView({ block: 'start' });
       setBusy(null);
       if (out.lineFromTry) await scoreNow();
       else await offerLines(next);

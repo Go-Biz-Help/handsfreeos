@@ -30,6 +30,7 @@ import {
   videoCategoriesNow,
   VIDEOS_ACTION,
 } from './stock';
+import { reviewMade, reviewReceived, wantsReview } from './review';
 import { WORDS_ACTION, writeWordsNow } from './words';
 
 /**
@@ -59,7 +60,13 @@ export const designAddonWorker: AddonWorkerModule = {
     'design.photo.used': photoUsed,
     // Someone asked the AI for a picture, or for a background taken away: made in a job of its own.
     'design.aipicture.asked': aiPictureAsked,
+    // A customer's new 5-star review: drawn on the Customer review template when Content Creator wants posts from it.
+    'review.received': reviewReceived,
+    // The review was drawn: its pages are kept in Your pictures and handed to Content Creator, in a job of their own.
+    'design.review.made': reviewMade,
   },
+  // Most reviews aren't 5 stars left for everyone: those queue no job.
+  wants: { 'review.received': wantsReview },
   jobs: { [DRAW_JOB]: drawFileJob, [AI_PICTURE_JOB]: aiPictureJob },
   // Drawing is done in the worker's own process: one at a time, beside the other heavy kinds.
   heavyJobs: [DRAW_JOB],

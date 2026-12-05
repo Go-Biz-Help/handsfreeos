@@ -98,6 +98,8 @@ export const suggestionsGet = defineAddonQuery(salescoachAddon, {
       .nullable(),
   }),
   permission: 'salescoach.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   ai: { tool: 'salescoach_suggestions' },
   scope: inWorkspace,
   async handler(ctx, input) {

@@ -64,6 +64,7 @@ describe('the notification categories', () => {
       assistant_answer: ['Open'],
       assistant_alert: ['Open'],
       announcement: ['Open'],
+      news: ['Open'],
     });
     expect(Object.keys(titles).sort()).toEqual([...PUSH_CATEGORY_IDS].sort());
   });

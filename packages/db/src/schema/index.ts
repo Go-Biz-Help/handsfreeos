@@ -3427,6 +3427,10 @@ export const aiUsageSource = app.enum('ai_usage_source', [
   'about_you',
   // The AI reading the IRS letter a business added for its texting registration (20261027039100).
   'irs_letter',
+  // An add-on's AI looking around and leaving ideas (20261027040700), with the add-on in addon_id.
+  'ideas',
+  // Drafting an answer to a review in the business's voice (20261027041300).
+  'reviews',
 ]);
 export const knowledgeItemKind = app.enum('knowledge_item_kind', [
   'faq',
@@ -6529,6 +6533,8 @@ export const addonInstallations = app.table(
     /** An owner asked for it to start fresh: the worker deletes its data and installs it again, then clears these. */
     freshBy: userRef('fresh_by'),
     freshAt: ts('fresh_at'),
+    /** Whether its AI looks around and leaves ideas here (20261027040700). On until someone turns it off. */
+    ideasOn: boolean('ideas_on').notNull().default(true),
     ...timestamps(),
   },
   (t) => [primaryKey({ columns: [t.workspaceId, t.addonId] })],
@@ -6638,6 +6644,84 @@ export const addonAlerts = app.table('addon_alerts', {
   ...timestamps(),
 });
 
+/**
+ * An idea an add-on's AI left for the team (20261027040700): a Home card and a row in the add-on's Ideas list. Only
+ * the worker writes one; a person who holds its permission and sees all its sources answers it.
+ */
+export const addonIdeas = app.table('addon_ideas', {
+  id: id(),
+  workspaceId: workspaceRef(),
+  addonId: text('addon_id').notNull(),
+  /** The add-on permission it takes to see it. */
+  permission: text('permission').notNull(),
+  title: text('title').notNull(),
+  words: text('words').notNull(),
+  /** What the AI read to have it: a person sees it only if they see every one of these. */
+  sourceRecordIds: uuid('source_record_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  sourcePersonIds: uuid('source_person_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  sourceConversationIds: uuid('source_conversation_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  /** How it came about, once AIs hand work to each other. */
+  steps: jsonb('steps').$type<Json[]>().notNull().default([]),
+  /** What Yes runs as the person who presses it, and the button's words; none is Got it. */
+  actionName: text('action_name'),
+  actionInput: jsonb('action_input').$type<Json | null>(),
+  actionWhat: text('action_what'),
+  urgent: boolean('urgent').notNull().default(false),
+  /** The AI's own name for what it's about, so it never suggests the same thing twice in a month. */
+  likeKey: text('like_key'),
+  /** new, done, not_now, expired or failed. */
+  state: text('state').notNull().default('new'),
+  answeredBy: userRef('answered_by'),
+  answeredAt: ts('answered_at'),
+  outcome: text('outcome'),
+  costCents: numeric('cost_cents', { precision: 12, scale: 4 }).notNull().default('0'),
+  expiresAt: ts('expires_at')
+    .notNull()
+    .default(sql`now() + interval '14 days'`),
+  /** An urgent one pushed to phones (20261027041200, round 6): when, and to whom. */
+  pushedAt: ts('pushed_at'),
+  pushedTo: uuid('pushed_to')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  ...timestamps(),
+});
+
+/**
+ * One look an add-on's AI took in a business (20261027040900, the add-on teamwork plan, round 3): why it ran, how it
+ * went, what it used and cost. Only the worker reads and writes them.
+ */
+export const addonAiLooks = app.table('addon_ai_looks', {
+  id: id(),
+  workspaceId: workspaceRef(),
+  addonId: text('addon_id').notNull(),
+  /** event (something it wakes on happened) or morning. */
+  why: text('why').notNull(),
+  /** running, done, failed or skipped. */
+  state: text('state').notNull().default('running'),
+  /** Why a skipped look didn't run: held, ideas_off, looks_used, ideas_paused, no_room or no_ai. */
+  skipped: text('skipped'),
+  /** What it read of what changed: the events up to here. The next look reads from here on. */
+  changedThrough: ts('changed_through'),
+  toolCalls: integer('tool_calls').notNull().default(0),
+  /** Inside work it did on its own. */
+  did: integer('did').notNull().default(0),
+  ideas: integer('ideas').notNull().default(0),
+  costCents: numeric('cost_cents', { precision: 12, scale: 4 }).notNull().default('0'),
+  error: text('error'),
+  startedAt: ts('started_at').notNull().defaultNow(),
+  finishedAt: ts('finished_at'),
+});
+
 /** An add-on's account at another service (round five, 20261021000100): sealed by the worker, never selectable. */
 export const addonConnections = app.table('addon_connections', {
   id: id(),
@@ -6709,6 +6793,14 @@ export const addonOverrides = platform.table('addon_overrides', {
   /** available (on sale), built (hidden), deprecated (stopped selling) or unavailable (20261027040200). */
   status: text('status').notNull(),
   reason: text('reason').notNull(),
+  setBy: uuid('set_by').references(() => users.id, { onDelete: 'set null' }),
+  setAt: ts('set_at').notNull().defaultNow(),
+});
+
+/** Whether HandsFreeOS lets an add-on's AI look around and leave ideas (20261027040900). No row, or off: nowhere. */
+export const addonAiSwitches = platform.table('addon_ai_switches', {
+  addonId: text('addon_id').primaryKey(),
+  aiOn: boolean('ai_on').notNull().default(false),
   setBy: uuid('set_by').references(() => users.id, { onDelete: 'set null' }),
   setAt: ts('set_at').notNull().defaultNow(),
 });
@@ -7097,6 +7189,10 @@ export const usageWallets = app.table('usage_wallets', {
   stage: walletStage('stage').notNull().default('enforce'),
   /** The most its AI may be charged in a day, in cents. The business's own to set; $10 until it does. */
   aiDailyLimitCents: bigint('ai_daily_limit_cents', { mode: 'number' }).notNull().default(1000),
+  /** Of that, the most the add-ons' AIs may spend on ideas in a day (20261027040700). $1 until it changes it. */
+  aiIdeasDailyCapCents: bigint('ai_ideas_daily_cap_cents', { mode: 'number' })
+    .notNull()
+    .default(100),
   ...timestamps(),
 });
 
@@ -7525,7 +7621,11 @@ export const documentSteps = app.table('document_steps', {
 
 // ---------- what customers said in public (M16) ----------
 
-export const reviewProvider = app.enum('review_provider', ['google', 'facebook']);
+/** Where a review lives: Google, Facebook, or the business's own review page (`own`, 20261027040800). */
+export const reviewProvider = app.enum('review_provider', ['google', 'facebook', 'own']);
+/** Why a review on the business's own page is kept off its website (20261027040810). */
+export type ReviewHiddenReason =
+  'spam' | 'rude' | 'not_about_us' | 'private_info' | 'not_a_customer';
 export const reviewConnectionStatus = app.enum('review_connection_status', [
   'pending',
   'connected',
@@ -7539,13 +7639,16 @@ export const reviewSentiment = app.enum('review_sentiment', ['positive', 'negati
 export const reviewConnections = app.table('review_connections', {
   id: id(),
   workspaceId: workspaceRef(),
-  provider: reviewProvider('provider').notNull(),
+  /** A place reviews are read from: never the business's own page (review_connections_not_own). */
+  provider: reviewProvider('provider').$type<'google' | 'facebook'>().notNull(),
   status: reviewConnectionStatus('status').notNull().default('pending'),
   /** The provider's own id for the place: a Google location, a Facebook page. */
   externalAccountId: text('external_account_id'),
   displayName: text('display_name'),
   /** Where people read the reviews. */
   publicUrl: text('public_url'),
+  /** Google's own "write a review" link for the place (its newReviewUri), read when it's connected. */
+  reviewUrl: text('review_url'),
   scopes: text('scopes')
     .array()
     .notNull()
@@ -7574,9 +7677,10 @@ export const reviewConnections = app.table('review_connections', {
 export const reviews = app.table('reviews', {
   id: id(),
   workspaceId: workspaceRef(),
-  connectionId: uuid('connection_id')
-    .notNull()
-    .references(() => reviewConnections.id, { onDelete: 'cascade' }),
+  /** Null for a review written on the business's own page: nothing is read from anywhere. */
+  connectionId: uuid('connection_id').references(() => reviewConnections.id, {
+    onDelete: 'cascade',
+  }),
   provider: reviewProvider('provider').notNull(),
   externalId: text('external_id').notNull(),
   authorName: text('author_name'),
@@ -7594,6 +7698,135 @@ export const reviews = app.table('reviews', {
   replyBody: text('reply_body'),
   replyPostedAt: ts('reply_posted_at'),
   replyBy: userRef('reply_by'),
+  /** An answer the AI drafted in the business's voice, waiting for a person to post it (20261027041300). */
+  replyDraft: text('reply_draft'),
+  replyDraftedAt: ts('reply_drafted_at'),
+  /** False: told privately on the business's own page, for the business alone. */
+  shared: boolean('shared').notNull().default(true),
+  /** How to get back to them, as given on the business's own page. No website shows these. */
+  contactEmail: text('contact_email'),
+  contactPhone: text('contact_phone'),
+  /** Kept off the business's website (own reviews only), with why; the team still sees it. */
+  hiddenAt: ts('hidden_at'),
+  hiddenReason: text('hidden_reason').$type<ReviewHiddenReason>(),
+  hiddenBy: userRef('hidden_by'),
+  /** The ask it came through (its personal link): a real customer's review. */
+  askId: uuid('ask_id').references((): AnyPgColumn => reviewAsks.id, { onDelete: 'set null' }),
+  ...timestamps(),
+});
+
+// Asking for reviews on their own (20261027041000, HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 2).
+
+export type ReviewAskMoment = 'appointment_completed' | 'invoice_paid' | 'order_done' | 'lead_won';
+
+/** Reviews on the business's own website (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md part 4). */
+export type ReviewWidgetLayout =
+  | 'grid'
+  | 'carousel'
+  | 'list'
+  | 'badge'
+  | 'spotlight'
+  // In a corner of every page (20261027041030).
+  | 'floating'
+  | 'popup';
+export const reviewWidgets = app.table('review_widgets', {
+  id: id(),
+  workspaceId: workspaceRef(),
+  name: text('name').notNull(),
+  layout: text('layout').$type<ReviewWidgetLayout>().notNull().default('grid'),
+  sources: text('sources')
+    .array()
+    .$type<('google' | 'facebook' | 'own')[]>()
+    .notNull()
+    .default(sql`array['google', 'facebook', 'own']`),
+  /** At least this many stars; a Facebook recommendation passes, a "doesn't recommend" only at 1. */
+  minStars: integer('min_stars').notNull().default(1),
+  wordsOnly: boolean('words_only').notNull().default(false),
+  maxCount: integer('max_count').notNull().default(12),
+  /** Picked to show first, in this order. */
+  pinned: uuid('pinned')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  leaveReview: boolean('leave_review').notNull().default(true),
+  /** A form's design (core's forms/design.ts); null follows the business's colour and brand kit. */
+  design: jsonb('design').$type<Json>(),
+  /** The sites allowed to show it. Empty: only HandsFreeOS's own pages. */
+  embedOrigins: text('embed_origins')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  archivedAt: ts('archived_at'),
+  createdBy: userRef('created_by'),
+  ...timestamps(),
+  /** Which corner a floating badge or a pop-up sits in (20261027041030). */
+  corner: text('corner').$type<'left' | 'right'>().notNull().default('right'),
+  /** Only reviews that mention one of these words or names; empty for any. */
+  keywords: text('keywords')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+});
+
+/** How often each layout was seen on a website and clicked, a row a day in UTC (20261027041030). Only the worker writes it. */
+export const reviewWidgetDays = app.table(
+  'review_widget_days',
+  {
+    widgetId: uuid('widget_id')
+      .notNull()
+      .references(() => reviewWidgets.id, { onDelete: 'cascade' }),
+    workspaceId: workspaceRef(),
+    day: date('day').notNull(),
+    views: integer('views').notNull().default(0),
+    clicks: integer('clicks').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.widgetId, t.day] })],
+);
+
+/** Reviews → Ask for reviews: one row per business, off to start. */
+export const reviewAskSettings = app.table('review_ask_settings', {
+  workspaceId: uuid('workspace_id')
+    .primaryKey()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  turnedOn: boolean('turned_on').notNull().default(false),
+  moments: text('moments')
+    .array()
+    .notNull()
+    .default(sql`array['appointment_completed']`)
+    .$type<ReviewAskMoment[]>(),
+  delayMinutes: integer('delay_minutes').notNull().default(120),
+  reminder: boolean('reminder').notNull().default(true),
+  /** New public reviews get an answer drafted for a person to OK (20261027041300); on to start. */
+  draftAnswers: boolean('draft_answers').notNull().default(true),
+  updatedBy: userRef('updated_by'),
+  ...timestamps(),
+});
+
+/** One ask: who, what it came after, its link's public half, how it went and what came of it. */
+export const reviewAsks = app.table('review_asks', {
+  id: id(),
+  workspaceId: workspaceRef(),
+  personId: uuid('person_id')
+    .notNull()
+    .references(() => people.id, { onDelete: 'cascade' }),
+  moment: text('moment').notNull().$type<ReviewAskMoment | 'by_hand'>(),
+  /** The appointment, invoice, order or lead; null when asked by hand. */
+  sourceId: uuid('source_id'),
+  /** The link's public half (random, not secret); the worker signs the code after it. */
+  publicRef: text('public_ref').notNull().unique(),
+  status: text('status').notNull().default('waiting').$type<'waiting' | 'sent' | 'skipped'>(),
+  dueAt: ts('due_at').notNull(),
+  channel: text('channel').$type<'sms' | 'email'>(),
+  skipReason: text('skip_reason'),
+  messageId: uuid('message_id').references((): AnyPgColumn => messages.id, {
+    onDelete: 'set null',
+  }),
+  sentAt: ts('sent_at'),
+  openedAt: ts('opened_at'),
+  remindedAt: ts('reminded_at'),
+  outcome: text('outcome').$type<'posted' | 'google' | 'private'>(),
+  outcomeAt: ts('outcome_at'),
+  createdBy: userRef('created_by'),
   ...timestamps(),
 });
 
@@ -8573,6 +8806,8 @@ export const broadcasts = platform.table('broadcasts', {
   body: text('body').notNull().default(''),
   buttonLabel: text('button_label').notNull().default(''),
   buttonUrl: text('button_url').notNull().default(''),
+  /** The notification's own short words under its title; the start of the message when empty. */
+  notificationText: text('notification_text').notNull().default(''),
   audiencePeople: text('audience_people').notNull().default('owners'),
   audienceBusinesses: text('audience_businesses').notNull().default('all'),
   audienceWorkspaceIds: uuid('audience_workspace_ids')
@@ -9555,6 +9790,10 @@ export const tables = {
   affiliateReferrals,
   reviewConnections,
   reviews,
+  reviewAskSettings,
+  reviewAsks,
+  reviewWidgets,
+  reviewWidgetDays,
   metaConnections,
   metaAccounts,
   metaContacts,

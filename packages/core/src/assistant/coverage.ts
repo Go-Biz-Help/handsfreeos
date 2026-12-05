@@ -72,6 +72,12 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'addon.dismiss_suggestion': {},
   'addon.mark_news_seen': {},
   'addon_alert.acknowledge': {},
+  // Ideas from add-ons' AIs (the add-on teamwork plan, round 2): Home's card and each add-on's AI ideas page.
+  'addon_idea.yes': {
+    about:
+      'ideaId from read_addon_idea_list. Runs what the idea’s yesWhat says, as the person, then marks it done; an idea with no yesWhat is only marked Got it. Say what it will do before asking.',
+  },
+  'addon_idea.not_now': { about: 'ideaId from read_addon_idea_list.' },
   'attention.cancel_auto': {},
   'attention.mark_done': {},
   'attention.restore': {},
@@ -217,6 +223,40 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'form.use_design_everywhere': {},
   'review_connection.disconnect': {},
   'review_connection.sync_now': {},
+  // Reviews → Ask for reviews, and Ask for a review in a customer's ⋯ menu (the reviews plan, part 2).
+  'review_ask.save_settings': {
+    about:
+      'Read read_review_ask_get first and pass all four settings as it gives them, with only what was asked changed. on turns asking on or off. moments are what to ask after: appointment_completed (a job or appointment marked done), invoice_paid, order_done and lead_won (a deal won); at least one. delayMinutes is how long after, 15 to 10080 (the screen offers 60, 120, 240, 1440 and 4320). reminder is one reminder 3 days later to someone who hasn’t opened their link.',
+  },
+  'review_ask.send': {
+    about:
+      'Asks one customer for a review now, as Ask for a review on their page does: a text, or an email when they can’t get texts, with their own link to the business’s review page. Refused while one is waiting for them, or when one went in the last 3 days.',
+  },
+  // Hide from my website on a review on the business's own page (the reviews plan, part 4).
+  'review.hide': {
+    about:
+      'Only a review written on the business’s own review page (from read_review_list, provider own); Google’s and Facebook’s stay there. reason is spam, rude, not_about_us, private_info or not_a_customer. Never to hide an honest bad review: that breaks the FTC’s rules, so say so instead. A rude one, or one with private details, still counts in the average.',
+  },
+  'review.show': {},
+  // Answer drafts on Reviews (the reviews plan's extras): the AI drafts an answer to each new public review.
+  'review.dismiss_draft': {
+    about:
+      'Throws away the answer drafted for a review (list_reviews’s draftedAnswer); nothing was posted. To post it, or a better one, use answer_review with the words instead.',
+  },
+  'review.set_answer_drafts': {
+    about:
+      'on true or false: whether each new Google review and each review left on the business’s own page gets an answer drafted in the business’s voice, waiting on Reviews for the person to post. Drafts already waiting stay. It costs a little AI use per review.',
+  },
+  // Reviews → On your website: layouts of reviews for the business's own site (the reviews plan, part 4).
+  'review_widget.create': {
+    about:
+      'Makes a layout that starts with every public review, newest first, in the business’s look, with a Leave a review button. layout is grid, carousel, list, spotlight or badge (in one spot on a page), or floating (a badge in a corner of every page that opens the reviews) or popup (recent reviews popping up in a corner, one at a time). Nothing shows on a website until its code is pasted there and the site is listed (review_widget.update’s embedOrigins).',
+  },
+  'review_widget.update': {
+    about:
+      'Read read_review_widget_get first. Pass only the settings to change. sources are google, facebook and own (at least one). minStars 1 to 5 shows only reviews with at least that many stars (a Facebook recommendation passes); the average and count shown always stay every review’s. maxCount 1 to 50. pinned are review ids to show first, in order. keywords (up to 10, each under 40 letters) shows only reviews that mention one of them as a whole word, any case, like a team member’s first name or “fast”; [] for any; the average and count stay every review’s. corner is left or right, for floating and popup. Switching between floating or popup and the others needs the new code pasted on the site: say so. design is a form’s design (scheme, colors, font, textSize, corners, spacing, button), null for the business’s look; pass the whole design. embedOrigins are the sites allowed to show it, like acme.com. Live on the website at once.',
+  },
+  'review_widget.archive': {},
   // ---- Ideas ----
   'idea.edit': {
     offeredTo: 'assistant.use',
@@ -306,6 +346,8 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   },
   'onboarding.set_enabled': {},
   'addon.save_my_settings': {},
+  // Each add-on's AI ideas switch, in its settings (the add-on teamwork plan, round 2).
+  'addon.set_ideas': {},
   'addon.vote': {},
   'addon.unvote': {},
   // Paid add-ons (20261027028500): turned off at the end of what's paid, or kept after all.
@@ -330,6 +372,7 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   },
   // ---- Settings → Billing & Usage ----
   'wallet.set_ai_limit': {},
+  'wallet.set_ai_ideas_cap': {},
   'wallet.top_up': { warning: 'This charges the card on file now.' },
   'wallet.forget_card': { warning: 'Automatic top-up goes off with it.' },
   // ---- Settings → Texting & calls ----
@@ -638,6 +681,10 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
       'order is every add-on id, first to last, as read_addon_offer_list lists them; promoted ones stay at the top whatever their place.',
   },
   'addon_offer.promote': {},
+  'addon_offer.set_ai': {
+    warning:
+      'On, its AI starts looking around every business where the add-on is on and its ideas are, spending up to each one’s money for ideas.',
+  },
   'ai_provider.set_mode': {},
   'own_business.set': {},
   'phone_listener.set': {},
@@ -698,7 +745,7 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   // to anyone else; Send does, and can't be taken back once it starts.
   'platform.broadcast.save': {
     about:
-      'Leave broadcastId out for a new draft. audience.workspaceIds only counts with businesses "picked" (ids from read_platform_broadcast_businesses). kind "notice" is for something everyone must know (an outage, a change to prices or terms), never an offer.',
+      'Leave broadcastId out for a new draft. audience.workspaceIds only counts with businesses "picked" (ids from read_platform_broadcast_businesses). kind "notice" is for something everyone must know (an outage, a change to prices or terms), never an offer. notificationText is the short line under the notification title on the bell and phones (up to 120 characters, ideally about 100); left empty, the start of body is used, cut short.',
   },
   'platform.broadcast.test': {
     about: 'The test goes to the person asking alone: their own email, and their own bell.',
@@ -921,6 +968,7 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
     { tool: 'update_my_alerts', field: 'turnOn', value: 'addons' },
     { tool: 'update_my_account', field: 'emailWhenAddonNeedsYou' },
   ],
+  'notifications.news': [{ tool: 'update_my_alerts', field: 'turnOn', value: 'news' }],
   'notifications.support_tickets': [
     { tool: 'update_my_support_alerts', field: 'turnOn', value: 'supportTickets' },
   ],
@@ -1039,6 +1087,7 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
     { tool: 'update_auto_topup', field: 'addDollars' },
   ],
   'usage.ai_limit': [{ tool: 'do_wallet_set_ai_limit', field: 'aiDailyLimitCents' }],
+  'usage.ai_ideas_cap': [{ tool: 'do_wallet_set_ai_ideas_cap', field: 'aiIdeasDailyCapCents' }],
   // Buying a seat is on Stripe's page (founding.buy is on the Never list); renewing is the business's switch.
   'usage.founding': [{ tool: 'do_founding_set_renewing', field: 'renewing' }],
   // One card list for the plan and the balance (20261027023600): a new card is typed on Stripe's page, which only the

@@ -313,6 +313,43 @@ export const contractorAddon = defineAddon({
     'contractor.budget_check',
     'contractor.report_write',
   ],
+  // What it shares with other add-ons (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md): its brief, read first.
+  shares: [
+    {
+      name: 'contractor.brief',
+      what: 'What’s going on in Contractor Operations now: open jobs, jobs due or late, and jobs over budget.',
+    },
+  ],
+  // Its AI (docs/addon-architecture.md, "An add-on's AI"; the add-on teamwork plan, round 6). It reads no costs or
+  // profit: those need contractor.costs, and everyone with contractor.use sees its ideas.
+  brain: {
+    job: 'You keep a contractor’s jobs on time and the customers in the loop. Watch for jobs that are late or about to be, visits coming up with no work order started, visits moved or cancelled, estimates waiting for an OK or sitting unsent, the AI’s estimate drafts and daily reports waiting to be looked at, accepted estimates with no job yet, and time that ran over and stopped on its own. Name the job, the customer and the day, suggest the one thing to do about it, and leave a task when someone on the team has to do it by hand. You may start a visit’s work order with the business’s checklist so the crew is ready. Nothing goes to a customer or a sub until a person says yes.',
+    wakesOn: [
+      'contractor.job.opened',
+      'contractor.job.status_changed',
+      'contractor.estimate.ok_asked',
+      'contractor.estimate_draft.ready',
+      'contractor.report.written',
+      'contractor.time.auto_stopped',
+      'appointment.rescheduled',
+      'appointment.cancelled',
+      'estimate.accepted',
+    ],
+    reads: [
+      'contractor.job.list',
+      'contractor.job.get',
+      'contractor.dispatch',
+      'contractor.estimate.list',
+      'contractor.report.list',
+      'task.list',
+    ],
+    doesAlone: ['task.create', 'contractor.work_order.start'],
+    suggests: [
+      'contractor.estimate.send',
+      'contractor.report.send',
+      'contractor.work_order.tell_subs',
+    ],
+  },
   events: {
     emits: [
       'contractor.job.opened',

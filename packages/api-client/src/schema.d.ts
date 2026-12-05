@@ -257,6 +257,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/addon_idea.not_now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set aside an idea an add-on’s AI left. Nothing runs, and its AI won’t suggest the same again for a month.
+         * @description Risk level 1. Requires workspace.read. Emits addon_idea.answered.
+         */
+        post: operations["command_addon_idea_not_now"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/addon_idea.yes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say Yes to an idea an add-on’s AI left: what it suggests runs as you, then it’s done. An idea with nothing to run is just marked Got it. If what it runs is refused, nothing changes and you’re told why.
+         * @description Risk level 2. Requires workspace.read. Emits addon_idea.answered.
+         */
+        post: operations["command_addon_idea_yes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/addon_offer.arrange": {
         parameters: {
             query?: never;
@@ -311,6 +351,26 @@ export interface paths {
          * @description Risk level 3. Requires platform.addons.manage. Emits platform.addon_offer_saved.
          */
         post: operations["command_addon_offer_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/addon_offer.set_ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: let one add-on’s AI look around and leave ideas in every business where the add-on is on and its ideas are (on true), or hold it everywhere (false). Only add-ons with an AI of their own can be turned on. Ideas already left stay.
+         * @description Risk level 3. Requires platform.addons.manage. Emits platform.addon_ai_switched.
+         */
+        post: operations["command_addon_offer_set_ai"];
         delete?: never;
         options?: never;
         head?: never;
@@ -511,6 +571,26 @@ export interface paths {
          * @description Risk level 2. Emits addon.settings_saved.
          */
         post: operations["command_addon_save_settings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/addon.set_ideas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn an add-on’s ideas on or off here: whether its AI looks around the business and leaves ideas on Home and in its Ideas list.
+         * @description Risk level 1. Requires addons.manage. Emits addon.ideas_switched.
+         */
+        post: operations["command_addon_set_ideas"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4728,7 +4808,7 @@ export interface paths {
         put?: never;
         /**
          * Make a design from words: say what each page says (a headline, and a small heading, a line under it, points, an offer and what to do next as wanted), and it’s laid out in the business’s logo, color and font, in a ready size or a size of your own, in one of three looks. Every part can then be changed in the editor.
-         * @description Risk level 1. Requires design.use. Emits design.design.made.
+         * @description Risk level 1. Requires design.use. Emits design.design.made, design.design.changed.
          */
         post: operations["command_design_design_make"];
         delete?: never;
@@ -4868,7 +4948,7 @@ export interface paths {
         put?: never;
         /**
          * Start a new design from a ready-made template: it arrives in the business’s logo, color and font, with its phone number, website and address, and words for its line of work, ready to change. Named after the template unless a name is given.
-         * @description Risk level 1. Requires design.use. Emits design.starter.used.
+         * @description Risk level 1. Requires design.use. Emits design.starter.used, design.design.changed.
          */
         post: operations["command_design_starter_use"];
         delete?: never;
@@ -4908,7 +4988,7 @@ export interface paths {
         put?: never;
         /**
          * Start a new design from one of the business’s templates: a copy of the template goes on Designs, ready to change, named after it unless a name is given. The template stays as it is.
-         * @description Risk level 1. Requires design.use. Emits design.template.used.
+         * @description Risk level 1. Requires design.use. Emits design.template.used, design.design.changed.
          */
         post: operations["command_design_template_use"];
         delete?: never;
@@ -12767,7 +12847,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Admin → Broadcasts → Send me a test: the broadcast to you alone, as it will look: the email to your own address, and the notification under your bell (on your phones too, for an important notice). Nobody else gets anything.
+         * Admin → Broadcasts → Send me a test: the broadcast to you alone, as it will look: the email to your own address, and the notification under your bell and on your phones, news too. Nobody else gets anything.
          * @description Risk level 1. Requires platform.broadcasts.manage. Emits platform.broadcast_test_requested.
          */
         post: operations["command_platform_broadcast_test"];
@@ -17197,6 +17277,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/review_ask.save_settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Reviews → Ask for reviews: whether customers are asked for a review on their own, after which moments (a job or appointment marked done, an invoice paid, an order done, a deal won), how long after, and whether someone who hasn’t opened it gets one reminder 3 days later. Every ask opens the business’s own review page, where Google is offered to everyone.
+         * @description Risk level 2. Requires reviews.manage. Emits review_ask.settings_saved.
+         */
+        post: operations["command_review_ask_save_settings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/review_ask.send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask one customer for a review now (Ask for a review on their page): a text when they’ve agreed to texts, else an email, with their personal link to the business’s review page. Not while one to them is waiting, or within 3 days of the last.
+         * @description Risk level 2. Requires reviews.manage. Emits review_ask.created.
+         */
+        post: operations["command_review_ask_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/review_connection.connect": {
         parameters: {
             query?: never;
@@ -17257,6 +17377,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/review_widget.archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a layout of reviews off the business’s website (it stops showing wherever its code was pasted), or put an archived one back.
+         * @description Risk level 2. Requires reviews.manage. Emits review_widget.archived, review_widget.restored.
+         */
+        post: operations["command_review_widget_archive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/review_widget.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a layout of reviews for the business’s own website (Reviews → On your website): a grid, a carousel, a list, a badge or a spotlight in one spot on a page, or a floating badge or a pop-up of recent reviews in a corner of every page. It starts showing every public review, newest first, in the business’s own look, with a Leave a review button; nothing shows on a website until its code is pasted there.
+         * @description Risk level 1. Requires reviews.manage. Emits review_widget.created.
+         */
+        post: operations["command_review_widget_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/review_widget.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a layout of reviews on the business’s website, live at once: its name; its layout (grid, carousel, list, spotlight, badge, or a floating badge or pop-up in a corner of every page); which corner a floating badge or pop-up sits in; which sources it shows (Google, Facebook, the business’s own page); only reviews with at least so many stars; only ones with words; only ones that mention certain words or team members’ names (whole words, any of them; an empty list for any); how many; reviews picked to go first; the Leave a review button; its look (colours, font, corners, light or dark, like a form’s Design tab); and the sites allowed to show it. The average and count beside the reviews always stay the true ones. Switching between a corner layout and one in a spot on a page needs its new code pasted on the site.
+         * @description Risk level 2. Requires reviews.manage. Emits review_widget.updated.
+         */
+        post: operations["command_review_widget_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/review.dismiss_draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Throw away the answer the AI drafted for a review. The review waits for an answer as before; nothing was ever posted.
+         * @description Risk level 1. Requires reviews.manage. Emits review.draft_dismissed.
+         */
+        post: operations["command_review_dismiss_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/review.hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep a review written on the business’s own review page off its website, with why: spam, rude, not about the business, someone’s private details, or not a real customer. The review stays here for the team, and Show puts it back. Honest bad reviews stay up: hiding them breaks the FTC’s rules.
+         * @description Risk level 2. Requires reviews.manage. Emits review.hidden.
+         */
+        post: operations["command_review_hide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/review.reply": {
         parameters: {
             query?: never;
@@ -17267,10 +17487,50 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Answer a review where people will read it. The words are kept here first and posted after, so a provider having a bad morning delays the answer rather than losing it.
+         * Answer a review where people will read it. The words are kept here first and posted after, so a provider having a bad morning delays the answer rather than losing it. An answer to a review on the business’s own page is kept here and shows under it on the business’s website.
          * @description Risk level 2. Requires reviews.manage. Emits review.replied.
          */
         post: operations["command_review_reply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/review.set_answer_drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn answer drafts on or off: whether each new Google review, and each review left on the business’s own page, gets an answer drafted in the business’s voice for a person to post. On to start. Drafts already waiting stay.
+         * @description Risk level 1. Requires reviews.manage. Emits review.answer_drafts_set.
+         */
+        post: operations["command_review_set_answer_drafts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/review.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a hidden review from the business’s own review page back on its website.
+         * @description Risk level 1. Requires reviews.manage. Emits review.shown.
+         */
+        post: operations["command_review_show"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18347,7 +18607,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Change content research’s settings: the networks creators are looked for and read on (TikTok and YouTube come in later updates), whose computer does the reading (a person on the team with the HandsFreeOS Social extension in Chrome; null for none), whether new standout videos are watched (frames and sound; it uses a lot more AI, so it starts off), the calendar’s plan for the business’s own posts (for each of Instagram, Facebook, LinkedIn, Threads and X: AI picks, with posts a week, the most a day and the hours it posts between, or I pick, with the times on each weekday), the business’s Facebook Page, where its Facebook posts go (the profile, the Page or both), whether the AI fills the calendar on its own (off stops it, a fill under way too; on fills the open days right away), whether it picks niches and creators on its own (the business’s own niche and the 2 closest, and the best 10 creators on each network, swapped once a month), and how its pictures look (the brand kit’s logo on them, and the fonts and layouts it may use). What isn’t given stays as it is.
+         * Change content research’s settings: the networks creators are looked for and read on (TikTok and YouTube come in later updates), whose computer does the reading (a person on the team with the HandsFreeOS Social extension in Chrome; null for none), whether new standout videos are watched (frames and sound; it uses a lot more AI, so it starts off), the calendar’s plan for the business’s own posts (for each of Instagram, Facebook, LinkedIn, Threads and X: AI picks, with posts a week, the most a day and the hours it posts between, or I pick, with the times on each weekday), the business’s Facebook Page, where its Facebook posts go (the profile, the Page or both), whether the AI fills the calendar on its own (off stops it, a fill under way too; on fills the open days right away), whether it picks niches and creators on its own (the business’s own niche and the 2 closest, and the best 10 creators on each network, swapped once a month), how its pictures look (the brand kit’s logo on them, and the fonts and layouts it may use), and whether new 5-star reviews become posts waiting for an OK. What isn’t given stays as it is.
          * @description Risk level 1. Requires socialcontent.manage. Emits socialcontent.settings.saved.
          */
         post: operations["command_socialcontent_settings_save"];
@@ -20237,6 +20497,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/wallet.set_ai_ideas_cap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set what the add-ons’ AIs may spend in a day looking around and leaving ideas. It’s part of the daily AI limit; zero pauses ideas.
+         * @description Risk level 2. Requires money.manage. Emits wallet.ai_ideas_cap_changed.
+         */
+        post: operations["command_wallet_set_ai_ideas_cap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/wallet.set_ai_limit": {
         parameters: {
             query?: never;
@@ -21117,6 +21397,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries/addon_idea.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ideas your add-ons’ AIs left: every add-on’s new ones (Home), or one add-on’s, new first, then the last 30 days answered (its Ideas list). Each says what Yes would do, if anything. Also today’s ideas money, and whether ideas are paused.
+         * @description Requires workspace.read.
+         */
+        post: operations["query_addon_idea_list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries/addon_offer.list": {
         parameters: {
             query?: never;
@@ -21127,7 +21427,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Staff: every built add-on in the order the Add-ons page lists them (promoted first), with who can add it (hidden, on sale, stopped selling), its monthly and yearly price, free trial, sale, badge, its price as businesses see it, and how many businesses use it, are in a trial, pay (and yearly), owe a payment or have it free, with what the payers bring in a month.
+         * Staff: every built add-on in the order the Add-ons page lists them (promoted first), with who can add it (hidden, on sale, stopped selling), its monthly and yearly price, free trial, sale, badge, its price as businesses see it, and how many businesses use it, are in a trial, pay (and yearly), owe a payment or have it free, with what the payers bring in a month, and whether its AI (if it has one) is held or on.
          * @description Requires platform.addons.manage.
          */
         post: operations["query_addon_offer_list"];
@@ -28257,6 +28557,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries/review_ask.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reviews → Ask for reviews: whether customers are asked for a review on their own, after which moments, how long after and with a reminder; how many asks went out, were opened and turned into a review in the last 30 days; the newest asks with who, when, how and what came of them; and why none can go yet (no web address for the review page).
+         * @description Requires records.read.
+         */
+        post: operations["query_review_ask_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/review_widget.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One layout of reviews for the business’s website, with the newest public reviews it could show (hidden ones marked), each source’s true totals for its average and count, how often it was seen on a website and clicked in the last 30 days, and the business’s pages’ name for its code.
+         * @description Requires records.read.
+         */
+        post: operations["query_review_widget_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/review_widget.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reviews → On your website: the layouts of reviews the business has for its own website, newest first, each with its layout (a floating badge or a pop-up says which corner), what it shows (sources, at least how many stars, words only, words or team members it must mention, how many, picked ones), its look, the sites allowed to show it, and how often it was seen on a website and clicked in the last 30 days; archived ones carry when.
+         * @description Requires records.read.
+         */
+        post: operations["query_review_widget_list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries/review.list": {
         parameters: {
             query?: never;
@@ -28267,7 +28627,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reviews from the connected Google Business Profile and Facebook Page, newest first, with what the whole of it looks like and which ones nobody has answered.
+         * Reviews from the connected Google Business Profile and Facebook Page and from the business’s own review page, newest first, with what the whole of it looks like, which ones nobody has answered, the answers the AI drafted waiting for an OK, and what customers told the business privately.
          * @description Requires records.read.
          */
         post: operations["query_review_list"];
@@ -30065,6 +30425,76 @@ export interface operations {
             };
         };
     };
+    command_addon_idea_not_now: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    ideaId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        ideaId: string;
+                        outcome: string | null;
+                        /** @enum {string} */
+                        state: "new" | "done" | "not_now" | "expired" | "failed";
+                    };
+                };
+            };
+        };
+    };
+    command_addon_idea_yes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    ideaId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        ideaId: string;
+                        outcome: string | null;
+                        /** @enum {string} */
+                        state: "new" | "done" | "not_now" | "expired" | "failed";
+                    };
+                };
+            };
+        };
+    };
     command_addon_offer_arrange: {
         parameters: {
             query?: never;
@@ -30160,6 +30590,37 @@ export interface operations {
                         addonId: string;
                         businesses: number;
                         priceMoved: ("paid" | "free") | null;
+                    };
+                };
+            };
+        };
+    };
+    command_addon_offer_set_ai: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    addonId: string;
+                    on: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        addonId: string;
+                        changed: boolean;
+                        on: boolean;
                     };
                 };
             };
@@ -30533,6 +30994,38 @@ export interface operations {
                         addonId: string;
                         /** @enum {boolean} */
                         saved: true;
+                    };
+                };
+            };
+        };
+    };
+    command_addon_set_ideas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    addonId: string;
+                    on: boolean;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        addonId: string;
+                        on: boolean;
                     };
                 };
             };
@@ -41016,6 +41509,11 @@ export interface operations {
             content: {
                 "application/json": {
                     /**
+                     * Format: uuid
+                     * @description The design open in the editor, to make it on that one instead of a new design: its pages are laid out again with these words, in its own size (any size given is left aside), and what was on it is kept in Earlier versions. Asked beside the open editor, it’s that design unless newDesign is true.
+                     */
+                    designId?: string;
+                    /**
                      * @description The business’s phone and website along the foot of the last page.
                      * @default true
                      */
@@ -41032,6 +41530,8 @@ export interface operations {
                      */
                     look?: "band" | "clean" | "bold";
                     name?: string;
+                    /** @description True only when they ask for a new or separate design, or for another size than the open design’s, while a design is open in the editor: it’s made as a new design, and the open one stays as it is. Left out: made on the design open in the editor, when one is. */
+                    newDesign?: boolean;
                     /** @description What each page says, in order. One page unless more were asked for. */
                     pages: {
                         /** @description What to do next, on a button shape: "Call today", "Book online". */
@@ -41082,7 +41582,9 @@ export interface operations {
                         /** @enum {string} */
                         look: "band" | "clean" | "bold";
                         name: string;
+                        onOpen: boolean;
                         pages: number;
+                        replaced: boolean;
                         revision: number;
                         size: string;
                         small: boolean;
@@ -41869,7 +42371,14 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The design open in the editor, to put the template on that one instead of starting a new design: it’s laid out again for that design’s size, the design keeps its name, and what was on it is kept in Earlier versions. Asked beside the open editor, it’s that design unless newDesign is true.
+                     */
+                    designId?: string;
                     name?: string;
+                    /** @description True only when they ask for a new or separate design, or for another size than the open design’s, while a design is open in the editor: it’s made as a new design, and the open one stays as it is. Left out: made on the design open in the editor, when one is. */
+                    newDesign?: boolean;
                     starterKey: string;
                     /** Format: uuid */
                     workspaceId: string;
@@ -41887,6 +42396,9 @@ export interface operations {
                         /** Format: uuid */
                         designId: string;
                         name: string;
+                        onOpen: boolean;
+                        replaced: boolean;
+                        size: string;
                         template: boolean;
                     };
                 };
@@ -41937,7 +42449,14 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The design open in the editor, to put the template on that one instead of starting a new design: it’s laid out again for that design’s size, the design keeps its name, and what was on it is kept in Earlier versions. Asked beside the open editor, it’s that design unless newDesign is true.
+                     */
+                    designId?: string;
                     name?: string;
+                    /** @description True only when they ask for a new or separate design, or for another size than the open design’s, while a design is open in the editor: it’s made as a new design, and the open one stays as it is. Left out: made on the design open in the editor, when one is. */
+                    newDesign?: boolean;
                     /** Format: uuid */
                     templateId: string;
                     /** Format: uuid */
@@ -41956,6 +42475,9 @@ export interface operations {
                         /** Format: uuid */
                         designId: string;
                         name: string;
+                        onOpen: boolean;
+                        replaced: boolean;
+                        size: string;
                         template: boolean;
                     };
                 };
@@ -63500,6 +64022,7 @@ export interface operations {
                             id: string;
                             /** @enum {string} */
                             kind: "news" | "notice";
+                            notificationText: string;
                             pausedReason: string | null;
                             sendApp: boolean;
                             sendAt: string | null;
@@ -63573,6 +64096,8 @@ export interface operations {
                     fromName: string;
                     /** @enum {string} */
                     kind: "news" | "notice";
+                    /** @default  */
+                    notificationText?: string;
                     sendApp: boolean;
                     sendEmail: boolean;
                     subject: string;
@@ -63613,6 +64138,7 @@ export interface operations {
                             id: string;
                             /** @enum {string} */
                             kind: "news" | "notice";
+                            notificationText: string;
                             pausedReason: string | null;
                             sendApp: boolean;
                             sendAt: string | null;
@@ -63681,6 +64207,7 @@ export interface operations {
                             id: string;
                             /** @enum {string} */
                             kind: "news" | "notice";
+                            notificationText: string;
                             pausedReason: string | null;
                             sendApp: boolean;
                             sendAt: string | null;
@@ -73138,6 +73665,78 @@ export interface operations {
             };
         };
     };
+    command_review_ask_save_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    settings: {
+                        delayMinutes: number;
+                        moments: ("appointment_completed" | "invoice_paid" | "order_done" | "lead_won")[];
+                        on: boolean;
+                        reminder: boolean;
+                    };
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings: {
+                            delayMinutes: number;
+                            moments: ("appointment_completed" | "invoice_paid" | "order_done" | "lead_won")[];
+                            on: boolean;
+                            reminder: boolean;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    command_review_ask_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    personId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        askId: string;
+                    };
+                };
+            };
+        };
+    };
     command_review_connection_connect: {
         parameters: {
             query?: never;
@@ -73235,6 +73834,282 @@ export interface operations {
             };
         };
     };
+    command_review_widget_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default true */
+                    archived?: boolean;
+                    /** Format: uuid */
+                    widgetId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        widgetId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_review_widget_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @default grid
+                     * @enum {string}
+                     */
+                    layout?: "grid" | "carousel" | "list" | "badge" | "spotlight" | "floating" | "popup";
+                    /** @default Reviews on my website */
+                    name?: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        widgetId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_review_widget_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    /** @default {} */
+                    settings?: {
+                        /** @enum {string} */
+                        corner?: "left" | "right";
+                        design?: {
+                            /**
+                             * @default left
+                             * @enum {string}
+                             */
+                            align?: "left" | "center";
+                            /** @default null */
+                            backdrop?: {
+                                height: number;
+                                path: string;
+                                width: number;
+                            } | null;
+                            /** @default {} */
+                            button?: {
+                                /** @default true */
+                                fullWidth?: boolean;
+                                /**
+                                 * @default filled
+                                 * @enum {string}
+                                 */
+                                style?: "filled" | "outline";
+                            };
+                            /** @default {} */
+                            colors?: {
+                                /** @default null */
+                                background?: string | null;
+                                /** @default null */
+                                button?: string | null;
+                                /** @default null */
+                                buttonText?: string | null;
+                                /** @default null */
+                                error?: string | null;
+                                /** @default null */
+                                field?: string | null;
+                                /** @default null */
+                                fieldBorder?: string | null;
+                                /** @default null */
+                                text?: string | null;
+                            };
+                            /** @default null */
+                            corners?: ("square" | "slight" | "round") | null;
+                            /** @default null */
+                            cover?: {
+                                height: number;
+                                path: string;
+                                width: number;
+                            } | null;
+                            /**
+                             * @default boxed
+                             * @enum {string}
+                             */
+                            fields?: "boxed" | "filled" | "underline";
+                            /** @default null */
+                            font?: string | null;
+                            /**
+                             * @default above
+                             * @enum {string}
+                             */
+                            labels?: "above" | "inside";
+                            /** @default null */
+                            matched?: {
+                                /** Format: date-time */
+                                at: string;
+                                site: string;
+                            } | null;
+                            /**
+                             * @default light
+                             * @enum {string}
+                             */
+                            scheme?: "light" | "dark";
+                            /** @default false */
+                            showLogo?: boolean;
+                            /** @default true */
+                            showTitle?: boolean;
+                            /**
+                             * @default normal
+                             * @enum {string}
+                             */
+                            spacing?: "compact" | "normal" | "roomy";
+                            /**
+                             * @default medium
+                             * @enum {string}
+                             */
+                            textSize?: "small" | "medium" | "large";
+                            /**
+                             * @default medium
+                             * @enum {string}
+                             */
+                            width?: "narrow" | "medium" | "wide" | "full";
+                        } | null;
+                        embedOrigins?: string[];
+                        keywords?: string[];
+                        /** @enum {string} */
+                        layout?: "grid" | "carousel" | "list" | "badge" | "spotlight" | "floating" | "popup";
+                        leaveReview?: boolean;
+                        maxCount?: number;
+                        minStars?: number;
+                        pinned?: string[];
+                        sources?: ("google" | "facebook" | "own")[];
+                        wordsOnly?: boolean;
+                    };
+                    /** Format: uuid */
+                    widgetId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        widgetId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_review_dismiss_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    reviewId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reviewId: string;
+                        saved: boolean;
+                    };
+                };
+            };
+        };
+    };
+    command_review_hide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    reason: "spam" | "rude" | "not_about_us" | "private_info" | "not_a_customer";
+                    /** Format: uuid */
+                    reviewId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reviewId: string;
+                    };
+                };
+            };
+        };
+    };
     command_review_reply: {
         parameters: {
             query?: never;
@@ -73246,6 +74121,68 @@ export interface operations {
             content: {
                 "application/json": {
                     body: string;
+                    /** Format: uuid */
+                    reviewId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reviewId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_review_set_answer_drafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        on: boolean;
+                    };
+                };
+            };
+        };
+    };
+    command_review_show: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
                     /** Format: uuid */
                     reviewId: string;
                     /** Format: uuid */
@@ -76511,6 +77448,7 @@ export interface operations {
                         };
                     };
                     readerUserId?: string | null;
+                    reviewPosts?: boolean;
                     watchVideos?: boolean;
                     /** Format: uuid */
                     workspaceId: string;
@@ -76612,6 +77550,8 @@ export interface operations {
                         readerSeenAt: string | null;
                         readerUserId: string | null;
                         readerVersion: string | null;
+                        /** @default true */
+                        reviewPosts: boolean;
                         watchVideos: boolean;
                     };
                 };
@@ -80053,6 +80993,38 @@ export interface operations {
             };
         };
     };
+    command_wallet_set_ai_ideas_cap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    aiIdeasDailyCapCents: number;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        aiIdeasDailyCapCents: number;
+                        /** Format: uuid */
+                        workspaceId: string;
+                    };
+                };
+            };
+        };
+    };
     command_wallet_set_ai_limit: {
         parameters: {
             query?: never;
@@ -82430,6 +83402,67 @@ export interface operations {
             };
         };
     };
+    query_addon_idea_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    addonId?: string;
+                    /** @default 50 */
+                    limit?: number;
+                    /**
+                     * @default all
+                     * @enum {string}
+                     */
+                    only?: "new" | "all";
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        capCents: number;
+                        ideas: {
+                            addonId: string;
+                            addonName: string;
+                            answeredAt: string | null;
+                            answeredBy: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            outcome: string | null;
+                            /** @enum {string} */
+                            state: "new" | "done" | "not_now" | "expired" | "failed";
+                            steps: {
+                                addonId: string;
+                                did: string;
+                            }[];
+                            title: string;
+                            urgent: boolean;
+                            words: string;
+                            yesWhat: string | null;
+                        }[];
+                        on: boolean | null;
+                        paused: boolean;
+                        spentTodayCents: number;
+                    };
+                };
+            };
+        };
+    };
     query_addon_offer_list: {
         parameters: {
             query?: never;
@@ -82452,6 +83485,7 @@ export interface operations {
                     "application/json": {
                         addons: {
                             addonId: string;
+                            aiOn: boolean;
                             badge: string | null;
                             changedAt: string | null;
                             changedBy: string | null;
@@ -82466,6 +83500,7 @@ export interface operations {
                                 trial: number;
                                 yearly: number;
                             };
+                            hasAi: boolean;
                             monthlyCents: number | null;
                             name: string;
                             position: number;
@@ -82967,6 +84002,7 @@ export interface operations {
                         flags: {
                             [key: string]: boolean;
                         } | null;
+                        ideasOn: boolean | null;
                         mySettings: {
                             [key: string]: unknown;
                         };
@@ -109450,6 +110486,7 @@ export interface operations {
                             id: string;
                             /** @enum {string} */
                             kind: "news" | "notice";
+                            notificationText: string;
                             pausedReason: string | null;
                             sendApp: boolean;
                             sendAt: string | null;
@@ -109613,6 +110650,7 @@ export interface operations {
                             id: string;
                             /** @enum {string} */
                             kind: "news" | "notice";
+                            notificationText: string;
                             pausedReason: string | null;
                             sendApp: boolean;
                             sendAt: string | null;
@@ -115778,6 +116816,372 @@ export interface operations {
             };
         };
     };
+    query_review_ask_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        blocked: "no_review_page" | null;
+                        last30: {
+                            opened: number;
+                            reviewed: number;
+                            sent: number;
+                        };
+                        recent: {
+                            channel: ("sms" | "email") | null;
+                            /** Format: date-time */
+                            dueAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            moment: "appointment_completed" | "invoice_paid" | "order_done" | "lead_won" | "by_hand";
+                            openedAt: string | null;
+                            outcome: ("posted" | "google" | "private") | null;
+                            /** Format: uuid */
+                            personId: string;
+                            personName: string;
+                            remindedAt: string | null;
+                            sentAt: string | null;
+                            skipReason: string | null;
+                            /** @enum {string} */
+                            status: "waiting" | "sent" | "skipped";
+                        }[];
+                        settings: {
+                            delayMinutes: number;
+                            moments: ("appointment_completed" | "invoice_paid" | "order_done" | "lead_won")[];
+                            on: boolean;
+                            reminder: boolean;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    query_review_widget_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    widgetId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        candidates: {
+                            authorName: string | null;
+                            authorPhotoUrl: string | null;
+                            body: string | null;
+                            hidden: boolean;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            postedAt: string;
+                            /** @enum {string} */
+                            provider: "google" | "facebook" | "own";
+                            rating: number | null;
+                            replyBody: string | null;
+                            sentiment: ("positive" | "negative") | null;
+                            url: string | null;
+                        }[];
+                        site: string | null;
+                        totals: {
+                            [key: string]: {
+                                notRecommended: number;
+                                recommended: number;
+                                starred: number;
+                                starSum: number;
+                            };
+                        };
+                        widget: {
+                            archivedAt: string | null;
+                            /** @enum {string} */
+                            corner: "left" | "right";
+                            design: {
+                                /**
+                                 * @default left
+                                 * @enum {string}
+                                 */
+                                align: "left" | "center";
+                                /** @default null */
+                                backdrop: {
+                                    height: number;
+                                    path: string;
+                                    width: number;
+                                } | null;
+                                button: {
+                                    /** @default true */
+                                    fullWidth: boolean;
+                                    /**
+                                     * @default filled
+                                     * @enum {string}
+                                     */
+                                    style: "filled" | "outline";
+                                };
+                                colors: {
+                                    /** @default null */
+                                    background: string | null;
+                                    /** @default null */
+                                    button: string | null;
+                                    /** @default null */
+                                    buttonText: string | null;
+                                    /** @default null */
+                                    error: string | null;
+                                    /** @default null */
+                                    field: string | null;
+                                    /** @default null */
+                                    fieldBorder: string | null;
+                                    /** @default null */
+                                    text: string | null;
+                                };
+                                /** @default null */
+                                corners: ("square" | "slight" | "round") | null;
+                                /** @default null */
+                                cover: {
+                                    height: number;
+                                    path: string;
+                                    width: number;
+                                } | null;
+                                /**
+                                 * @default boxed
+                                 * @enum {string}
+                                 */
+                                fields: "boxed" | "filled" | "underline";
+                                /** @default null */
+                                font: string | null;
+                                /**
+                                 * @default above
+                                 * @enum {string}
+                                 */
+                                labels: "above" | "inside";
+                                /** @default null */
+                                matched: {
+                                    /** Format: date-time */
+                                    at: string;
+                                    site: string;
+                                } | null;
+                                /**
+                                 * @default light
+                                 * @enum {string}
+                                 */
+                                scheme: "light" | "dark";
+                                /** @default false */
+                                showLogo: boolean;
+                                /** @default true */
+                                showTitle: boolean;
+                                /**
+                                 * @default normal
+                                 * @enum {string}
+                                 */
+                                spacing: "compact" | "normal" | "roomy";
+                                /**
+                                 * @default medium
+                                 * @enum {string}
+                                 */
+                                textSize: "small" | "medium" | "large";
+                                /**
+                                 * @default medium
+                                 * @enum {string}
+                                 */
+                                width: "narrow" | "medium" | "wide" | "full";
+                            } | null;
+                            embedOrigins: string[];
+                            /** Format: uuid */
+                            id: string;
+                            keywords: string[];
+                            /** @enum {string} */
+                            layout: "grid" | "carousel" | "list" | "badge" | "spotlight" | "floating" | "popup";
+                            leaveReview: boolean;
+                            maxCount: number;
+                            minStars: number;
+                            name: string;
+                            pinned: string[];
+                            seen: {
+                                clicks: number;
+                                views: number;
+                            };
+                            sources: ("google" | "facebook" | "own")[];
+                            /** Format: date-time */
+                            updatedAt: string;
+                            wordsOnly: boolean;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    query_review_widget_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        widgets: {
+                            archivedAt: string | null;
+                            /** @enum {string} */
+                            corner: "left" | "right";
+                            design: {
+                                /**
+                                 * @default left
+                                 * @enum {string}
+                                 */
+                                align: "left" | "center";
+                                /** @default null */
+                                backdrop: {
+                                    height: number;
+                                    path: string;
+                                    width: number;
+                                } | null;
+                                button: {
+                                    /** @default true */
+                                    fullWidth: boolean;
+                                    /**
+                                     * @default filled
+                                     * @enum {string}
+                                     */
+                                    style: "filled" | "outline";
+                                };
+                                colors: {
+                                    /** @default null */
+                                    background: string | null;
+                                    /** @default null */
+                                    button: string | null;
+                                    /** @default null */
+                                    buttonText: string | null;
+                                    /** @default null */
+                                    error: string | null;
+                                    /** @default null */
+                                    field: string | null;
+                                    /** @default null */
+                                    fieldBorder: string | null;
+                                    /** @default null */
+                                    text: string | null;
+                                };
+                                /** @default null */
+                                corners: ("square" | "slight" | "round") | null;
+                                /** @default null */
+                                cover: {
+                                    height: number;
+                                    path: string;
+                                    width: number;
+                                } | null;
+                                /**
+                                 * @default boxed
+                                 * @enum {string}
+                                 */
+                                fields: "boxed" | "filled" | "underline";
+                                /** @default null */
+                                font: string | null;
+                                /**
+                                 * @default above
+                                 * @enum {string}
+                                 */
+                                labels: "above" | "inside";
+                                /** @default null */
+                                matched: {
+                                    /** Format: date-time */
+                                    at: string;
+                                    site: string;
+                                } | null;
+                                /**
+                                 * @default light
+                                 * @enum {string}
+                                 */
+                                scheme: "light" | "dark";
+                                /** @default false */
+                                showLogo: boolean;
+                                /** @default true */
+                                showTitle: boolean;
+                                /**
+                                 * @default normal
+                                 * @enum {string}
+                                 */
+                                spacing: "compact" | "normal" | "roomy";
+                                /**
+                                 * @default medium
+                                 * @enum {string}
+                                 */
+                                textSize: "small" | "medium" | "large";
+                                /**
+                                 * @default medium
+                                 * @enum {string}
+                                 */
+                                width: "narrow" | "medium" | "wide" | "full";
+                            } | null;
+                            embedOrigins: string[];
+                            /** Format: uuid */
+                            id: string;
+                            keywords: string[];
+                            /** @enum {string} */
+                            layout: "grid" | "carousel" | "list" | "badge" | "spotlight" | "floating" | "popup";
+                            leaveReview: boolean;
+                            maxCount: number;
+                            minStars: number;
+                            name: string;
+                            pinned: string[];
+                            seen: {
+                                clicks: number;
+                                views: number;
+                            };
+                            sources: ("google" | "facebook" | "own")[];
+                            /** Format: date-time */
+                            updatedAt: string;
+                            wordsOnly: boolean;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
     query_review_list: {
         parameters: {
             query?: never;
@@ -115792,8 +117196,10 @@ export interface operations {
                     before?: string;
                     /** @default 50 */
                     limit?: number;
+                    /** @default false */
+                    privateOnly?: boolean;
                     /** @enum {string} */
-                    provider?: "google" | "facebook";
+                    provider?: "google" | "facebook" | "own";
                     /** @default false */
                     unansweredOnly?: boolean;
                     /** Format: uuid */
@@ -115809,6 +117215,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        answerDrafts: boolean;
                         connections: {
                             displayName: string | null;
                             /** Format: uuid */
@@ -115821,27 +117228,39 @@ export interface operations {
                             /** @enum {string} */
                             status: "pending" | "connected" | "needs_attention" | "disconnected";
                         }[];
+                        page: {
+                            googleLink: string | null;
+                            site: string;
+                        } | null;
                         reviews: {
                             authorName: string | null;
                             authorPhotoUrl: string | null;
                             body: string | null;
                             canReply: boolean;
+                            contactEmail: string | null;
+                            contactPhone: string | null;
+                            hiddenAt: string | null;
+                            hiddenReason: ("spam" | "rude" | "not_about_us" | "private_info" | "not_a_customer") | null;
                             /** Format: uuid */
                             id: string;
                             personId: string | null;
                             /** Format: date-time */
                             postedAt: string;
                             /** @enum {string} */
-                            provider: "google" | "facebook";
+                            provider: "google" | "facebook" | "own";
                             rating: number | null;
                             replyBody: string | null;
+                            replyDraft: string | null;
                             replyPostedAt: string | null;
                             sentiment: ("positive" | "negative") | null;
+                            shared: boolean;
                             url: string | null;
                         }[];
                         summary: {
                             averageRating: number | null;
+                            drafted: number;
                             notRecommended: number;
+                            privateFeedback: number;
                             recommended: number;
                             total: number;
                             unanswered: number;
@@ -118601,6 +120020,8 @@ export interface operations {
                             readerSeenAt: string | null;
                             readerUserId: string | null;
                             readerVersion: string | null;
+                            /** @default true */
+                            reviewPosts: boolean;
                             watchVideos: boolean;
                         };
                         setup?: {
@@ -120373,6 +121794,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         aiDailyLimitCents: number;
+                        aiIdeasDailyCapCents: number;
+                        aiIdeasSpentTodayCents: number;
                         aiSpentTodayCents: number;
                         autoTopup: boolean;
                         balanceCents: number;

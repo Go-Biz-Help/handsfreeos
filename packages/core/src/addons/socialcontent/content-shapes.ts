@@ -662,6 +662,8 @@ export const ContentPutInput = z.object({
   post: WrittenPostShape,
   /** Who asked for it: kept as who made it. Null when the calendar filled on its own. */
   askedBy: uuid.nullable().default(null),
+  /** The 5-star review a new post is made from (docs/socialcontent.md, "Posts from 5-star reviews"). */
+  fromReview: uuid.nullable().default(null),
 });
 export const ContentPutOutput = z.object({ postId: uuid, created: z.boolean() });
 
@@ -669,8 +671,8 @@ export const ContentPicturedInput = z.object({
   workspaceId: uuid,
   postId: uuid,
   state: z.enum(['waiting', 'making', 'made', 'failed']),
-  /** How it's made now, when that changed (Make a photo instead). */
-  way: z.enum(['design', 'photo']).optional(),
+  /** How it's made now, when that changed (Make a photo instead), or `own` for one of Your pictures put on it. */
+  way: PictureWay.optional(),
   /** The pictures it made, in order: they replace the AI's earlier ones. */
   fileIds: z.array(uuid).max(CALENDAR.picturesMost).optional(),
   design: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -699,3 +701,34 @@ export const LinkOut = z.object({
   carried: z.number().int().default(0),
 });
 export type LinkOut = z.infer<typeof LinkOut>;
+
+// ------------------------------------------------------------------------------------------------ posts from reviews
+
+/** What Design Studio asks before it draws a 5-star review (docs/socialcontent.md, "Posts from 5-star reviews"). */
+export const ReviewPostsInput = z.object({ workspaceId: uuid });
+export const ReviewPostsOutput = z.object({
+  /** Whether a new 5-star review becomes posts here now. */
+  on: z.boolean(),
+  /** Why not: the switch is off, the main offer isn't live, or no network has posts in the plan. */
+  why: z.enum(['off', 'offer', 'no_networks']).nullable(),
+  /** The picture sizes the plan's networks take, each once: what the review is drawn in. */
+  sizes: z.array(z.object({ width: z.int().positive(), height: z.int().positive() })).max(5),
+});
+export type ReviewPosts = z.infer<typeof ReviewPostsOutput>;
+
+/** A 5-star review Design Studio drew: its pictures in Your pictures, one for each size it was asked for. */
+export const ContentFromReviewInput = z.object({
+  workspaceId: uuid,
+  reviewId: uuid,
+  pictures: z
+    .array(
+      z.object({
+        pictureId: uuid,
+        width: z.int().positive(),
+        height: z.int().positive(),
+      }),
+    )
+    .min(1)
+    .max(5),
+});
+export const ContentFromReviewOutput = z.object({ asked: z.boolean() });

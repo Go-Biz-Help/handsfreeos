@@ -25,6 +25,7 @@ Read the doc for the area you're changing before writing code. Most have a secti
 | Deleting for good, and the Deleted bin       | `docs/deleting.md`                                                                                                |
 | Admin → Try onboarding (practice businesses) | `docs/practice.md`                                                                                                |
 | Forms, surveys and quizzes                   | `docs/forms.md`                                                                                                   |
+| Reviews: Google, your own page, your website | `docs/reviews.md`, then `HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md`                                              |
 | Plans paid by card or invoice, repeat bills  | `HANDSFREEOS_RECURRING_BILLING_IMPLEMENTATION_PLAN.md`                                                            |
 | Products with sizes and colors, and orders   | `docs/selling-products.md`, then `docs/forms.md` for order forms and design uploads                               |
 | Documents to sign, and their templates       | `docs/documents.md`                                                                                               |
@@ -67,6 +68,7 @@ Don't route around these. The tests hold most of them.
 - **Providers talk to the worker, never the API.** Provider keys belong to the worker, and the API refuses to start with one in its environment.
 - **Screens ask for a permission** (from `workspace.get`), never a role.
 - **Click, then type.** Dialogs, side panels and popups put the cursor in their first box on their own (`apps/web/src/lib/focus-on-open.ts`). A page's own search box, or a form that opens in place, gets `focusOnOpen`. Phones are left alone, so their keyboard never pops up unasked.
+- **Each step opens at its top.** A flow shown one step at a time (a setup, a wizard, a form's pages) passes what names the step to `useStepTop` (`apps/web/src/lib/use-step-top.ts`; the phone's is `apps/mobile/src/lib/step-top.ts`) rather than scrolling from its Next button. A smooth scroll started on Next stops short in Safari.
 - **The Assistant can do what a screen does.** A new screen command or setting row fails `packages/core/test/assistant-coverage.test.ts` until `packages/core/src/assistant/coverage.ts` covers it or says why not. See "Keeping the Assistant able to do everything" in `docs/operations.md`. Every item on every screen is in a checklist, `packages/core/src/assistant/ledger`: when you change what a screen shows or does, update its items there too.
 - **Side effects come from events**, which the worker takes from the outbox.
 - **One copy of shared logic.** What the web and the phone both show or decide lives once, in `@hfos/core`. Money is worked out in `packages/core/src/money`, the push categories are in `push.ts`, and the Add-ons page's words are in `addons/words.ts`.
@@ -91,8 +93,9 @@ Every refusal a person can read explains the problem and, when anything can be d
   - A new add-on starts in `development`, offered to nobody.
 - **Build on core's records.** Keep things as records of kinds the add-on manages, tied to customers with relationships. Timelines, tasks, files and search then work on them unchanged. Use its own tables only when records won't do: in schema `addon_<id>`, with `private.addon_table_policies()`.
 - **Every operation goes through the kernel** (`defineAddonCommand`, `defineAddonQuery`), which refuses an add-on's work wherever it isn't on. Queue work with `scheduleAddonJob`, so turning the add-on off cancels it.
-- **An add-on never touches another one, and core never points into one.**
-  - An add-on hears about the business through events declared in its manifest.
+- **Add-ons work together only through the kernel, and core never points into one** (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md).
+  - An add-on hears about the business, and other add-ons, through events declared in its manifest.
+  - It reads another's `shares` (every add-on shares a `<id>.brief`) with `askAddonQuery`, and asks it for a change on its `takesAsks` with `askAddonCommand`. Never import another add-on's code (`test/addons/boundaries.test.ts` checks) or read its tables.
   - Nothing in `app` or `platform` has a foreign key into `addon_<id>`; the catalogue test checks.
   - Only `apps/web/src/addons/registry.ts` imports an add-on's web folder; lint checks.
   - Pages open through `addonPage`, and panels on core's pages through `<AddonSlot>`.

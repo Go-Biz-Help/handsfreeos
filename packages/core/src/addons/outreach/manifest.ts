@@ -80,6 +80,28 @@ export const outreachAddon = defineAddon({
   billing: { model: 'paid', monthlyCents: 9700, trialDays: ADDON_TRIAL_DAYS },
   // The business's main offer, built in core so other add-ons share it (HANDSFREEOS_MAIN_OFFER_IMPLEMENTATION_PLAN.md).
   uses: ['main_offer', 'partners'],
+  // What it shares with other add-ons (HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md): its brief, read first.
+  shares: [
+    {
+      name: 'outreach.brief',
+      what: 'What’s going on in Social Outreach this week: who wrote back, new friends, and messages waiting to go.',
+    },
+  ],
+  // Its AI (docs/addon-architecture.md, "An add-on's AI"; the add-on teamwork plan, round 6). Each person's own social
+  // lists and chats are theirs, so it reads only what the whole team shares: its brief, the playbooks, a customer.
+  brain: {
+    job: 'You help the team turn social media conversations into customers. Watch for people who wrote back and are waiting for an answer, demos and calls booked from outreach, referrals found, people who asked to be a lead, and warnings from a network that mean the team should slow down. Name the person and what they said or did, suggest the next step, and leave a task when someone has to answer by hand. Someone waiting on a reply is urgent. You never message, follow, friend or comment on anyone yourself: the team and their browser extension do that.',
+    wakesOn: [
+      'outreach.reply.seen',
+      'outreach.demo.booked',
+      'outreach.warning.seen',
+      'outreach.referral.found',
+      'outreach.lead.wanted',
+    ],
+    reads: ['outreach.playbook.list', 'person.get', 'task.list'],
+    doesAlone: ['task.create'],
+    suggests: [],
+  },
   events: {
     emits: [
       'outreach.playbook.saved',

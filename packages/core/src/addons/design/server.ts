@@ -8,6 +8,7 @@ import type { AddonServerModule } from '../server';
 import { DESIGN_LOOK_ALIKES, DESIGN_PLACES } from './ai-places';
 import { designAddon } from './manifest';
 import { designPictureCommands, designPictureQueries } from './ops/aipictures';
+import { briefQueries } from './ops/brief';
 import { designCommands } from './ops/commands';
 import { designQueries } from './ops/queries';
 import { designSearchQueries } from './ops/search';
@@ -15,7 +16,7 @@ import { designSearchQueries } from './ops/search';
 export const designAddonServer: AddonServerModule = {
   manifest: designAddon,
   commands: [...designCommands, ...designPictureCommands],
-  queries: [...designQueries, ...designPictureQueries, ...designSearchQueries],
+  queries: [...designQueries, ...designPictureQueries, ...designSearchQueries, ...briefQueries],
   ai: { places: DESIGN_PLACES, lookAlikes: DESIGN_LOOK_ALIKES },
   // A person's operations the Assistant never runs, with why (every other one declares `ai`).
   notForTheAssistant: {

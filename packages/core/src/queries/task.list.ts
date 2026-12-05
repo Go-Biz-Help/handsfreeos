@@ -1,7 +1,6 @@
 import { rows, sql } from '@hfos/db/client';
 import { workspaceTimezone } from '../crm/records';
 import { taskDueBucket } from '../crm/task-words';
-import { requireHuman } from '../kernel/actor';
 import { defineQuery } from '../kernel/define';
 import { decodeTimeCursor, page } from '../kernel/pagination';
 import { TaskListInput, TaskListOutput } from '../schemas/task';
@@ -46,10 +45,13 @@ export const taskList = defineQuery({
   input: TaskListInput,
   output: TaskListOutput,
   permission: 'records.read',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: (i) => ({ kind: 'workspace', workspaceId: i.workspaceId }),
   async handler(ctx, input) {
     const tz = await workspaceTimezone(ctx.tx, input.workspaceId);
-    const me = requireHuman(ctx).userId;
+    // The system has no tasks of its own: an add-on's AI asking for "mine" gets everyone's.
+    const me = ctx.actor.type === 'human' ? ctx.actor.userId : null;
     const cursor = decodeTimeCursor(input.cursor);
     const now = new Date();
     const doneOrder = input.status === 'done';
@@ -79,7 +81,7 @@ export const taskList = defineQuery({
           left join app.custom_records cr on cr.id = t.custom_record_id
           left join app.custom_record_types crt on crt.id = cr.type_id
           where t.workspace_id = ${input.workspaceId}
-            ${input.scope === 'mine' ? sql`and (t.assignee_user_id = ${me} or (t.assignee_user_id is null and t.created_by = ${me}))` : sql``}
+            ${input.scope === 'mine' && me ? sql`and (t.assignee_user_id = ${me} or (t.assignee_user_id is null and t.created_by = ${me}))` : sql``}
             ${input.status === 'open' ? sql`and t.done_at is null` : input.status === 'done' ? sql`and t.done_at is not null` : sql``}
             ${input.assigneeUserId ? sql`and t.assignee_user_id = ${input.assigneeUserId}` : sql``}
             ${input.personId ? sql`and t.person_id = ${input.personId}` : sql``}

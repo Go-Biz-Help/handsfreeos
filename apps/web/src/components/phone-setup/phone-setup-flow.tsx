@@ -72,6 +72,7 @@ import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { PhoneSetupStatus } from '@/lib/api/types';
 import { numberStillFree } from '@/lib/api/worker';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
+import { useStepTop } from '@/lib/use-step-top';
 import { MissedEditor, QuietEditor, RingEditor } from './editors';
 import { NumberPicker } from './number-picker';
 
@@ -239,7 +240,8 @@ export function PhoneSetupFlow({
       view === 'questions',
   );
   const [startingOver, setStartingOver] = useState(false);
-  const top = useRef<HTMLDivElement>(null);
+  // Each question, and each page after them, opens at its top.
+  const top = useStepTop(`${view}:${screen}`);
 
   // Saved as they are given, with the path they belong to and the screen they were left on.
   const saving = useGuidedDraft(
@@ -269,7 +271,6 @@ export function PhoneSetupFlow({
     setProblems({});
     setError(null);
     setWelcome(false);
-    top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   // Coming back to a number picked earlier: still free? Asked once, on the way in.
@@ -432,7 +433,6 @@ export function PhoneSetupFlow({
         // A little before now, so a call already ringing as they press Save still counts.
         setTryFrom(Date.now() - 15_000);
         setView('try');
-        top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         router.refresh();
         return;
       }

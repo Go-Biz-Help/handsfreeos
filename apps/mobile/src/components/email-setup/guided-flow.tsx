@@ -65,6 +65,7 @@ import type { EmailGuidedDraft, EmailSetupCalls, EmailSetupGot } from '@/email-s
 import { EMAIL_GUIDED_PHONE_WORDS as PW } from '@/email-setup/words';
 import { ApiError, errorMessage } from '@/lib/api';
 import { useNetwork } from '@/lib/network';
+import { useStepTop } from '@/lib/step-top';
 import { cn } from '@/lib/utils';
 import { ONBOARDING_SETUP_PHONE_WORDS as P } from '@/onboarding-setup/words';
 import { useColors } from '@/theme';
@@ -158,6 +159,8 @@ export function EmailGuidedFlow({
   );
   const [looking, setLooking] = React.useState<string | null>(null);
   const scroller = React.useRef<ScrollView>(null);
+  // Each step opens at its top, however it was reached.
+  useStepTop(`${view}:${screen}`, scroller);
 
   const refresh = React.useCallback(async (): Promise<EmailSetupState | null> => {
     try {
@@ -199,7 +202,6 @@ export function EmailGuidedFlow({
     setProblems({});
     setError(null);
     setWelcome(false);
-    scroller.current?.scrollTo({ y: 0, animated: false });
   };
 
   // Question 1 looks the website name up while it's typed: where it's looked after and where its mail goes today.
@@ -314,7 +316,6 @@ export function EmailGuidedFlow({
       await refresh();
       setShownId(out.emailDomainId);
       setView(out.left === 'done' ? 'done' : 'last');
-      scroller.current?.scrollTo({ y: 0, animated: false });
     } catch (e) {
       const said = e instanceof ApiError ? onboardingSetupProblemsOf(e.details) : {};
       setProblems(said);

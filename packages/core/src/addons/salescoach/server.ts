@@ -7,6 +7,7 @@
 import type { AddonServerModule } from '../server';
 import { SALESCOACH_LOOK_ALIKES, SALESCOACH_PLACES } from './ai-places';
 import { salescoachAddon } from './manifest';
+import { briefQueries } from './ops/brief';
 import { callCommands, callQueries } from './ops/calls';
 import { learningCommands, learningQueries } from './ops/learning';
 import { playbookCommands, playbookQueries } from './ops/playbooks';
@@ -23,6 +24,7 @@ export const salescoachAddonServer: AddonServerModule = {
     ...suggestionQueries,
     ...learningQueries,
     ...trendQueries,
+    ...briefQueries,
   ],
   notForTheAssistant: {
     'salescoach.call.delete': 'Deleting a coached call is for good, and risk 4 (2026-10-16).',

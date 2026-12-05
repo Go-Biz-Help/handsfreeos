@@ -5,6 +5,8 @@ import { lookupChat } from '@/lib/chat/lookup';
 import { publicEnv } from '@/lib/env';
 import { formEmbedScript } from '@/lib/forms/embed-script';
 import { popupScript } from '@/lib/forms/popup-script';
+import { reviewFloatScript } from '@/lib/reviews/float-script';
+import { wordpressPluginZip } from '@/lib/reviews/wp-plugin';
 import { siteCheckScript } from '@/lib/site-check/script';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,12 +35,28 @@ function script(body: string, status: number, cache: string): Response {
 export async function GET(request: NextRequest, ctx: { params: Promise<{ file: string }> }) {
   const { file } = await ctx.params;
   // A form's box that grows to fit it (lib/forms/embed-script.ts): the same for every form, so kept for a day. A
-  // calendar's embed (core's bookingEmbedSnippet) loads the same script by a name of its own.
-  if (file === 'form.js' || file === 'book.js')
+  // calendar's embed (core's bookingEmbedSnippet) and a layout of reviews (core's reviewWidgetSnippet) load the same
+  // script by names of their own.
+  if (file === 'form.js' || file === 'book.js' || file === 'reviews.js')
     return script(formEmbedScript(), 200, 'public, max-age=86400, s-maxage=86400');
   // A form or booking page in a pop-up (lib/forms/popup-script.ts): the same for everyone, so kept for a day too.
   if (file === 'popup.js')
     return script(popupScript(), 200, 'public, max-age=86400, s-maxage=86400');
+  // A floating badge or a pop-up of reviews in a corner of every page (lib/reviews/float-script.ts): the same for
+  // everyone, so kept for a day too.
+  if (file === 'reviews-float.js')
+    return script(reviewFloatScript(), 200, 'public, max-age=86400, s-maxage=86400');
+  // The HandsFreeOS Reviews plugin for WordPress (lib/reviews/wp-plugin.ts), with this app's address in it.
+  if (file === 'handsfreeos-reviews.zip')
+    return new Response(new Uint8Array(wordpressPluginZip(request.nextUrl.origin)), {
+      status: 200,
+      headers: {
+        'content-type': 'application/zip',
+        'content-disposition': 'attachment; filename="handsfreeos-reviews.zip"',
+        'cache-control': 'public, max-age=86400, s-maxage=86400',
+        'x-content-type-options': 'nosniff',
+      },
+    });
   // The texting registration's browser check (lib/site-check/script.ts), loaded by the two scripts above only when the
   // address carries a check's code: the same for everyone, so kept for 5 minutes.
   if (file === 'site-check.js')

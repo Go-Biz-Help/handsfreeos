@@ -39,6 +39,7 @@ import {
   type Permission,
   type QueryDef,
   type RiskLevel,
+  withScreenId,
 } from '../../src/server';
 import { FIXTURE_CATALOG, TWELVE, fxprop, fxrent, syntheticCatalog } from './fixtures';
 
@@ -300,6 +301,57 @@ describe('what the model sees and sends', () => {
     ).toEqual({ title: 'Gate code 1234', workspaceId: ws });
     expect(addonToolArguments(t, null)).toEqual({});
     expect(addonToolArguments(t, ['a'])).toEqual({});
+  });
+
+  it('takes an id from the screen when the model left it out, unless it asked for a new one', () => {
+    const open = '44444444-4444-4444-8444-444444444444';
+    const PAINT: AddonServerModule = {
+      manifest: fxprop,
+      commands: [
+        change(
+          fxprop,
+          'unit.paint',
+          1,
+          'fxprop.write',
+          {
+            tool: 'fxprop_paint_unit',
+            fromScreen: { id: 'unit', input: 'unitId', unless: 'newUnit' },
+          },
+          z.object({
+            workspaceId: z.uuid(),
+            unitId: z.uuid().optional(),
+            newUnit: z.boolean().optional(),
+            color: z.string(),
+          }),
+        ),
+      ],
+    };
+    const t = addonAiToolByName([PAINT], 'fxprop_paint_unit')!;
+    const screen = [
+      { name: 'user', id: elsewhere },
+      { name: 'unit', id: open },
+    ];
+    expect(withScreenId(t, { color: 'red' }, screen)).toEqual({ color: 'red', unitId: open });
+    expect(withScreenId(t, { color: 'red', newUnit: false }, screen)).toEqual({
+      color: 'red',
+      newUnit: false,
+      unitId: open,
+    });
+    // What the model said wins: an id of its own, or a new one.
+    expect(withScreenId(t, { color: 'red', unitId: ws }, screen)).toEqual({
+      color: 'red',
+      unitId: ws,
+    });
+    expect(withScreenId(t, { color: 'red', newUnit: true }, screen)).toEqual({
+      color: 'red',
+      newUnit: true,
+    });
+    // A screen without one, and a tool that takes nothing from the screen, are left alone.
+    expect(withScreenId(t, { color: 'red' }, [{ name: 'user', id: elsewhere }])).toEqual({
+      color: 'red',
+    });
+    expect(withScreenId(t, { color: 'red' }, [])).toEqual({ color: 'red' });
+    expect(withScreenId(tool('fxprop_add_note'), { title: 'Hi' }, screen)).toEqual({ title: 'Hi' });
   });
 
   it('keeps a strict input strict and lets the kernel run a refined one’s refinements', () => {

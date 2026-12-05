@@ -335,6 +335,12 @@ export type Template = TemplateList['templates'][number];
 export type ReviewListOut = Ok<'/v1/queries/review.list'>;
 export type ReviewRow = ReviewListOut['reviews'][number];
 export type ReviewConnectionRow = ReviewListOut['connections'][number];
+export type ReviewAskGetOut = Ok<'/v1/queries/review_ask.get'>;
+export type ReviewAskRow = ReviewAskGetOut['recent'][number];
+/** Reviews → On your website (the reviews plan, part 4). */
+export type ReviewWidgetRowOut = Ok<'/v1/queries/review_widget.list'>['widgets'][number];
+export type ReviewWidgetGetOut = Ok<'/v1/queries/review_widget.get'>;
+export type ReviewWidgetCandidate = ReviewWidgetGetOut['candidates'][number];
 
 // Automations 5: outreach campaigns
 export type CampaignList = Ok<'/v1/queries/campaign.list'>;
@@ -367,6 +373,9 @@ export type AddonSuggestion = NonNullable<Ok<'/v1/queries/addon.suggestion'>['su
 export type AddonRoadmap = Ok<'/v1/queries/addon.roadmap'>;
 export type ComingSoonAddon = AddonRoadmap['comingSoon'][number];
 export type AddonNews = NonNullable<Ok<'/v1/queries/addon.news'>['news']>;
+/** Ideas from add-ons' AIs (the add-on teamwork plan, round 2): Home's card and each add-on's AI ideas page. */
+export type AddonIdeaList = Ok<'/v1/queries/addon_idea.list'>;
+export type AddonIdea = AddonIdeaList['ideas'][number];
 export type AddonPickOverview = Ok<'/v1/queries/addon_pick.overview'>;
 /** Admin → Add-on prices (20261027040200): every built add-on with its prices, who can add it and its counts. */
 export type AddonOfferList = Ok<'/v1/queries/addon_offer.list'>;

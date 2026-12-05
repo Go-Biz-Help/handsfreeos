@@ -546,7 +546,7 @@ test('demo player: moving in from another CRM, a form that texts back, Google re
   await expect(page.getByRole('heading', { name: 'Contacts' })).toBeVisible();
   await expect(page.getByText('Marcy Delacroix')).toHaveCount(0);
   await page.goto(`/app/w/${workspaceId}/reviews`);
-  await expect(page.getByRole('heading', { name: 'Reviews' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reviews', exact: true })).toBeVisible();
   await expect(page.getByText('Rhonda Sutton')).toHaveCount(0);
 });
 
@@ -600,9 +600,10 @@ test('demo player: the AI calls a new lead, a sales coach on the call, a home bu
   await expect(page.getByText('Outgoing call').first()).toBeVisible();
   await expect(page.getByTestId('context-panel')).toContainText('Furnace replacement estimate');
 
-  // Scene 47: AI Sales Coach shows as on, with its row in the menu, and its cards come one by one.
+  // Scene 47: AI Sales Coach shows as on, with its row in the menu (its page and its AI ideas open from it), and its
+  // cards come one by one.
   await pick(page, 'sales-coach', 'Curtis joins the call');
-  await expect(page.locator(`aside a[href="/app/w/${workspaceId}/a/salescoach"]`)).toHaveCount(1);
+  await expect(page.locator('aside').getByTestId('menu-addon-salescoach')).toHaveCount(1);
   await play(page, 5);
   await expect(page.getByTestId('coach-card')).toHaveCount(3);
   await expect(page.getByTestId('coach-live')).toContainText('Writing up the call');
@@ -622,7 +623,7 @@ test('demo player: the AI calls a new lead, a sales coach on the call, a home bu
   // Nothing was turned on, and nothing was saved.
   await page.getByTestId('demo-exit').click();
   await expect(director(page)).toHaveCount(0);
-  await expect(page.locator(`aside a[href="/app/w/${workspaceId}/a/salescoach"]`)).toHaveCount(0);
+  await expect(page.locator('aside').getByTestId('menu-addon-salescoach')).toHaveCount(0);
   await page.goto(`/app/w/${workspaceId}/a/salescoach`);
   await expect(page.getByTestId('addon-unavailable')).toBeVisible();
   await page.goto(`/app/w/${workspaceId}/inbox`);

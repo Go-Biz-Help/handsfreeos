@@ -245,6 +245,10 @@ describe('starting a design', () => {
           join app.custom_record_types t on t.id = r.type_id where r.id = ${made.designId}`,
     );
     expect(record).toEqual({ name: 'Newsletter', key: 'design_design' });
+    // Other add-ons read about it in Design Studio's brief, newest first.
+    const { lines } = await as(owner, 'design.brief');
+    expect(lines[0]).toMatch(/^\d+ designs? in all\.$/);
+    expect(lines[1]).toMatch(/^\d+ designs? changed this week: Newsletter/);
   });
 
   it('starts one in a size typed in, tidied, and says what a size needs', async () => {
@@ -1469,6 +1473,133 @@ describe('made and changed in words', () => {
     expect((await as(owner, 'design.design.list', { search: 'No size' })).designs).toEqual([]);
   });
 
+  it('makes it on the design open in the editor, in its size, keeping what was there', async () => {
+    // A blank one: the made pages are its pages now, in its own size and with its own name.
+    const { designId, name } = await as(owner, 'design.design.create', { sizeKey: 'post' });
+    const made = await as(member, 'design.design.make', {
+      designId,
+      sizeKey: 'flyer',
+      pages: [{ kicker: 'Here’s the truth', headline: 'Most owners don’t use their CRM' }],
+    });
+    expect(made).toMatchObject({
+      designId,
+      name,
+      revision: 2,
+      pages: 1,
+      look: 'bold',
+      onOpen: true,
+      replaced: false,
+    });
+    expect(made.size).toContain('1080 × 1350');
+    const now = await stored(designId);
+    expect(DesignDocSchema.safeParse(now.doc).success).toBe(true);
+    expect(now).toMatchObject({ revision: 2, preview: null, editedBy: member.id });
+    expect(wordsIn(now.doc)).toContain('Most owners don’t use their CRM');
+    expect(await as(owner, 'design.design.get', { designId })).toMatchObject({
+      name,
+      sizeKey: 'post',
+      pages: 1,
+    });
+    // Nothing new on Designs, and a blank page isn't worth an earlier version.
+    expect((await as(owner, 'design.design.list', { search: 'CRM' })).designs).toEqual([]);
+    expect((await as(owner, 'design.version.list', { designId })).versions).toEqual([]);
+    expect(await events(designId, 'design.design.changed')).toEqual([
+      expect.objectContaining({ designId, revision: 2, made: true, pages: 1 }),
+    ]);
+    expect(await events(designId, 'design.design.made')).toEqual([]);
+
+    // One with things on it: they're in Earlier versions, and the answer says they were replaced.
+    const again = await as(owner, 'design.design.make', {
+      designId,
+      pages: [{ headline: 'We do' }, { headline: 'Book a demo' }],
+    });
+    expect(again).toMatchObject({ revision: 3, pages: 2, onOpen: true, replaced: true });
+    expect(wordsIn((await stored(designId)).doc)).toEqual(
+      expect.arrayContaining(['We do', 'Book a demo']),
+    );
+    const { versions } = await as(owner, 'design.version.list', { designId });
+    expect(versions[0]).toMatchObject({ revision: 2, why: 'sitting' });
+    const was = await as(owner, 'design.version.get', { designId, versionId: versions[0].id });
+    expect(wordsIn(was.doc)).toContain('Most owners don’t use their CRM');
+
+    // A design that isn't there is refused, and nothing new is made in its place.
+    expect(
+      await refused(
+        as(owner, 'design.design.make', { designId: randomUUID(), pages: [{ headline: 'Hi' }] }),
+      ),
+    ).toBe('not_found');
+  });
+
+  it('puts a template on the design open in the editor, laid out for its size, keeping what was there', async () => {
+    // A ready-made flyer on a blank square post: the post keeps its size and name, and nothing new is on Designs.
+    const { designId, name } = await as(owner, 'design.design.create', { sizeKey: 'square' });
+    const before = (await as(owner, 'design.design.list', {})).designs.length;
+    const put = await as(member, 'design.starter.use', { starterKey: 'flyer-special', designId });
+    expect(put).toMatchObject({ designId, name, template: false, onOpen: true, replaced: false });
+    expect(put.size).toContain('1080 × 1080');
+    const d = await as(owner, 'design.design.get', { designId });
+    expect(d).toMatchObject({ name, sizeKey: 'square', revision: 2 });
+    expect(DesignDocSchema.safeParse(d.doc).success).toBe(true);
+    expect(d.doc.pages[0].layers.length).toBeGreaterThan(0);
+    // Laid out again for the square page, as Change size does: its band stretches to the square's edges (the flyer
+    // is 816 across), and every box of words sits on the page.
+    const layers = d.doc.pages[0].layers as Any[];
+    expect(layers[0]).toMatchObject({ kind: 'shape', x: 0, width: 1080 });
+    for (const l of layers.filter((x) => x.kind === 'text')) {
+      expect(l.x).toBeGreaterThanOrEqual(0);
+      expect(l.x + l.width).toBeLessThanOrEqual(1080.5);
+    }
+    expect((await as(owner, 'design.design.list', {})).designs.length).toBe(before);
+    expect((await as(owner, 'design.version.list', { designId })).versions).toEqual([]);
+    expect(await events(designId, 'design.design.changed')).toEqual([
+      expect.objectContaining({ designId, revision: 2, starterKey: 'flyer-special' }),
+    ]);
+
+    // One of the business's own templates on it next: what the ready-made put there is kept in Earlier versions.
+    const { designId: from } = await as(owner, 'design.design.create', { sizeKey: 'newsletter' });
+    await as(owner, 'design.design.save', {
+      designId: from,
+      revision: 1,
+      doc: withHeading('Winter is coming'),
+    });
+    const template = await as(owner, 'design.template.save', { designId: from });
+    const again = await as(owner, 'design.template.use', {
+      templateId: template.designId,
+      designId,
+    });
+    expect(again).toMatchObject({ designId, name, onOpen: true, replaced: true });
+    const now = await as(owner, 'design.design.get', { designId });
+    expect(now).toMatchObject({ sizeKey: 'square', revision: 3 });
+    expect(wordsIn(now.doc)).toContain('Winter is coming');
+    const { versions } = await as(owner, 'design.version.list', { designId });
+    expect(versions[0]).toMatchObject({ revision: 2, why: 'sitting' });
+    // The template stays as it was.
+    expect(await as(owner, 'design.design.get', { designId: template.designId })).toMatchObject({
+      sizeKey: 'newsletter',
+      revision: 1,
+    });
+
+    // newDesign makes a new one, as before, and leaves the open one alone.
+    const fresh = await as(member, 'design.starter.use', {
+      starterKey: 'flyer-special',
+      designId,
+      newDesign: true,
+    });
+    expect(fresh.designId).not.toBe(designId);
+    expect(fresh).toMatchObject({ onOpen: false, replaced: false });
+    expect((await stored(designId)).revision).toBe(3);
+    const made = await as(owner, 'design.design.make', {
+      designId,
+      newDesign: true,
+      sizeKey: 'story',
+      pages: [{ headline: 'A story of its own' }],
+    });
+    expect(made.designId).not.toBe(designId);
+    expect(made).toMatchObject({ onOpen: false });
+    expect(made.size).toContain('1080 × 1920');
+    expect((await stored(designId)).revision).toBe(3);
+  });
+
   it('changes a design in steps, keeping what it was first', async () => {
     const { designId } = await as(owner, 'design.design.create', { sizeKey: 'square' });
     await as(owner, 'design.design.save', {
@@ -1606,6 +1737,25 @@ describe('another business', () => {
         as(stranger, 'design.template.use', { workspaceId: otherWs, templateId: designId }),
       ),
     ).toBe('not_found');
+    expect(
+      await refused(
+        as(stranger, 'design.design.make', {
+          workspaceId: otherWs,
+          designId,
+          pages: [{ headline: 'Not yours' }],
+        }),
+      ),
+    ).toBe('not_found');
+    expect(
+      await refused(
+        as(stranger, 'design.starter.use', {
+          workspaceId: otherWs,
+          starterKey: 'flyer-special',
+          designId,
+        }),
+      ),
+    ).toBe('not_found');
+    expect((await stored(designId)).revision).toBe(1);
     expect((await as(stranger, 'design.design.list', { workspaceId: otherWs })).designs).toEqual(
       [],
     );

@@ -580,7 +580,7 @@ what's kept here, once a week of it has been checked against LiveKit's bill. Par
 ### Marks on a shared screen (owner, 3 November 2026)
 
 Someone watching a shared screen can point at it and draw on it, and everyone in the call sees it there: the person
-sharing too, on their own screen's tile. Controlling another person's screen waits for a desktop app or a browser
+sharing too, on their own screen's tile (unless that's hidden, "Your own shared screen" below). Controlling another person's screen waits for a desktop app or a browser
 extension, the owner's call on 3 November 2026 ("Not yet" below).
 
 - **Point and Draw** sit on the big shared screen for whoever may mark it. With **Point**, their pointer shows to
@@ -601,6 +601,28 @@ extension, the owner's call on 3 November 2026 ("Not yet" below).
   real screen, so while their call tab is hidden its title says who is pointing at their screen until they come back
   to it.
 - **On the phone** the marks show on a shared screen the same way. Making them from the phone comes later.
+
+### Your own shared screen (owner, 5 December 2026)
+
+Someone who shares the call's own tab, the window it's in or the whole screen it's on would see the call inside
+itself over and over, like two mirrors facing. So while what they share has the call in it, their own tile shows
+"You're sharing your screen" instead of the share. Everyone else sees the share as usual. The owner chose this over
+taking the call's tab out of the browser's share picker, so the picker is left as the browser has it.
+
+- **Which shares count** is core's `ownShareRepeats` (`packages/core/src/meetings/own-share.ts`); the web asks the
+  browser in `components/video-call/own-share.tsx`, used by the tile in `call-stage.tsx`.
+- **A tab** counts only when it's this one. The call's tab gets a capture handle as the share starts (Chrome and Edge,
+  the browsers that share tabs, have them; only HandsFreeOS's own pages may read it), and Chrome also names a share
+  of the current tab as such. Another tab of the same window is shown as usual.
+- **A window or a whole screen**: no browser says which one was picked, so it counts when it's the same shape as
+  the browser window (a window) or the screen that window is on (a whole screen), within 4%. A size not known yet
+  counts too: a note for a moment is better than the mirror.
+- **Show it anyway** on the note, for another window or screen of the same shape (a second screen, say). It's kept
+  for that share, and **Hide it** on the tile puts the note back.
+- **It's looked at again every second,** and as the window changes size or the shared tab changes ("Share this tab
+  instead"), since a share can move from one thing to another while it goes.
+- **Marks on it**: Marks on stays on the note, but the marks themselves show only on the share, so the person sharing
+  sees them only with Show it anyway.
 
 ### Sounds (owner, 12 November 2026)
 

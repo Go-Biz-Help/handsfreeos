@@ -9,12 +9,14 @@
  * Their dates, never ours: a review written in 2019 belongs in 2019, the same promise the migration makes.
  */
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { executeCommand, reviewArrived } from '@hfos/core/server';
 import { reviewConnections } from '@hfos/db/schema';
 import { asWorker, rows } from '@hfos/db/client';
 import type { JobHandler, JobResult } from '../jobs';
 import { alertOnReview } from '../reminders/alerts';
+import { scheduleReviewDraft } from './drafts';
 import type { TenantScope, WorkerServices } from '../services';
-import { tenantOf } from '../services';
+import { systemActor, tenantOf, workerMeta } from '../services';
 import { ReviewAuthError, ReviewError, type ReviewProvider, type TokenSet } from './provider';
 
 /** Refreshed this long before it expires, so a read never races the clock. */
@@ -163,6 +165,31 @@ export const reviewsSync: JobHandler = async (ctx): Promise<JobResult> => {
           ),
         );
         written += 1;
+        // A new one Google can take an answer to, posted lately and not answered there: an answer drafted in the
+        // business's voice, waiting for a person's OK (reviews/drafts.ts). The first read of a place brings years of
+        // reviews; only the last few days' get one.
+        if (
+          row?.inserted &&
+          provider.canReply &&
+          !r.reply &&
+          Date.now() - r.postedAt.getTime() < REVIEW_ALERT_MS
+        )
+          await asWorker(ctx.db, scope, (tx) => scheduleReviewDraft(tx, scope, row.id));
+        // A new one posted lately, told to whatever hears of new reviews: an add-on may make a 5-star one into a social
+        // post (review.arrived). On its own, like the alert: one that fails is logged, and the reviews go on being read.
+        if (row?.inserted && Date.now() - r.postedAt.getTime() < REVIEW_ALERT_MS)
+          await executeCommand(
+            ctx.db,
+            reviewArrived,
+            { workspaceId: scope.workspaceId, reviewId: row.id },
+            systemActor(scope),
+            workerMeta(null, ctx.job.id),
+          ).catch((e: unknown) =>
+            ctx.log.warn(
+              { connectionId: c.id, err: e instanceof Error ? e.message : String(e) },
+              'a new review was not told',
+            ),
+          );
         if (
           row?.inserted &&
           r.rating !== null &&
@@ -235,20 +262,22 @@ export const reviewReplyPost: JobHandler = async (ctx) => {
     rows<{
       external_id: string;
       reply_body: string | null;
-      connection_id: string;
-      provider: 'google' | 'facebook';
+      connection_id: string | null;
+      provider: 'google' | 'facebook' | 'own';
     }>(
       tx,
       sql`select external_id, reply_body, connection_id::text as connection_id, provider::text as provider
           from app.reviews where id = ${reviewId}::uuid and workspace_id = ${scope.workspaceId}`,
     ),
   );
-  if (!row?.reply_body) return;
+  // A review on the business's own page has no place to post to: its answer shows on the business's website.
+  if (!row?.reply_body || !row.connection_id || row.provider === 'own') return;
+  const connectionId = row.connection_id;
   const [c] = await asWorker(ctx.db, scope, (tx) =>
-    tx.select().from(reviewConnections).where(eq(reviewConnections.id, row.connection_id)),
+    tx.select().from(reviewConnections).where(eq(reviewConnections.id, connectionId)),
   );
   if (!c || !usable(c) || !c.externalAccountId) return;
-  const provider = ctx.reviews.providers[row.provider];
+  const provider = ctx.reviews.providers[c.provider];
   if (!provider.canReply || !provider.reply) return;
   const call = session(ctx, scope, c, provider);
   await call((token) =>

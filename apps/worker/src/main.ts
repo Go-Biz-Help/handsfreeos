@@ -60,6 +60,16 @@ const migrationAdapters = createMigrationAdapters({
     clientSecret: env.goHighLevelClientSecret ?? '',
     configured: !!env.goHighLevelClientId && !!env.goHighLevelClientSecret,
   },
+  jobber: {
+    clientId: env.jobberClientId ?? '',
+    clientSecret: env.jobberClientSecret ?? '',
+    configured: !!env.jobberClientId && !!env.jobberClientSecret,
+  },
+  zoho: {
+    clientId: env.zohoClientId ?? '',
+    clientSecret: env.zohoClientSecret ?? '',
+    configured: !!env.zohoClientId && !!env.zohoClientSecret,
+  },
   salesforce: {
     clientId: env.salesforceClientId ?? '',
     clientSecret: env.salesforceClientSecret ?? '',

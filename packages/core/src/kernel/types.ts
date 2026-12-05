@@ -70,6 +70,18 @@ export interface OperationAi {
   /** Extra words tool search should match on. */
   readonly keywords?: readonly string[];
   /**
+   * An id the call takes from the screen it's asked from when the model leaves it out: when the screen's address holds
+   * an id of the kind `id` names (as the screen's place names it: `design` for Design Studio's editor), the call gets
+   * it as its `input`, unless the model set `unless` true (they asked for a new one). So "make me a flyer", asked beside
+   * the open editor, is made on the design that's open whichever way the model wrote the call
+   * (`withScreenId` in packages/core/src/addons/ai.ts). The kernel still checks the id is the business's own.
+   */
+  readonly fromScreen?: {
+    readonly id: string;
+    readonly input: string;
+    readonly unless?: string;
+  };
+  /**
    * The What line on the card that waits for the person's OK, in the screen's words ("Mark them as a client"), from
    * the input it was given, when the description says more for the model than the person needs. Left out: the
    * description's first sentence, without the argument names it gives in brackets.
@@ -256,6 +268,12 @@ export interface RequestMeta {
    * is read as the teammate while the view holds, and a change there is refused. Anywhere else it changes nothing.
    */
   readonly viewAs?: string | null;
+  /**
+   * The add-on that asked another add-on for this change (add-on teamwork, HANDSFREEOS_ADDON_TEAMWORK_IMPLEMENTATION_PLAN.md):
+   * set by `askAddonCommand`, written on every event it causes as `_askedBy`, beside `_addon` (the add-on whose
+   * command ran). Never from a request: only code asking another add-on sets it.
+   */
+  readonly askedBy?: AddonRef | null;
 }
 
 export type ScopeRef =

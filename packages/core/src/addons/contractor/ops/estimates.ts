@@ -946,6 +946,8 @@ export const estimateList = defineAddonQuery(contractorAddon, {
   input: EstimateListInput,
   output: EstimateListOutput,
   permission: 'contractor.use',
+  // The add-on’s AI reads it too, as the system (the add-on teamwork plan, round 6).
+  actors: ['human', 'system'],
   scope: inWorkspace,
   ai: {
     tool: 'contractor_list_estimates',

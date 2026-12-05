@@ -73,6 +73,7 @@ export const broadcastSave = defineCommand({
       subject: input.subject,
       fromName: input.fromName || BROADCAST_FROM_NAME,
       title: input.title,
+      notificationText: input.notificationText,
       body: input.body,
       buttonLabel: input.buttonLabel,
       buttonUrl: input.buttonUrl,
@@ -97,8 +98,8 @@ export const broadcastSave = defineCommand({
       await ctx.tx.execute(
         sql`update platform.broadcasts set kind = ${fields.kind}, send_email = ${fields.sendEmail},
               send_app = ${fields.sendApp}, subject = ${fields.subject}, from_name = ${fields.fromName},
-              title = ${fields.title}, body = ${fields.body}, button_label = ${fields.buttonLabel},
-              button_url = ${fields.buttonUrl}, audience_people = ${fields.people},
+              title = ${fields.title}, notification_text = ${fields.notificationText}, body = ${fields.body},
+              button_label = ${fields.buttonLabel}, button_url = ${fields.buttonUrl}, audience_people = ${fields.people},
               audience_businesses = ${fields.businesses}, audience_workspace_ids = ${idsOrEmpty},
               updated_by = ${me}
             where id = ${id}`,
@@ -106,12 +107,12 @@ export const broadcastSave = defineCommand({
     } else {
       const [made] = await rows<{ id: string }>(
         ctx.tx,
-        sql`insert into platform.broadcasts (kind, send_email, send_app, subject, from_name, title, body,
-              button_label, button_url, audience_people, audience_businesses, audience_workspace_ids,
-              created_by, updated_by)
+        sql`insert into platform.broadcasts (kind, send_email, send_app, subject, from_name, title,
+              notification_text, body, button_label, button_url, audience_people, audience_businesses,
+              audience_workspace_ids, created_by, updated_by)
             values (${fields.kind}, ${fields.sendEmail}, ${fields.sendApp}, ${fields.subject}, ${fields.fromName},
-              ${fields.title}, ${fields.body}, ${fields.buttonLabel}, ${fields.buttonUrl}, ${fields.people},
-              ${fields.businesses}, ${idsOrEmpty}, ${me}, ${me})
+              ${fields.title}, ${fields.notificationText}, ${fields.body}, ${fields.buttonLabel},
+              ${fields.buttonUrl}, ${fields.people}, ${fields.businesses}, ${idsOrEmpty}, ${me}, ${me})
             returning id`,
       );
       if (!made) throw HfosError.forbidden();
@@ -247,7 +248,7 @@ export const broadcastCancel = defineCommand({
 export const broadcastTest = defineCommand({
   name: 'platform.broadcast.test',
   description:
-    'Admin → Broadcasts → Send me a test: the broadcast to you alone, as it will look: the email to your own address, and the notification under your bell (on your phones too, for an important notice). Nobody else gets anything.',
+    'Admin → Broadcasts → Send me a test: the broadcast to you alone, as it will look: the email to your own address, and the notification under your bell and on your phones, news too. Nobody else gets anything.',
   risk: 1,
   input: BroadcastIdInput,
   output: BroadcastTestOutput,

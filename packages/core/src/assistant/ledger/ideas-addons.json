@@ -1,7 +1,7 @@
 {
   "area": "ideas-addons",
   "title": "Ideas, roadmap, what's new, the Add-ons page and add-on connections",
-  "checkedOn": "2026-12-03",
+  "checkedOn": "2026-12-04",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/add-ons/[addonId].tsx": "c65103257c6e",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/add-ons/index.tsx": "a777b575cb27",
@@ -20,6 +20,7 @@
     "apps/web/src/app/app/ideas/[ideaId]/page.tsx": "4d3994e96d1f",
     "apps/web/src/app/app/w/[workspaceId]/add-ons/page.tsx": "bc384bf75891",
     "apps/web/src/app/app/w/[workspaceId]/addons/[addonId]/connections/page.tsx": "c6b1eaccd9c6",
+    "apps/web/src/app/app/w/[workspaceId]/addons/[addonId]/ideas/page.tsx": "c579f4bd97a7",
     "apps/web/src/app/app/w/[workspaceId]/ideas/[ideaId]/page.tsx": "e8bd0890253b",
     "apps/web/src/app/app/w/[workspaceId]/ideas/layout.tsx": "871d21219185",
     "apps/web/src/app/app/w/[workspaceId]/ideas/page.tsx": "d096a3befdd9",
@@ -28,6 +29,7 @@
     "apps/web/src/app/app/w/[workspaceId]/settings/add-ons/page.tsx": "3773f4d91f48",
     "apps/web/src/components/addons/boundary.tsx": "3dd6273ec83b",
     "apps/web/src/components/addons/connections.tsx": "9d4b4706c549",
+    "apps/web/src/components/addons/ideas.tsx": "6857185869b1",
     "apps/web/src/components/addons/unavailable.tsx": "e52287367cb9",
     "apps/web/src/components/ideas/idea-bits.tsx": "e7db56862f12",
     "apps/web/src/components/ideas/idea-view.tsx": "b0f111d9f814",
@@ -40,10 +42,10 @@
     "apps/web/src/components/ideas/whats-new-signal.tsx": "e3e99fd33ded",
     "apps/web/src/components/settings/add-ons/add-ons-page.tsx": "aaad57f6247a",
     "apps/web/src/components/settings/add-ons/addon-card.tsx": "dbd8fd343ade",
-    "apps/web/src/components/settings/add-ons/addon-settings-sheet.tsx": "7a99799c9faa",
+    "apps/web/src/components/settings/add-ons/addon-settings-sheet.tsx": "108729c7aa59",
     "apps/web/src/components/settings/add-ons/move-dialogs.tsx": "de417b354c03",
     "apps/web/src/components/settings/add-ons/planned-list.tsx": "e15cd3a24854",
-    "apps/web/src/components/shell/nav-links.tsx": "fd509f8ebb5b"
+    "apps/web/src/components/shell/nav-links.tsx": "adb47af197e2"
   },
   "items": [
     {
@@ -1361,6 +1363,48 @@
       "file": "apps/web/src/components/settings/add-ons/addon-card.tsx:194",
       "covered": "yes",
       "by": "get_settings add_ons availableToAdd in the page's order, with badge"
+    },
+    {
+      "path": "Add-on → AI ideas → its new ideas, with Yes / Got it and Not now",
+      "kind": "do",
+      "file": "apps/web/src/app/app/w/[workspaceId]/addons/[addonId]/ideas/page.tsx:35",
+      "covered": "yes",
+      "by": "read_addon_idea_list addonId; do_addon_idea_yes; do_addon_idea_not_now"
+    },
+    {
+      "path": "Add-on → AI ideas → Answered in the last 30 days: what became of each, by whom, when",
+      "kind": "see",
+      "file": "apps/web/src/components/addons/ideas.tsx:194",
+      "covered": "yes",
+      "by": "read_addon_idea_list addonId only all"
+    },
+    {
+      "path": "Add-on → AI ideas → Ideas are off here / paused until tomorrow",
+      "kind": "see",
+      "file": "apps/web/src/components/addons/ideas.tsx:226",
+      "covered": "yes",
+      "by": "read_addon_idea_list on, paused, capCents"
+    },
+    {
+      "path": "Add-on → AI ideas → No ideas from X yet",
+      "kind": "see",
+      "file": "apps/web/src/components/addons/ideas.tsx:231",
+      "covered": "yes",
+      "by": "read_addon_idea_list (empty)"
+    },
+    {
+      "path": "Add-ons → Settings sheet → Ideas from its AI (on or off)",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/add-ons/addon-settings-sheet.tsx:208",
+      "covered": "yes",
+      "by": "read_addon_settings ideasOn; do_addon_set_ideas"
+    },
+    {
+      "path": "Side menu → add-on → AI ideas",
+      "kind": "see",
+      "file": "apps/web/src/components/shell/nav-links.tsx:213",
+      "covered": "yes",
+      "by": "read_addon_idea_list addonId"
     }
   ],
   "gaps": [

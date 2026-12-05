@@ -3396,9 +3396,9 @@ export const POLICY_RULES: readonly ScriptRule[] = [
 ];
 
 /**
- * Write with AI on Admin → Broadcasts (core's broadcasts/write.ts): Write it turns the ask into a subject, a title and
- * a message signed by the team; Improve it gives the message back marked "(improved)", saying what was asked when
- * something was. Button words only with a button link.
+ * Write with AI on Admin → Broadcasts (core's broadcasts/write.ts): Write it turns the ask into a subject, a title,
+ * the notification's short text and a message signed by the team; Improve it gives the message back marked
+ * "(improved)", saying what was asked when something was. Button words only with a button link.
  */
 function scriptedBroadcastWrite(message: string) {
   const ask = unquote(quotedBlock(message, 'ask') ?? '').trim();
@@ -3410,6 +3410,7 @@ function scriptedBroadcastWrite(message: string) {
     return {
       subject: `News: ${line}`,
       title: line,
+      notificationText: `${line}.`,
       body: `${firstSentence(ask, 400)}\n\nThe HandsFreeOS team`,
       buttonLabel,
     };
@@ -3418,9 +3419,11 @@ function scriptedBroadcastWrite(message: string) {
   const body = /^Message:\n([\s\S]*)$/m.exec(current)?.[1]?.trim() ?? '';
   const subject = now('Subject');
   const title = now('Notification title');
+  const text = now('Notification text');
   return {
     subject: subject === '(empty)' ? '' : `${subject} (improved)`,
     title: title === '(empty)' ? '' : `${title} (improved)`,
+    notificationText: text === '(empty)' ? '' : `${text} (improved)`,
     body: `${body === '(empty)' ? '' : body} (improved${ask ? `: ${ask}` : ''})`.trim(),
     buttonLabel,
   };
@@ -3669,6 +3672,27 @@ export const OWN_MAIL_RULES: readonly ScriptRule[] = [
   },
 ];
 
+/**
+ * An answer to a review (reviews/drafts.ts): thanks by first name for 4 or 5 stars, sorry and a way back for fewer. A
+ * review that asks for "a blank" gets one, as a careless model might leave, for the draft that can't be kept.
+ */
+function scriptedReviewAnswer(message: string): { answer: string } {
+  if (/a blank/i.test(message)) return { answer: 'Thanks so much, [Customer Name]!' };
+  const name = /, from ([^.\n]+)\./.exec(message)?.[1] ?? null;
+  const stars = Number(/, (\d) out of 5 stars/.exec(message)?.[1] ?? 0);
+  if (stars && stars <= 3)
+    return {
+      answer: `${name ? `${name}, w` : 'W'}e’re sorry it wasn’t what you hoped for. Please call us so we can put it right.`,
+    };
+  return {
+    answer: `${name ? `Thank you, ${name}!` : 'Thank you!'} We’re so glad you had a good experience.`,
+  };
+}
+
+export const REVIEW_RULES: readonly ScriptRule[] = [
+  { when: /Write the business’s answer\.$/, json: (message) => scriptedReviewAnswer(message) },
+];
+
 export const BUSINESS_CARD_RULES: readonly ScriptRule[] = [
   {
     when: /Read this side of the business card\. The picture is \d+ pixels wide and \d+ pixels high\.$/,
@@ -3909,6 +3933,7 @@ export const SCRIPTED_RULES: readonly ScriptRule[] = [
   ...DOCUMENT_RULES,
   ...BUSINESS_CARD_RULES,
   ...OWN_MAIL_RULES,
+  ...REVIEW_RULES,
 ];
 
 /** The stand-in model; tests may put their own rules first (and their own teammate rules). */

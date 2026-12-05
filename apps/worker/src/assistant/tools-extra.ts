@@ -1376,6 +1376,7 @@ const PUSH_LABELS: Record<PushSwitch, string> = {
   stock: 'Running low',
   tasks: 'Tasks due',
   assistant: 'What you asked the Assistant for',
+  news: 'HandsFreeOS news',
 };
 
 function nextPush(now: PushSwitches, args: Args): PushSwitches {

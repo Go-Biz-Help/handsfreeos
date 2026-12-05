@@ -92,7 +92,14 @@ import { onMessageTasks } from '../automations/conversation-tasks';
 import { onPhoneCallTranscribed } from '../meetings/review';
 import { onEngaged, onPipelineEvidence } from '../automations/pipeline';
 import { onHelpKeyword } from './help-reply';
-import { onReviewReplied, onReviewSyncWanted } from './reviews';
+import { onReviewReceived, onReviewReplied, onReviewSyncWanted } from './reviews';
+import {
+  onReviewAskAppointmentDone,
+  onReviewAskCreated,
+  onReviewAskInvoicePaid,
+  onReviewAskLeadWon,
+  onReviewAskOrderDone,
+} from '../reviews/asks';
 import {
   onEmailDomainAdded,
   onEmailDomainChecked,
@@ -348,6 +355,13 @@ const ownTeammateAndWorkflows: HandlerMap = withWorkflows(
       'review_connection.connected': onReviewSyncWanted,
       'review_connection.sync_requested': onReviewSyncWanted,
       'review.replied': onReviewReplied,
+      // A review on the business's own page, or something told privately there (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md).
+      'review.received': onReviewReceived,
+      // Asking for reviews on their own (part 2): an ask goes when it's due, armed after the moments the business
+      // picked (a job marked done and an invoice paid are with their other handlers below).
+      'review_ask.created': onReviewAskCreated,
+      'order.status_changed': onReviewAskOrderDone,
+      'lead.won': onReviewAskLeadWon,
       'calendar_connection.sync_requested': onCalendarRefreshWanted,
       'calendar_connection.reauth_required': [onCalendarReauthRequired, onConnectionBroke],
       'calendar_connection.failed': onConnectionBroke,
@@ -428,7 +442,7 @@ const ownTeammateAndWorkflows: HandlerMap = withWorkflows(
       'partner.payout_declined': onPartnerPayoutDeclined,
       'partner.payout_failed': onPartnerPayoutDeclined,
       'partner.payout_line_paid': onPartnerPayoutLinePaid,
-      'invoice.paid': onInvoicePaid,
+      'invoice.paid': [onInvoicePaid, onReviewAskInvoicePaid],
       // A plan: the provider is made to match what it says here (money/subscriptions.ts), and the cycle job
       // watches it from then on.
       'subscription.started': [onPlanChanged, onSubscriptionLive],
@@ -519,7 +533,12 @@ const ownTeammateAndWorkflows: HandlerMap = withWorkflows(
       // AI outbound calls: a missed call rung back, and how a call the AI placed ended (ai-calls/index.ts).
       'call.missed': [onMissedCallForAi, onAiCallEnded],
       // Automations' "Thank-you after the job": two hours on (automations/thank-you.ts).
-      'appointment.completed': [onAppointmentChanged, onCompletedThankYou, onPipelineEvidence],
+      'appointment.completed': [
+        onAppointmentChanged,
+        onCompletedThankYou,
+        onPipelineEvidence,
+        onReviewAskAppointmentDone,
+      ],
       'appointment.no_show': onAppointmentChanged,
       'attendee.added': [onAppointmentChanged, onArmReminders, onAddedConfirm, onPipelineEvidence],
       'attendee.removed': [onAppointmentChanged, onCancelledNotice],

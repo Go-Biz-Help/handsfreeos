@@ -94,6 +94,7 @@ import {
   ContactWorkflowsCard,
 } from '@/components/workflows/contact-workflows';
 import { RelationshipsCard } from '@/components/relationships/relationships-card';
+import { AskForReviewItem } from '@/components/reviews/ask-for-review';
 import { ArchiveDialog } from './archive-dialog';
 import { MergeDialog } from './merge-dialog';
 import { AssignedCard } from './assigned-card';
@@ -444,6 +445,13 @@ export function RecordPage(props: RecordPageProps) {
                   <Pencil className="h-4 w-4" strokeWidth={1.5} />
                   {RECORD_WORDS.editDetails}
                 </DropdownMenuItem>
+                {person && !archived && can(permissions, 'reviews.manage') ? (
+                  <AskForReviewItem
+                    workspaceId={workspaceId}
+                    personId={person.id}
+                    name={firstName(person.fullName) || person.fullName}
+                  />
+                ) : null}
                 {canModerate && person && !archived ? (
                   <DropdownMenuItem onSelect={() => setMerging(true)} data-testid="record-merge">
                     <Merge className="h-4 w-4" strokeWidth={1.5} />

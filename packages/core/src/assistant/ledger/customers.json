@@ -1,7 +1,7 @@
 {
   "area": "customers",
   "title": "Contacts: people, companies, a business's own kinds of records, leads, imports and files",
-  "checkedOn": "2026-12-01",
+  "checkedOn": "2026-12-04",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/customers.tsx": "b86a46e367a4",
     "apps/mobile/src/app/app/w/[workspaceId]/customers/companies/[companyId].tsx": "9f6719cf7e7b",
@@ -65,7 +65,7 @@
     "apps/web/src/components/crm/next-action-dialog.tsx": "da25b96eb9d0",
     "apps/web/src/components/crm/person-dialog.tsx": "d926ebf3dcdb",
     "apps/web/src/components/crm/record-money.tsx": "a55e39f309ec",
-    "apps/web/src/components/crm/record-page.tsx": "cda6e178d01c",
+    "apps/web/src/components/crm/record-page.tsx": "1771e4cd7726",
     "apps/web/src/components/crm/record-picker.tsx": "1617bbbbf84c",
     "apps/web/src/components/crm/tag-picker.tsx": "74b0055a510a",
     "apps/web/src/components/files/file-grid.tsx": "5f87a1300c42",
@@ -87,6 +87,7 @@
     "apps/web/src/components/relationships/custom-record-page.tsx": "46e053be4882",
     "apps/web/src/components/relationships/record-icon.tsx": "d5ecf2478d67",
     "apps/web/src/components/relationships/relationships-card.tsx": "6b37d4d192cc",
+    "apps/web/src/components/reviews/ask-for-review.tsx": "edabf5d8bb11",
     "apps/web/src/components/tasks/task-dialog.tsx": "b0fdf8022b4b",
     "apps/web/src/components/tasks/task-list.tsx": "b18a44a16163",
     "apps/web/src/components/timeline/describe.tsx": "9cc0387828b6",
@@ -725,6 +726,13 @@
       "file": "apps/web/src/components/crm/record-page.tsx:411",
       "covered": "yes",
       "by": "update_customer; manage_company change"
+    },
+    {
+      "path": "Customer page → menu → Ask for a review",
+      "kind": "do",
+      "file": "apps/web/src/components/crm/record-page.tsx:449",
+      "covered": "yes",
+      "by": "do_review_ask_send on a Confirm card"
     },
     {
       "path": "Customer page → menu → Merge",
