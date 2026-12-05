@@ -322,7 +322,7 @@ final class SceneLessLaunch: NSObject, AppControllerDelegate {
       configuration?.bundleURLBlock = { bundleURL }
     }
     rootViewFactory.initializeReactHost(
-      withLaunchOptions: nil,
+      launchOptions: nil,
       bundleConfiguration: ExpoBundleConfiguration.configuration(
         bundleURL: bundleURL ?? configuration?.bundleURLBlock()
       ),
