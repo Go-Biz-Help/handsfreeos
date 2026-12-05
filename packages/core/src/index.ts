@@ -23,6 +23,7 @@ export * from './meetings/chat-links';
 export * from './meetings/polls';
 export * from './meetings/slides';
 export * from './meetings/screen-marks';
+export * from './meetings/own-share';
 export * from './meetings/leads';
 // Reviews: Google, Facebook and the business's own review page (HANDSFREEOS_REVIEWS_IMPLEMENTATION_PLAN.md).
 export * from './reviews/words';

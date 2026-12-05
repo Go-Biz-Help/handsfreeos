@@ -18,10 +18,10 @@ import { linkFrom, waitForMail } from './helpers';
  * HandsFreeOS video calls (docs/video-calls.md), end to end on a real LiveKit server: on for the business in
  * /admin, a customer books an online visit set to one, opens their own Join link and waits, the owner joins from the
  * appointment, and the customer goes straight in (the owner's 6a). They see each other, chat and raise a hand, the
- * customer points at the owner's shared screen, End for everyone ends it for both, and the appointment says who
- * joined. The owner hears the customer come in. The customer's browser blocks her microphone at first: she gets the
- * steps, the owner sees "Mic blocked" on her, and once it's allowed, Try again turns it on; muted by the owner, she's
- * told, and turns it back on herself.
+ * customer points at the owner's shared screen (the owner's own view of it hidden while it has the call in it), End
+ * for everyone ends it for both, and the appointment says who joined. The owner hears the customer come in. The
+ * customer's browser blocks her microphone at first: she gets the steps, the owner sees "Mic blocked" on her, and
+ * once it's allowed, Try again turns it on; muted by the owner, she's told, and turns it back on herself.
  *
  * It needs the worker on LiveKit: CI starts one before the browser tests ("Start a local LiveKit server" in
  * .github/workflows/ci.yml). On the worker's stand-in nothing connects, so it's skipped. Read from apps/worker/.env as
@@ -232,10 +232,22 @@ test('a customer and the owner meet in a booked HandsFreeOS video call', async (
     team.locator('[data-testid="call-tile"][data-name="Maya Brooks"]').getByTestId('call-hand'),
   ).toBeVisible();
 
-  // The owner shares their screen, Maya points at it, and the owner sees her pointer on it. Marks aren't kept.
+  // The owner shares their whole screen, with the call on it. Their own tile says so rather than showing the call
+  // inside itself over and over, and Maya sees the screen as usual. (Chromium's stand-in screen share is 16:9, so
+  // the owner's screen is made 16:9 too.)
+  await team.evaluate(() => {
+    Object.defineProperty(window.screen, 'width', { get: () => 1920 });
+    Object.defineProperty(window.screen, 'height', { get: () => 1080 });
+  });
   await team.getByTestId('call-share').click();
+  await expect(team.getByTestId('call-own-share-hidden')).toBeVisible({ timeout: 30_000 });
   const shared = customer.getByTestId('call-marks-picture');
   await expect(shared).toBeVisible({ timeout: 30_000 });
+  await expect(customer.getByTestId('call-own-share-hidden')).toHaveCount(0);
+  // The owner shows it anyway. Maya points at it, and the owner sees her pointer on it. Marks aren't kept.
+  await team.getByTestId('call-own-share-show').click();
+  await expect(team.getByTestId('call-own-share-hide')).toBeVisible();
+  await expect(team.getByTestId('call-marks-picture')).toBeVisible();
   await customer.getByTestId('call-mark-point').click();
   const spot = (await shared.boundingBox())!;
   await customer.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2);
