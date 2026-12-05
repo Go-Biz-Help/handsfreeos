@@ -1,8 +1,9 @@
 /**
  * Receipts and expenses (the owner, 25 Nov 2026: "I snap a receipt, it gets filed, and each month I see money in and
  * money out"). add_expense files one purchase on a card, with the photo or PDF of its receipt when one came with the
- * question. Listing them, changing one and the month's money in and out are the screens' own (screen-reads.ts,
- * coverage.ts); removing one is the person's.
+ * question. put_expense_receipt puts a receipt they sent on one already filed, as Replace the receipt does. Listing
+ * them, changing one and the month's money in and out are the screens' own (screen-reads.ts, coverage.ts), and a
+ * receipt opens with open_file; removing one is the person's.
  */
 import { z } from 'zod';
 import {
@@ -13,6 +14,7 @@ import {
   EXPENSE_PAID_WITH_IDS,
   EXPENSE_VENDOR_MAX,
 } from '../money/expenses';
+import { uuid } from '../schemas/common';
 import { define, text, type AssistantTool } from './tool-kit';
 
 const CATEGORY_WORDS = EXPENSE_CATEGORIES.map((c) => `${c.id} (${c.label})`).join(', ');
@@ -59,6 +61,28 @@ export const expenseTools: readonly AssistantTool[] = [
         .max(3)
         .optional()
         .describe('Or the PDF they sent that is this receipt, 1 for the first'),
+    }),
+    autonomy: 'confirm',
+    permission: 'money.manage',
+  }),
+  define({
+    name: 'put_expense_receipt',
+    description:
+      'Put the receipt they sent, a photo or a PDF, on an expense already filed under Money → Expenses that has none yet, as Add the receipt does: expenseId from read_expense_list (its receipt is null). On a card. One that has a receipt keeps it: a new one would erase it for good, so replacing it stays theirs (Replace the receipt on the expense). To file a new purchase with its receipt, add_expense; to open a receipt, open_file with its receipt.fileId.',
+    input: z.object({
+      expenseId: uuid.describe('The expense, from read_expense_list'),
+      receiptPicture: z
+        .int()
+        .min(1)
+        .max(3)
+        .optional()
+        .describe('The picture they sent that is the receipt, 1 for the first'),
+      receiptFile: z
+        .int()
+        .min(1)
+        .max(3)
+        .optional()
+        .describe('Or the PDF they sent that is the receipt, 1 for the first'),
     }),
     autonomy: 'confirm',
     permission: 'money.manage',

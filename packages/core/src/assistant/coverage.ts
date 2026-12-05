@@ -322,7 +322,8 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
     offeredTo: 'assistant.use',
     about: 'routineId from read_assistant_routine_list. Gone for good; pausing keeps it.',
   },
-  // What the business spent (25 Nov 2026): add_expense files one on a card, with its receipt; this changes one.
+  // What the business spent (25 Nov 2026): add_expense files one on a card, with its receipt, and put_expense_receipt
+  // puts one on an expense that has none (never in place of one, which erases it for good); this changes one.
   'expense.update': {
     about:
       'expenseId from read_expense_list. Only what changes: spentOn, amountCents (the whole amount paid, in cents), taxCents, vendor, category, paidWith or note.',

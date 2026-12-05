@@ -4,8 +4,13 @@
  * staging folder (housekeeping/assistant-staging.ts), named by the card. Confirm adds the expense as the person
  * (`expense.create`), reserves the receipt's place on it (`expense.begin_receipt_upload`), puts the receipt there and
  * confirms it (`file.confirm`): the same three steps Money → Expenses takes.
+ *
+ * put_expense_receipt puts a receipt they sent on an expense already filed, as its Replace the receipt does: staged
+ * the same way, then `expense.begin_receipt_upload` and `file.confirm` on Confirm. Only on one without a receipt: a new
+ * receipt erases the one before for good (`replaceReceipts`), which stays the person’s (the owner, 2026-10-26).
  */
 import { expenseCategoryLabel, expensePaidWithLabel, HfosError, money } from '@hfos/core/server';
+import { asUser, rows, sql, type Db } from '@hfos/db/client';
 import { STAGING_BUCKET, stagedPath } from '../housekeeping/assistant-staging';
 import type { ToolContext } from './runtime';
 import { command, rehearse } from './tools-read';
@@ -102,6 +107,13 @@ const filingUnavailable = () =>
     'Receipts can’t be filed from the chat just now. Add it under Money → Expenses instead, or try again in a minute.',
   );
 
+/** A receipt's file name: "Receipt Shell 2026-11-24.jpg". */
+const receiptName = (vendor: string, spentOn: string, kind: Receipt['kind']) =>
+  `Receipt ${vendor
+    .replace(/[\\/:*?"<>|]+/g, ' ')
+    .trim()
+    .slice(0, 80)} ${spentOn}.${kind}`;
+
 const addExpense: SettingsConfirmTool = {
   async prepare(db, ctx, args, toolCallId, deps) {
     const input = expenseInput(args);
@@ -168,10 +180,7 @@ const addExpense: SettingsConfirmTool = {
       const { expenseId } = await command<{ expenseId: string }>(db, ctx, 'expense.create', input);
       if (bytes && s && kind) {
         const mimeType = kind === 'pdf' ? 'application/pdf' : 'image/jpeg';
-        const name = `Receipt ${input.vendor
-          .replace(/[\\/:*?"<>|]+/g, ' ')
-          .trim()
-          .slice(0, 80)} ${input.spentOn}.${kind}`;
+        const name = receiptName(input.vendor, input.spentOn, kind);
         const begun = await command<{ fileId: string; bucket: string; objectPath: string }>(
           db,
           ctx,
@@ -193,8 +202,131 @@ const addExpense: SettingsConfirmTool = {
   },
 };
 
-export const expenseConfirmTools: Record<string, SettingsConfirmTool> = {
-  add_expense: addExpense,
+interface Filed {
+  readonly vendor: string;
+  readonly amountCents: number;
+  readonly spentOn: string;
+  readonly receipt: string | null;
+}
+
+/** The expense a receipt goes on, as the person sees it, with the receipt it has now; refused when it isn't one. */
+async function filedExpense(db: Db, ctx: ToolContext, expenseId: string): Promise<Filed> {
+  const [e] = await asUser(db, ctx.actor.claims, (tx) =>
+    rows<{ vendor: string; amount_cents: number; spent_on: string; receipt: string | null }>(
+      tx,
+      sql`select e.vendor, e.amount_cents::float8 as amount_cents, to_char(e.spent_on, 'YYYY-MM-DD') as spent_on,
+            (select f.name from app.files f
+             where f.workspace_id = e.workspace_id and f.record_type = 'expense' and f.record_id = e.id
+               and f.status = 'ready' and f.deleted_at is null
+             order by f.created_at desc limit 1) as receipt
+          from app.expenses e
+          where e.workspace_id = ${ctx.workspaceId} and e.id = ${expenseId}::uuid`,
+    ),
+  );
+  if (!e)
+    throw HfosError.notFound(
+      'That expense isn’t there anymore, or it’s one only people who manage money can see. Look it up again with read_expense_list.',
+    );
+  return {
+    vendor: e.vendor,
+    amountCents: Number(e.amount_cents),
+    spentOn: e.spent_on,
+    receipt: e.receipt,
+  };
+}
+
+/** An expense that has a receipt keeps it: a new one would erase it for good (file.confirm's `replaceReceipts`). */
+const receiptKept = (vendor: string, receipt: string) =>
+  HfosError.rule(
+    'expense_receipt_kept',
+    409,
+    `That expense at ${vendor} already has a receipt, ${receipt}. A new one takes its place and erases it for good, so replacing it stays theirs: press the expense under Money → Expenses, then Replace the receipt.`,
+  );
+
+const putExpenseReceipt: SettingsConfirmTool = {
+  async prepare(db, ctx, args, toolCallId, deps) {
+    const expenseId = str(args['expenseId']) ?? '';
+    const receipt = receiptOf(ctx, args);
+    if (!receipt)
+      throw HfosError.validation(
+        [{ path: 'receiptPicture', message: 'No receipt named.' }],
+        'Say which picture or PDF they sent is the receipt. If none came, ask them to send a photo of it.',
+      );
+    const e = await filedExpense(db, ctx, expenseId);
+    if (e.receipt) throw receiptKept(e.vendor, e.receipt);
+    // Refused here, before a card, when they can't change its receipt: money.manage, and what the command checks.
+    await rehearse(db, ctx, 'expense.begin_receipt_upload', {
+      expenseId,
+      name: receiptName(e.vendor, e.spentOn, receipt.kind),
+      mimeType: receipt.mimeType,
+      sizeBytes: receipt.bytes.length,
+    });
+    if (!deps?.services?.store) throw filingUnavailable();
+    await deps.services.store.upload(
+      STAGING_BUCKET,
+      stagedPath(ctx.workspaceId, toolCallId, receipt.kind),
+      receipt.bytes,
+      receipt.mimeType,
+      { upsert: true },
+    );
+    const what = `${money(e.amountCents)} at ${e.vendor}`;
+    return {
+      card: settingsCard(toolCallId, 'put_expense_receipt', {
+        title: `Put this receipt on ${what}?`,
+        fields: [
+          { label: 'Expense', value: `${what}, ${dayWords(e.spentOn)}` },
+          { label: 'Receipt', value: receipt.label },
+        ],
+        confirmLabel: 'Put it on',
+        warnings: [{ kind: 'note', text: 'It’s kept with the expense under Money → Expenses.' }],
+      }),
+      result: { waiting: true, expense: what, receipt: receipt.label },
+    };
+  },
+  async commit(db, ctx, args, extra) {
+    const expenseId = str(args['expenseId']) ?? '';
+    const kind = int(args['receiptPicture']) ? 'jpg' : 'pdf';
+    const s = extra.services ?? null;
+    if (!s) throw filingUnavailable();
+    const staged = stagedPath(ctx.workspaceId, extra.toolCallId, kind);
+    try {
+      const bytes = await s.store.download(STAGING_BUCKET, staged).catch(() => null);
+      if (!bytes) throw receiptGone();
+      const e = await filedExpense(db, ctx, expenseId);
+      // One was put on it since the card: still never erased by the Assistant.
+      if (e.receipt) throw receiptKept(e.vendor, e.receipt);
+      const mimeType = kind === 'pdf' ? 'application/pdf' : 'image/jpeg';
+      const begun = await command<{ fileId: string; bucket: string; objectPath: string }>(
+        db,
+        ctx,
+        'expense.begin_receipt_upload',
+        {
+          expenseId,
+          name: receiptName(e.vendor, e.spentOn, kind),
+          mimeType,
+          sizeBytes: bytes.length,
+        },
+      );
+      await s.store.upload(begun.bucket, begun.objectPath, bytes, mimeType);
+      await command(db, ctx, 'file.confirm', { fileId: begun.fileId });
+      return {
+        outcome: `Put the receipt on ${money(e.amountCents)} at ${e.vendor}.`,
+        href: expensesPath(ctx.workspaceId),
+        command: 'expense.begin_receipt_upload',
+        answer: { expenseId, fileId: begun.fileId },
+      };
+    } finally {
+      await s.store.remove(STAGING_BUCKET, staged).catch(() => undefined);
+    }
+  },
 };
 
-export const expenseStepLabels = { add_expense: 'Getting the expense ready' } as const;
+export const expenseConfirmTools: Record<string, SettingsConfirmTool> = {
+  add_expense: addExpense,
+  put_expense_receipt: putExpenseReceipt,
+};
+
+export const expenseStepLabels = {
+  add_expense: 'Getting the expense ready',
+  put_expense_receipt: 'Getting the receipt ready',
+} as const;
