@@ -1,7 +1,9 @@
 import { conversationOf, groupByCustomer, mailMoves, type ConversationListRow } from '@hfos/core';
 import { useQuery } from '@powersync/react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import * as React from 'react';
+import { Dimensions } from 'react-native';
 
 import Inbox from '@/app/app/w/[workspaceId]/(tabs)/(inbox)/inbox';
 import MyCell from '@/app/app/w/[workspaceId]/(tabs)/(more)/settings/my-cell';
@@ -21,6 +23,7 @@ import { toast } from '@/components/ui/toast';
 import { change } from '@/changes';
 import { CONVERSATIONS_SQL } from '@/inbox/queries';
 import type { Me } from '@/lib/businesses';
+import { setDuoForTests } from '@/lib/duo';
 
 import HfosPhone from '../../../../modules/hfos-phone';
 
@@ -37,6 +40,8 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   // The top bar's mark reads the screen it's on, so the question carries the record (M10 step 17).
   usePathname: () => '/',
+  // The Inbox opens a conversation beside its list on the iPhone Duo, and over it again once folded shut.
+  useIsFocused: () => true,
 }));
 jest.mock('@/components/shell/status-strip', () => ({ StatusStrip: () => null }));
 jest.mock('@/changes', () => {
@@ -287,6 +292,44 @@ describe('the list', () => {
     await fireEvent.press(screen.getByTestId('box-mine'));
     await fireEvent.press(screen.getByTestId('filter-unread'));
     expect(screen.getByTestId('inbox-empty')).toHaveTextContent(/Nothing unread/);
+  });
+
+  describe('on the iPhone Duo (5 Dec 2026)', () => {
+    let size: jest.SpyInstance | undefined;
+    afterEach(() => {
+      size?.mockRestore();
+      setDuoForTests(null);
+      jest.mocked(router.push).mockClear();
+    });
+
+    const held = (width: number, height: number) => {
+      size = jest
+        .spyOn(Dimensions, 'get')
+        .mockReturnValue({ width, height, scale: 3, fontScale: 1 });
+    };
+
+    it('opens the conversation beside the list on the inner screen, and marks it in the list', async () => {
+      setDuoForTests(true);
+      held(951, 669);
+      await render(wrap(<Inbox />));
+      expect(screen.getByTestId('inbox-pick-one')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('conversation-row-c-old'));
+      expect(router.push).not.toHaveBeenCalled();
+      expect(screen.getByTestId('conversation')).toBeTruthy();
+      expect(screen.queryByTestId('inbox-pick-one')).toBeNull();
+      expect(screen.getByTestId('conversation-row-c-old')).toHaveProp('accessibilityState', {
+        selected: true,
+      });
+    });
+
+    it('opens it over the list on the outer screen, as on any phone', async () => {
+      setDuoForTests(true);
+      held(466, 678);
+      await render(wrap(<Inbox />));
+      expect(screen.queryByTestId('inbox-pick-one')).toBeNull();
+      await fireEvent.press(screen.getByTestId('conversation-row-c-old'));
+      expect(router.push).toHaveBeenCalledWith(`/app/w/${LONE_STAR}/inbox/c-old`);
+    });
   });
 });
 

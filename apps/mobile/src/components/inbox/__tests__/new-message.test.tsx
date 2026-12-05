@@ -22,6 +22,7 @@ jest.mock('expo-router', () => ({
   router: { back: jest.fn(), replace: jest.fn(), push: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),
   usePathname: () => '/',
+  useIsFocused: () => true,
 }));
 jest.mock('@/components/shell/status-strip', () => ({ StatusStrip: () => null }));
 jest.mock('@/changes', () => ({ change: jest.fn(), changes: {}, newId: () => 'new-1' }));

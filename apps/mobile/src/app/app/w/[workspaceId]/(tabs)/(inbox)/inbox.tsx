@@ -23,9 +23,12 @@ import {
   type InboxShowKey,
   type InboxStatus,
 } from '@hfos/core';
-import { router, type Href } from 'expo-router';
+import { router, useIsFocused, type Href } from 'expo-router';
 import * as React from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { FlatList, Pressable, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ConversationPane } from '@/app/app/w/[workspaceId]/inbox/[conversationId]';
 
 import { hasCallingKit } from '@/calls/kit';
 import { useAiColors } from '@/components/drafts';
@@ -69,6 +72,7 @@ import {
   useTeammate,
   type InboxItem,
 } from '@/inbox/use-inbox';
+import { useTwoPanes } from '@/lib/duo';
 import { SearchEverythingRow } from '@/search/rows';
 
 /** An Inbox that can't draw shows why, and the other tabs still work. */
@@ -91,6 +95,9 @@ type Entry = InboxItem | { readonly kind: 'heading' | 'none' };
  * New message, in the top bar, texts or emails anyone, whether or not they've written before (2026-11-22), as the
  * web's does. Keypad beside it calls any number from the business number (app 1.0.1 and later, 30 Nov 2026). Neither
  * while viewing as a teammate, when nothing is changed.
+ *
+ * On the iPhone Duo's inner screen (src/lib/duo.ts) the conversation picked opens beside the list rather than over it,
+ * as the design board has it: held sideways the list ends at the fold. Folded shut, it opens over the list again.
  */
 export default function Inbox() {
   const { business, me, viewing } = useBusiness();
@@ -146,10 +153,27 @@ export default function Inbox() {
   const teammate = useTeammate();
   const now = useNow();
   const ai = useAiColors();
-  const open = React.useCallback(
+  const twoPanes = useTwoPanes();
+  // The conversation open beside the list, on the Duo's inner screen.
+  const [picked, setPicked] = React.useState<{ id: string; lanes?: string } | null>(null);
+  const push = React.useCallback(
     (id: string) => router.push(businessHref(business.id, `inbox/${id}`) as Href),
     [business.id],
   );
+  const open = React.useCallback(
+    (id: string) => (twoPanes ? setPicked({ id }) : push(id)),
+    [twoPanes, push],
+  );
+  // Folded shut with one open beside the list: it stays open, over the list, as on any phone.
+  const focused = useIsFocused();
+  const wasTwoPanes = React.useRef(twoPanes);
+  React.useEffect(() => {
+    if (wasTwoPanes.current && !twoPanes && picked && focused) {
+      push(picked.id);
+      setPicked(null);
+    }
+    wasTwoPanes.current = twoPanes;
+  }, [twoPanes, picked, focused, push]);
   const showTeammateBoxes = !!teammate || counts.needsPerson > 0 || counts.ai > 0;
   // Nothing to the address picked says so, with a way to put every address back, as the web does.
   const addressEmpty = !folderId && !!address && !q && !unread;
@@ -314,6 +338,7 @@ export default function Inbox() {
           now={now}
           onPress={open}
           onLongPress={canAct ? () => longPress(item.conversation) : undefined}
+          picked={twoPanes && picked?.id === item.conversation.id}
         />
       );
       if (!canAct) return row;
@@ -337,6 +362,8 @@ export default function Inbox() {
       longPress,
       status,
       q,
+      twoPanes,
+      picked,
     ],
   );
 
@@ -370,172 +397,196 @@ export default function Inbox() {
           : undefined
       }
     >
-      <View className="gap-3 border-b border-border bg-card px-3.5 pb-3 pt-3">
-        <Input
-          value={typed}
-          onChangeText={setTyped}
-          placeholder="Search conversations"
-          accessibilityLabel="Search conversations"
-          returnKeyType="search"
-          autoCorrect={false}
-          testID="inbox-search"
-          className="h-11"
-          trailing={
-            typed ? (
-              <Pressable
-                role="button"
-                accessibilityLabel="Clear"
-                onPress={() => setTyped('')}
-                hitSlop={8}
-                className="size-11 items-center justify-center"
-              >
-                <Icon as={X} className="size-4 text-text-3" />
-              </Pressable>
-            ) : (
-              <View className="size-11 items-center justify-center">
-                <Icon as={Search} className="size-[18px] text-text-3" />
+      <InboxPanes
+        twoPanes={twoPanes}
+        detail={
+          picked ? (
+            <ConversationPane
+              conversationId={picked.id}
+              lanes={picked.lanes}
+              onPick={(id, lanes) => setPicked({ id, lanes })}
+              onClose={() => setPicked(null)}
+            />
+          ) : (
+            <View className="flex-1 items-center justify-center gap-2 px-8" testID="inbox-pick-one">
+              <View className="size-12 items-center justify-center rounded-card bg-accent-soft">
+                <Icon as={InboxIcon} className="size-6 text-accent-text" />
+              </View>
+              <Text className="text-center text-[15px] leading-[21px] text-text-2">
+                Pick a conversation to read it here.
+              </Text>
+            </View>
+          )
+        }
+      >
+        <View className="gap-3 border-b border-border bg-card px-3.5 pb-3 pt-3">
+          <Input
+            value={typed}
+            onChangeText={setTyped}
+            placeholder="Search conversations"
+            accessibilityLabel="Search conversations"
+            returnKeyType="search"
+            autoCorrect={false}
+            testID="inbox-search"
+            className="h-11"
+            trailing={
+              typed ? (
+                <Pressable
+                  role="button"
+                  accessibilityLabel="Clear"
+                  onPress={() => setTyped('')}
+                  hitSlop={8}
+                  className="size-11 items-center justify-center"
+                >
+                  <Icon as={X} className="size-4 text-text-3" />
+                </Pressable>
+              ) : (
+                <View className="size-11 items-center justify-center">
+                  <Icon as={Search} className="size-[18px] text-text-3" />
+                </View>
+              )
+            }
+          />
+          <Segmented<'mine' | 'unassigned' | 'all'>
+            label="Whose conversations"
+            // Nothing picked while a folder is on screen: a folder lists everything in it, whoever has it.
+            value={(folderId ? '' : segmentBox) as typeof segmentBox}
+            onChange={pickBox}
+            options={[
+              { value: 'mine', label: boxLabel('mine', counts.open.mine), testID: 'box-mine' },
+              {
+                value: 'unassigned',
+                label: boxLabel('unassigned', counts.open.unassigned),
+                testID: 'box-unassigned',
+              },
+              { value: 'all', label: boxLabel('all', counts.open.all), testID: 'box-all' },
+            ]}
+          />
+          <View className="flex-row flex-wrap items-center gap-1.5">
+            <ShowPicker
+              value={show}
+              counts={{ other: counts.mail.other, spam: counts.mail.spam }}
+              onPick={pickShow}
+              folders={folders}
+              folderId={folderId}
+              onPickFolder={setFolderId}
+            />
+            {addresses.length > 1 || address ? (
+              <AddressPicker addresses={addresses} value={address} onPick={setAddress} />
+            ) : null}
+            <View className="flex-1" />
+            <FilterChip
+              label={unreadFilterLabel(unreadCount)}
+              on={unread}
+              onPress={() => setUnread(!unread)}
+              testID="filter-unread"
+            />
+            {showTeammateBoxes && counts.needsPerson > 0 ? (
+              <FilterChip
+                label={`${NEEDS_PERSON} · ${counts.needsPerson}`}
+                icon={<Icon as={UserRound} className="size-3.5 text-warning-text" />}
+                on={box === 'needs_person'}
+                onPress={() => setBox(box === 'needs_person' ? 'all' : 'needs_person')}
+                testID="box-needs_person"
+              />
+            ) : null}
+            {teammate ? (
+              <FilterChip
+                label={`${teammate.name} · ${counts.ai}`}
+                icon={<Sparkles size={14} color={ai.text} strokeWidth={1.5} />}
+                on={box === 'ai'}
+                onPress={() => setBox(box === 'ai' ? 'all' : 'ai')}
+                testID="box-ai"
+              />
+            ) : null}
+          </View>
+        </View>
+        {folderId ? (
+          <View
+            className="flex-row items-start gap-2.5 border-b border-border bg-card-2 px-3.5 py-2.5"
+            testID="inbox-folder-note"
+          >
+            <Text className="min-w-0 flex-1 text-[13px] leading-[19px] text-text-2">
+              {MAIL_FOLDER_WORDS.note(folder?.name ?? MAIL_FOLDER_WORDS.heading)}
+            </Text>
+            <Pressable
+              role="button"
+              onPress={() => setFolderId(null)}
+              hitSlop={10}
+              testID="inbox-folder-back"
+            >
+              <Text className="text-[13px] font-semibold text-accent-text">
+                {MAIL_FOLDER_WORDS.back}
+              </Text>
+            </Pressable>
+          </View>
+        ) : show === 'other' || show === 'spam' ? (
+          <View
+            className="flex-row items-start gap-2.5 border-b border-border bg-card-2 px-3.5 py-2.5"
+            testID="inbox-show-note"
+          >
+            <Text className="min-w-0 flex-1 text-[13px] leading-[19px] text-text-2">
+              {INBOX_SHOW_NOTES[show]}
+            </Text>
+            <Pressable
+              role="button"
+              onPress={() => pickShow(INBOX_STATUS_HOME)}
+              hitSlop={10}
+              testID="inbox-show-back"
+            >
+              <Text className="text-[13px] font-semibold text-accent-text">
+                {INBOX_SHOW_NOTES.back}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+        <FlatList
+          data={entries as Entry[]}
+          keyExtractor={(item) => ('conversation' in item ? item.conversation.id : item.kind)}
+          renderItem={renderItem}
+          extraData={picked?.id}
+          testID="conversation-list"
+          initialNumToRender={12}
+          windowSize={7}
+          maxToRenderPerBatch={12}
+          removeClippedSubviews
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentContainerClassName="pb-6"
+          ListFooterComponent={
+            <SearchEverythingRow
+              workspaceId={business.id}
+              q={q}
+              className="px-3.5"
+              testID="inbox-search-everything"
+            />
+          }
+          ListEmptyComponent={
+            loading ? null : (
+              <View className="items-center gap-2 px-8 py-12" testID="inbox-empty">
+                <View className="size-12 items-center justify-center rounded-card bg-accent-soft">
+                  <Icon as={InboxIcon} className="size-6 text-accent-text" />
+                </View>
+                <Text className="text-center text-[17px] font-semibold">{empty.title}</Text>
+                <Text className="text-center text-[14.5px] leading-[21px] text-text-2">
+                  {empty.body}
+                </Text>
+                {addressEmpty ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="mt-2"
+                    onPress={() => setAddress(null)}
+                    testID="inbox-address-show-all"
+                  >
+                    {ADDRESS_MENU_WORDS.showAll}
+                  </Button>
+                ) : null}
               </View>
             )
           }
         />
-        <Segmented<'mine' | 'unassigned' | 'all'>
-          label="Whose conversations"
-          // Nothing picked while a folder is on screen: a folder lists everything in it, whoever has it.
-          value={(folderId ? '' : segmentBox) as typeof segmentBox}
-          onChange={pickBox}
-          options={[
-            { value: 'mine', label: boxLabel('mine', counts.open.mine), testID: 'box-mine' },
-            {
-              value: 'unassigned',
-              label: boxLabel('unassigned', counts.open.unassigned),
-              testID: 'box-unassigned',
-            },
-            { value: 'all', label: boxLabel('all', counts.open.all), testID: 'box-all' },
-          ]}
-        />
-        <View className="flex-row flex-wrap items-center gap-1.5">
-          <ShowPicker
-            value={show}
-            counts={{ other: counts.mail.other, spam: counts.mail.spam }}
-            onPick={pickShow}
-            folders={folders}
-            folderId={folderId}
-            onPickFolder={setFolderId}
-          />
-          {addresses.length > 1 || address ? (
-            <AddressPicker addresses={addresses} value={address} onPick={setAddress} />
-          ) : null}
-          <View className="flex-1" />
-          <FilterChip
-            label={unreadFilterLabel(unreadCount)}
-            on={unread}
-            onPress={() => setUnread(!unread)}
-            testID="filter-unread"
-          />
-          {showTeammateBoxes && counts.needsPerson > 0 ? (
-            <FilterChip
-              label={`${NEEDS_PERSON} · ${counts.needsPerson}`}
-              icon={<Icon as={UserRound} className="size-3.5 text-warning-text" />}
-              on={box === 'needs_person'}
-              onPress={() => setBox(box === 'needs_person' ? 'all' : 'needs_person')}
-              testID="box-needs_person"
-            />
-          ) : null}
-          {teammate ? (
-            <FilterChip
-              label={`${teammate.name} · ${counts.ai}`}
-              icon={<Sparkles size={14} color={ai.text} strokeWidth={1.5} />}
-              on={box === 'ai'}
-              onPress={() => setBox(box === 'ai' ? 'all' : 'ai')}
-              testID="box-ai"
-            />
-          ) : null}
-        </View>
-      </View>
-      {folderId ? (
-        <View
-          className="flex-row items-start gap-2.5 border-b border-border bg-card-2 px-3.5 py-2.5"
-          testID="inbox-folder-note"
-        >
-          <Text className="min-w-0 flex-1 text-[13px] leading-[19px] text-text-2">
-            {MAIL_FOLDER_WORDS.note(folder?.name ?? MAIL_FOLDER_WORDS.heading)}
-          </Text>
-          <Pressable
-            role="button"
-            onPress={() => setFolderId(null)}
-            hitSlop={10}
-            testID="inbox-folder-back"
-          >
-            <Text className="text-[13px] font-semibold text-accent-text">
-              {MAIL_FOLDER_WORDS.back}
-            </Text>
-          </Pressable>
-        </View>
-      ) : show === 'other' || show === 'spam' ? (
-        <View
-          className="flex-row items-start gap-2.5 border-b border-border bg-card-2 px-3.5 py-2.5"
-          testID="inbox-show-note"
-        >
-          <Text className="min-w-0 flex-1 text-[13px] leading-[19px] text-text-2">
-            {INBOX_SHOW_NOTES[show]}
-          </Text>
-          <Pressable
-            role="button"
-            onPress={() => pickShow(INBOX_STATUS_HOME)}
-            hitSlop={10}
-            testID="inbox-show-back"
-          >
-            <Text className="text-[13px] font-semibold text-accent-text">
-              {INBOX_SHOW_NOTES.back}
-            </Text>
-          </Pressable>
-        </View>
-      ) : null}
-      <FlatList
-        data={entries as Entry[]}
-        keyExtractor={(item) => ('conversation' in item ? item.conversation.id : item.kind)}
-        renderItem={renderItem}
-        testID="conversation-list"
-        initialNumToRender={12}
-        windowSize={7}
-        maxToRenderPerBatch={12}
-        removeClippedSubviews
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerClassName="pb-6"
-        ListFooterComponent={
-          <SearchEverythingRow
-            workspaceId={business.id}
-            q={q}
-            className="px-3.5"
-            testID="inbox-search-everything"
-          />
-        }
-        ListEmptyComponent={
-          loading ? null : (
-            <View className="items-center gap-2 px-8 py-12" testID="inbox-empty">
-              <View className="size-12 items-center justify-center rounded-card bg-accent-soft">
-                <Icon as={InboxIcon} className="size-6 text-accent-text" />
-              </View>
-              <Text className="text-center text-[17px] font-semibold">{empty.title}</Text>
-              <Text className="text-center text-[14.5px] leading-[21px] text-text-2">
-                {empty.body}
-              </Text>
-              {addressEmpty ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="mt-2"
-                  onPress={() => setAddress(null)}
-                  testID="inbox-address-show-all"
-                >
-                  {ADDRESS_MENU_WORDS.showAll}
-                </Button>
-              ) : null}
-            </View>
-          )
-        }
-      />
+      </InboxPanes>
       {mayCompose ? (
         <NewMessageSheet open={composing} onClose={() => setComposing(false)} onOpened={open} />
       ) : null}
@@ -551,5 +602,33 @@ export default function Inbox() {
         />
       ) : null}
     </Screen>
+  );
+}
+
+/**
+ * The list alone, or the list and the conversation picked side by side (the Duo's inner screen). Held sideways the
+ * list ends at the fold, in the middle of the screen, so folding it a little never splits a conversation; upright
+ * it's a phone's list wide.
+ */
+function InboxPanes({
+  twoPanes,
+  detail,
+  children,
+}: {
+  twoPanes: boolean;
+  detail: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  if (!twoPanes) return <>{children}</>;
+  const listWidth = width > height ? Math.round(width / 2) - insets.left : 300;
+  return (
+    <View className="flex-1 flex-row">
+      <View style={{ width: listWidth }} className="border-r border-border">
+        {children}
+      </View>
+      <View className="min-w-0 flex-1">{detail}</View>
+    </View>
   );
 }

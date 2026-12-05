@@ -15,18 +15,16 @@ import { TabStack } from '../tab-stack';
  * phone's own everywhere.
  */
 
-jest.mock('../bell', () => {
-  const React = jest.requireActual<typeof import('react')>('react');
-  return {
-    ...jest.requireActual<object>('../bell'),
-    useBell: () => ({
-      count: 0,
-      label: 'Notifications',
-      show: jest.fn(),
-      sheet: React.createElement(React.Fragment),
-    }),
-  };
-});
+// The bell's own copy queries are the bell's tests' business (bell.test.tsx).
+jest.mock('../bell', () => ({
+  ...jest.requireActual<object>('../bell'),
+  useBell: () => ({
+    count: 0,
+    label: 'Notifications',
+    show: jest.fn(),
+    sheet: null,
+  }),
+}));
 
 const size = (width: number, height: number) =>
   jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height, scale: 3, fontScale: 1 });

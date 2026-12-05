@@ -1,7 +1,7 @@
 import { pipelineSummary, PIPELINE_WORDS, type LeadCard } from '@hfos/core';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import * as React from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, View } from 'react-native';
 
 import { ChevronDown } from '@/components/icons';
 import { LeadCardView, StageChips, StageEmpty, StageTotals } from '@/components/pipeline/bits';
@@ -11,6 +11,7 @@ import { Icon } from '@/components/ui/icon';
 import { Sheet } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { useNow } from '@/inbox/use-inbox';
+import { useTwoPanes } from '@/lib/duo';
 import { useBoard } from '@/pipeline/use-pipeline';
 
 /** A Pipeline that can't draw shows why, and the other tabs still work. */
@@ -20,6 +21,9 @@ export { ScreenError as ErrorBoundary } from '@/components/shell/screen-error';
  * The Pipeline tab. A board can't fit a phone, so it is one stage at a time with chips along the top that say how many
  * leads each holds (the canvas). Everything is read from the phone's copy, and the list is virtualized so the largest
  * business stays smooth.
+ *
+ * The iPhone Duo's inner screen fits a board (src/lib/duo.ts): every stage is a column, side by side, as on the web,
+ * four across and the rest a swipe away.
  */
 export default function Pipeline() {
   const { business } = useBusiness();
@@ -29,6 +33,7 @@ export default function Pipeline() {
   const [stageId, setStageId] = React.useState<string | null>(null);
   const [picking, setPicking] = React.useState(false);
   const now = useNow(60_000);
+  const board4 = useTwoPanes();
 
   // The first open stage, until someone picks another; a new pipeline starts at its own first stage.
   const stages = board.stages;
@@ -67,36 +72,44 @@ export default function Pipeline() {
             </Pressable>
           ) : null}
         </View>
-        <StageChips
-          stages={stages.map((s) => ({ id: s.id, name: s.name, count: s.count }))}
-          stageId={current?.id ?? null}
-          onChange={setStageId}
-        />
-        {current ? <StageTotals count={current.count} valueCents={current.valueCents} /> : null}
+        {board4 ? null : (
+          <>
+            <StageChips
+              stages={stages.map((s) => ({ id: s.id, name: s.name, count: s.count }))}
+              stageId={current?.id ?? null}
+              onChange={setStageId}
+            />
+            {current ? <StageTotals count={current.count} valueCents={current.valueCents} /> : null}
+          </>
+        )}
       </View>
 
-      <FlatList
-        data={current ? [...current.leads] : []}
-        keyExtractor={(lead) => lead.id}
-        renderItem={renderItem}
-        contentContainerClassName="gap-2.5 p-3 pb-8"
-        initialNumToRender={10}
-        windowSize={7}
-        keyboardShouldPersistTaps="handled"
-        testID="pipeline-list"
-        ListEmptyComponent={
-          board.loading ? null : current ? (
-            <StageEmpty name={current.name} />
-          ) : (
-            <View className="items-center gap-1 py-10" testID="pipeline-empty">
-              <Text className="text-[15px] font-semibold">{PIPELINE_WORDS.noLeadsTitle}</Text>
-              <Text className="px-6 text-center text-[13px] text-text-2">
-                {PIPELINE_WORDS.noLeadsBody}
-              </Text>
-            </View>
-          )
-        }
-      />
+      {board4 && stages.length ? (
+        <Board stages={stages} renderItem={renderItem} />
+      ) : (
+        <FlatList
+          data={current ? [...current.leads] : []}
+          keyExtractor={(lead) => lead.id}
+          renderItem={renderItem}
+          contentContainerClassName="gap-2.5 p-3 pb-8"
+          initialNumToRender={10}
+          windowSize={7}
+          keyboardShouldPersistTaps="handled"
+          testID="pipeline-list"
+          ListEmptyComponent={
+            board.loading ? null : current ? (
+              <StageEmpty name={current.name} />
+            ) : (
+              <View className="items-center gap-1 py-10" testID="pipeline-empty">
+                <Text className="text-[15px] font-semibold">{PIPELINE_WORDS.noLeadsTitle}</Text>
+                <Text className="px-6 text-center text-[13px] text-text-2">
+                  {PIPELINE_WORDS.noLeadsBody}
+                </Text>
+              </View>
+            )
+          }
+        />
+      )}
 
       <Sheet
         open={picking}
@@ -123,5 +136,59 @@ export default function Pipeline() {
         </View>
       </Sheet>
     </Screen>
+  );
+}
+
+type Stage = ReturnType<typeof useBoard>['stages'][number];
+
+/** The widest board shows four stages across; a column is never narrower than a lead's card reads well at. */
+const ACROSS = 4;
+const MIN_COLUMN = 220;
+
+/** Every stage as a column, side by side (the Duo's inner screen): its name, count and value, then its leads. */
+function Board({
+  stages,
+  renderItem,
+}: {
+  stages: readonly Stage[];
+  renderItem: ({ item }: { item: LeadCard }) => React.ReactElement;
+}) {
+  const [width, setWidth] = React.useState(0);
+  const column = Math.max(MIN_COLUMN, (width - 12) / Math.min(stages.length, ACROSS) - 12);
+  return (
+    <ScrollView
+      horizontal
+      className="flex-1"
+      contentContainerClassName="gap-3 p-3"
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      testID="pipeline-board"
+    >
+      {width
+        ? stages.map((stage) => (
+            <View
+              key={stage.id}
+              style={{ width: column }}
+              className="gap-2"
+              testID={`pipeline-column-${stage.id}`}
+            >
+              <View className="gap-0.5 px-1">
+                <Text numberOfLines={1} className="text-[15px] font-semibold">
+                  {`${stage.name} · ${stage.count}`}
+                </Text>
+                <StageTotals count={stage.count} valueCents={stage.valueCents} />
+              </View>
+              <FlatList
+                data={[...stage.leads]}
+                keyExtractor={(lead) => lead.id}
+                renderItem={renderItem}
+                contentContainerClassName="gap-2.5 pb-8"
+                initialNumToRender={6}
+                windowSize={5}
+                ListEmptyComponent={<StageEmpty name={stage.name} />}
+              />
+            </View>
+          ))
+        : null}
+    </ScrollView>
   );
 }

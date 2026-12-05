@@ -33,6 +33,11 @@ type ScreenProps = {
   testID?: string;
   /** The scrolling content, for a screen that scrolls to a row (settings search's flash). */
   scrollRef?: React.Ref<ScrollView>;
+  /**
+   * Drawn in a pane of another screen (a conversation beside the Inbox's list on the iPhone Duo): its own top bar,
+   * without room for the time above it, and none of the strips, which the screen around it shows already.
+   */
+  embedded?: boolean;
 };
 
 /**
@@ -46,6 +51,7 @@ type ScreenProps = {
  */
 export function Screen(props: ScreenProps) {
   const place = React.useContext(TabPlace);
+  if (props.embedded) return <PaneScreen {...props} />;
   if (!place || !isDuo()) return <PhoneScreen {...props} />;
   if ((props.leading ?? 'business') !== 'business') return <PhoneScreen {...props} inDuoTab />;
   return <DuoTabScreen {...props} first={place.first} />;
@@ -95,6 +101,25 @@ function PhoneScreen({ inDuoTab = false, ...props }: ScreenProps & { inDuoTab?: 
       ) : (
         content
       )}
+    </Frame>
+  );
+}
+
+function PaneScreen(props: ScreenProps) {
+  return (
+    <Frame testID={props.testID}>
+      <AppBar
+        title={props.title}
+        subtitle={props.subtitle}
+        leading={props.leading}
+        back={props.back}
+        actions={props.actions}
+        trailing={props.trailing}
+        ask={props.ask}
+        search={props.search}
+        inset={false}
+      />
+      <Body {...props} />
     </Frame>
   );
 }

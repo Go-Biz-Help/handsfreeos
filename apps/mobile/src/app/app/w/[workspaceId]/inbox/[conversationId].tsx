@@ -51,7 +51,7 @@ import {
 import { useQuery } from '@powersync/react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import * as React from 'react';
-import { FlatList, Platform, Pressable, View } from 'react-native';
+import { Dimensions, FlatList, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { askHref } from '@/assistant/page-record';
@@ -144,28 +144,79 @@ const RING_MS = 4_000;
  * draft waiting for an OK, and the composer. Everything reads from the phone's copy and works with no signal, but Call.
  */
 export default function Conversation() {
-  const { conversationId, lanes } = useLocalSearchParams<{
-    conversationId: string;
-    lanes?: string;
-  }>();
-  // Switching lines lands on this same screen with another thread: what is typed, open or asked belongs to the one left.
-  return <Thread key={`${conversationId}:${lanes ?? ''}`} />;
-}
-
-function Thread() {
   const params = useLocalSearchParams<{
     conversationId: string;
     edit?: string;
     draft?: string;
-    /** "all": every line of the customer's woven into one timeline, to read (0089). */
     lanes?: string;
-    /** A search result's message (`?message=&at=`), rung once it's in the copy. */
     message?: string;
   }>();
-  const conversationId = params.conversationId;
+  // Switching lines lands on this same screen with another thread: what is typed, open or asked belongs to the one left.
+  return <Thread key={`${params.conversationId}:${params.lanes ?? ''}`} {...params} pane={null} />;
+}
+
+/**
+ * The conversation beside the list, on the iPhone Duo's inner screen (the Inbox tab, src/lib/duo.ts). The same
+ * screen, but picking another line or leaving it (archived, moved, done) changes what's picked in the Inbox rather
+ * than where the app is.
+ */
+export function ConversationPane({
+  conversationId,
+  lanes,
+  onPick,
+  onClose,
+}: {
+  conversationId: string;
+  lanes?: string;
+  onPick: (id: string, lanes?: string) => void;
+  onClose: () => void;
+}) {
+  const view = React.useRef<View>(null);
+  // How far the pane stops above the bottom of the screen (Apple's tab bar, the home bar): the keyboard covers that.
+  const [below, setBelow] = React.useState(0);
+  const measure = () =>
+    view.current?.measureInWindow((_x, y, _width, height) =>
+      setBelow(Math.max(0, Dimensions.get('window').height - (y + height))),
+    );
+  return (
+    <View ref={view} className="flex-1" onLayout={measure}>
+      <Thread
+        key={`${conversationId}:${lanes ?? ''}`}
+        conversationId={conversationId}
+        lanes={lanes}
+        pane={{ onPick, onClose, below }}
+      />
+    </View>
+  );
+}
+
+function Thread({
+  conversationId,
+  edit,
+  draft,
+  lanes: lanesAsked,
+  message,
+  pane,
+}: {
+  conversationId: string;
+  edit?: string;
+  draft?: string;
+  /** "all": every line of the customer's woven into one timeline, to read (0089). */
+  lanes?: string;
+  /** A search result's message (`?message=&at=`), rung once it's in the copy. */
+  message?: string;
+  /** Beside the Inbox's list (ConversationPane), or null for the screen of its own. */
+  pane: {
+    onPick: (id: string, lanes?: string) => void;
+    onClose: () => void;
+    below: number;
+  } | null;
+}) {
   const { business, me, userId } = useBusiness();
   const insets = useSafeAreaInsets();
-  const keyboard = useKeyboardHeight();
+  // In a pane its bottom is already above the home bar and Apple's tab bar, and the keyboard rises over that first.
+  const keyboard = Math.max(0, useKeyboardHeight() - (pane?.below ?? 0));
+  const bottomInset = pane ? 0 : insets.bottom;
   const { online } = useNetwork();
   // Deleting for good (the Deleted bin, 20261027000400): owners, with signal.
   const canDelete = holds(useGrants(), 'records.delete');
@@ -177,7 +228,7 @@ function Thread() {
   const person = data?.person ?? null;
   const lanes = useLanes(c);
   // Down to one line (the other archived, say) there is nothing to weave, and no switcher to pick a line from.
-  const all = params.lanes === 'all' && lanes.length !== 1;
+  const all = lanesAsked === 'all' && lanes.length !== 1;
   const thread = useThread(
     conversationId,
     c?.person?.id ?? null,
@@ -323,9 +374,7 @@ function Thread() {
   }, [c, actions]);
 
   // Edit, from "Still send?" or the quiet-hours question (here or on Changes on this phone): the words back in the box.
-  const { data: editRows } = useQuery<OutboxRow>('SELECT * FROM outbox WHERE id = ?', [
-    params.edit ?? '',
-  ]);
+  const { data: editRows } = useQuery<OutboxRow>('SELECT * FROM outbox WHERE id = ?', [edit ?? '']);
   const editFrom = editRows[0];
   React.useEffect(() => {
     if (editFrom) startEdit(editFrom);
@@ -335,10 +384,10 @@ function Thread() {
   // A draft the Assistant wrote, opened here with Edit (M10 step 17): the words go in the box, to send or change.
   const draftOnce = React.useRef(false);
   React.useEffect(() => {
-    if (draftOnce.current || !params.draft) return;
+    if (draftOnce.current || !draft) return;
     draftOnce.current = true;
-    setBody(params.draft);
-  }, [params.draft]);
+    setBody(draft);
+  }, [draft]);
 
   // A half-written reply (1 Dec 2026): what's typed stays while they look at another conversation, and is back in the
   // box when they return (kept while the app is open, `inbox/drafts.ts`). A waiting reply being changed isn't one.
@@ -346,7 +395,7 @@ function Thread() {
   React.useEffect(() => {
     if (keptRead.current) return;
     keptRead.current = true;
-    if (params.draft) return;
+    if (draft) return;
     const kept = readPhoneDraft(myUserId, business.id, conversationId);
     if (!kept) return;
     setBody(kept.text);
@@ -438,16 +487,16 @@ function Thread() {
   const [ringed, setRinged] = React.useState<string | null>(null);
   const ringOnce = React.useRef(false);
   React.useEffect(() => {
-    if (ringOnce.current || !params.message) return;
-    const index = entries.findIndex((r) => r.kind === 'item' && r.item.id === params.message);
+    if (ringOnce.current || !message) return;
+    const index = entries.findIndex((r) => r.kind === 'item' && r.item.id === message);
     if (index < 0) return;
     ringOnce.current = true;
-    setRinged(params.message);
+    setRinged(message);
     setTimeout(
       () => listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true }),
       50,
     );
-  }, [params.message, entries]);
+  }, [message, entries]);
   React.useEffect(() => {
     if (!ringed) return;
     const t = setTimeout(() => setRinged(null), RING_MS);
@@ -458,8 +507,9 @@ function Thread() {
     return (
       <Screen
         title={loading ? '' : 'Conversation'}
-        leading="back"
+        leading={pane ? 'none' : 'back'}
         back={businessHref(business.id, 'inbox')}
+        embedded={!!pane}
         testID="conversation"
       >
         {loading ? null : (
@@ -890,7 +940,8 @@ function Thread() {
   };
 
   const backToList = () => {
-    if (router.canGoBack()) router.back();
+    if (pane) pane.onClose();
+    else if (router.canGoBack()) router.back();
     else router.replace(businessHref(business.id, 'inbox') as Href);
   };
 
@@ -1018,10 +1069,11 @@ function Thread() {
     <Screen
       title={rowName(c)}
       subtitle={all ? ALL_LINES_WORDS.label : threadChannelLine(c, person, { compact: true })}
-      leading="back"
+      leading={pane ? 'none' : 'back'}
       back={businessHref(business.id, 'inbox')}
       ask={false}
       scroll={false}
+      embedded={!!pane}
       testID="conversation"
       trailing={
         <View className="flex-row items-center">
@@ -1068,9 +1120,17 @@ function Thread() {
           lanes={lanes}
           currentId={conversationId}
           all={all}
-          onPick={(id) => router.replace(businessHref(business.id, `inbox/${id}`) as Href)}
+          onPick={(id) =>
+            pane
+              ? pane.onPick(id)
+              : router.replace(businessHref(business.id, `inbox/${id}`) as Href)
+          }
           onAll={() =>
-            router.replace(businessHref(business.id, `inbox/${conversationId}?lanes=all`) as Href)
+            pane
+              ? pane.onPick(conversationId, 'all')
+              : router.replace(
+                  businessHref(business.id, `inbox/${conversationId}?lanes=all`) as Href,
+                )
           }
         />
         <HandlingBanner
@@ -1129,14 +1189,14 @@ function Thread() {
            * place, as on the web. A greyed-out box would leave somebody typing into something that won't send.
            */
           <View
-            style={{ paddingBottom: insets.bottom }}
+            style={{ paddingBottom: bottomInset }}
             className="border-t border-border bg-card px-4 py-3"
             testID="composer-all-lines"
           >
             <Text className="text-center text-[13.5px] text-text-2">{ALL_LINES_WORDS.note}</Text>
           </View>
         ) : (
-          <View style={{ paddingBottom: keyboard ? 0 : insets.bottom }} className="bg-card">
+          <View style={{ paddingBottom: keyboard ? 0 : bottomInset }} className="bg-card">
             <Composer
               userId={userId}
               mode={current}

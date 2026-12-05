@@ -66,6 +66,7 @@ export function AppBar({
   trailing,
   ask = true,
   search,
+  inset = true,
   testID,
 }: {
   title?: string;
@@ -79,6 +80,8 @@ export function AppBar({
   ask?: boolean;
   /** Search everything's button: on by default where the business mark leads. */
   search?: boolean;
+  /** Room for the time and signal above it: not in a pane of another screen, which has it already. */
+  inset?: boolean;
   testID?: string;
 }) {
   const insets = useSafeAreaInsets();
@@ -92,7 +95,7 @@ export function AppBar({
   return (
     <View
       className="border-b border-border bg-card"
-      style={{ paddingTop: insets.top }}
+      style={{ paddingTop: inset ? insets.top : 0 }}
       testID={testID}
     >
       <View
