@@ -72,17 +72,9 @@ export default function Ideas() {
       back={businessHref(business.id, 'more')}
       scroll={false}
       testID="ideas"
-      trailing={
-        <Pressable
-          role="button"
-          accessibilityLabel={IDEAS_WORDS.share}
-          onPress={share}
-          testID="share-idea"
-          className="size-11 items-center justify-center rounded-full active:bg-card-2"
-        >
-          <Icon as={Plus} className="size-[22px] text-accent" />
-        </Pressable>
-      }
+      actions={[
+        { label: IDEAS_WORDS.share, icon: Plus, sf: 'plus', onPress: share, testID: 'share-idea' },
+      ]}
     >
       <View className="gap-3 border-b border-border bg-card px-3.5 pb-3 pt-3">
         <IdeasTabs current="ideas" />

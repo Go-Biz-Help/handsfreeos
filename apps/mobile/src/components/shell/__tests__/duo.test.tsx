@@ -10,9 +10,10 @@ import { TabStack } from '../tab-stack';
 
 /**
  * The iPhone Duo (owner's ask, 5 Dec 2026): Apple's tab bar and top-bar buttons go in the column down the right edge,
- * which only Apple's own bars can do. So on the Duo a tab's first screen hands its title and buttons to Apple's top
- * bar instead of drawing the phone's, and the screens pushed over it keep the phone's own. Every other phone keeps the
- * phone's own everywhere.
+ * which only Apple's own bars can do. So on the Duo every screen in a tab hands its title and buttons to Apple's top
+ * bar instead of drawing the phone's, and Back on a screen pushed over the first is Apple's own too (owner, after the
+ * first test build: "its not putting the buttons in the side menu area"). Every other phone keeps the phone's own
+ * everywhere.
  */
 
 // The bell's own copy queries are the bell's tests' business (bell.test.tsx).
@@ -100,12 +101,23 @@ async function mount() {
   );
 }
 
-it('on the Duo, gives a tab’s first screen Apple’s top bar, and keeps the phone’s on a screen pushed over it', async () => {
+it('on the Duo, gives every screen of a tab Apple’s top bar, the first and those pushed over it', async () => {
   setDuoForTests(true);
   await mount();
   expect(screen.getByText('Home page')).toBeOnTheScreen();
   expect(screen.queryByTestId('app-bar-title')).toBeNull();
 
+  await act(async () => {
+    router.push('/lead');
+  });
+  expect(await screen.findByText('Lead page')).toBeOnTheScreen();
+  expect(screen.queryByTestId('back')).toBeNull();
+  expect(screen.queryByTestId('app-bar-title')).toBeNull();
+});
+
+it('on every other phone, keeps the phone’s own Back on a screen pushed over the first', async () => {
+  setDuoForTests(false);
+  await mount();
   await act(async () => {
     router.push('/lead');
   });

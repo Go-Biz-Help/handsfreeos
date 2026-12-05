@@ -9,6 +9,7 @@ import { View } from 'react-native';
 
 import { LockGate } from '@/components/lock/lock-gate';
 import { TestUnlockPrompt } from '@/components/lock/test-unlock-prompt';
+import { DuoTopRoom } from '@/components/shell/duo-top-room';
 import { Text } from '@/components/ui/text';
 import { Toaster } from '@/components/ui/toast';
 import { useScreenTracking } from '@/lib/analytics';
@@ -44,33 +45,35 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={NAV_THEME[theme]}>
-      <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
-      <LockGate>
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: colors[theme].bg, ...sides },
-          }}
-        >
-          <Stack.Screen name="index" />
-          <Stack.Protected guard={!signedIn}>
-            <Stack.Screen name="(auth)" />
-          </Stack.Protected>
-          <Stack.Protected guard={signedIn}>
-            {/* Keeps clear of the iPhone Duo's column itself (src/lib/duo.ts): its tabs reach the edge. */}
-            <Stack.Screen
-              name="app"
-              options={{ contentStyle: { backgroundColor: colors[theme].bg } }}
-            />
-          </Stack.Protected>
-          <Stack.Protected guard={testToolsEnabled}>
-            <Stack.Screen name="self-test" options={{ headerShown: true, title: 'Self-test' }} />
-          </Stack.Protected>
-        </Stack>
-      </LockGate>
-      <Toaster />
-      <PortalHost />
-      {config.e2e ? <TestUnlockPrompt /> : null}
+      <DuoTopRoom>
+        <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+        <LockGate>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors[theme].bg, ...sides },
+            }}
+          >
+            <Stack.Screen name="index" />
+            <Stack.Protected guard={!signedIn}>
+              <Stack.Screen name="(auth)" />
+            </Stack.Protected>
+            <Stack.Protected guard={signedIn}>
+              {/* Keeps clear of the iPhone Duo's column itself (src/lib/duo.ts): its tabs reach the edge. */}
+              <Stack.Screen
+                name="app"
+                options={{ contentStyle: { backgroundColor: colors[theme].bg } }}
+              />
+            </Stack.Protected>
+            <Stack.Protected guard={testToolsEnabled}>
+              <Stack.Screen name="self-test" options={{ headerShown: true, title: 'Self-test' }} />
+            </Stack.Protected>
+          </Stack>
+        </LockGate>
+        <Toaster />
+        <PortalHost />
+        {config.e2e ? <TestUnlockPrompt /> : null}
+      </DuoTopRoom>
     </ThemeProvider>
   );
 }

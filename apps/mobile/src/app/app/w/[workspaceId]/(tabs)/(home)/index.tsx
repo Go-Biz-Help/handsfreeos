@@ -27,6 +27,7 @@ import { LetHandleSheet } from '@/components/home/let-handle-sheet';
 import { WaitingChanges } from '@/components/home/waiting-changes';
 import { useBusiness } from '@/components/shell/business-context';
 import { Screen } from '@/components/shell/screen';
+import { SplitPanes } from '@/components/shell/split-panes';
 import { Card } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
 import { useSession } from '@/lib/auth';
@@ -309,7 +310,8 @@ export default function Home() {
 
 /**
  * Home's list alone, or with Today beside it on the iPhone Duo's inner screen (src/lib/duo.ts), as the design board
- * has it: held sideways the list ends at the fold and Today fills the right; upright Today sits above the list.
+ * has it: held sideways the list starts by ending at the fold and Today fills the right; upright Today starts above the
+ * list. The line between them drags either way (src/components/shell/split-panes.tsx).
  */
 function HomePanes({ twoPanes, children }: { twoPanes: boolean; children: React.ReactNode }) {
   const { width, height } = useWindowDimensions();
@@ -317,24 +319,27 @@ function HomePanes({ twoPanes, children }: { twoPanes: boolean; children: React.
   if (!twoPanes) return <>{children}</>;
   if (width > height)
     return (
-      <View className="flex-1 flex-row">
-        <View
-          style={{ width: Math.round(width / 2) - insets.left }}
-          className="border-r border-border"
-        >
-          {children}
-        </View>
-        <View className="min-w-0 flex-1">
-          <TodayPane />
-        </View>
-      </View>
+      <SplitPanes
+        name="home-sideways"
+        direction="row"
+        initial={Math.round(width / 2) - insets.left}
+        min={280}
+        label="Resize Home and Today"
+        testID="home-panes"
+        first={children}
+        second={<TodayPane />}
+      />
     );
   return (
-    <View className="flex-1">
-      <View style={{ height: Math.round(height * 0.4) }} className="border-b border-border">
-        <TodayPane />
-      </View>
-      <View className="flex-1">{children}</View>
-    </View>
+    <SplitPanes
+      name="home-upright"
+      direction="column"
+      initial={Math.round(height * 0.4)}
+      min={180}
+      label="Resize Today and Home"
+      testID="home-panes"
+      first={<TodayPane />}
+      second={children}
+    />
   );
 }

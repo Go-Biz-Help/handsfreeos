@@ -1,9 +1,9 @@
 {
   "area": "customers",
   "title": "Contacts: people, companies, a business's own kinds of records, leads, imports and files",
-  "checkedOn": "2026-12-04",
+  "checkedOn": "2026-12-05",
   "files": {
-    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/customers.tsx": "b86a46e367a4",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/customers.tsx": "23ec6c57a2ea",
     "apps/mobile/src/app/app/w/[workspaceId]/customers/companies/[companyId].tsx": "9f6719cf7e7b",
     "apps/mobile/src/app/app/w/[workspaceId]/customers/in-hands.tsx": "ecddb33d0d39",
     "apps/mobile/src/app/app/w/[workspaceId]/customers/new.tsx": "4a5e40850aa9",

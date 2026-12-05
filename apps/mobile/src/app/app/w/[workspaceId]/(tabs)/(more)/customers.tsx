@@ -111,19 +111,21 @@ export default function Customers() {
       leading="back"
       testID="customers"
       scroll={false}
-      trailing={
-        mayAdd ? (
-          <Pressable
-            role="button"
-            accessibilityLabel={ADD_CONTACT_WORDS.button}
-            accessibilityState={{ busy: picking }}
-            onPress={() => setAdding(true)}
-            testID="customers-add"
-            className="size-11 items-center justify-center rounded-full active:bg-card-2"
-          >
-            <Icon as={UserPlus} className="size-[22px] text-accent" />
-          </Pressable>
-        ) : undefined
+      actions={
+        mayAdd
+          ? [
+              {
+                label: ADD_CONTACT_WORDS.button,
+                icon: UserPlus,
+                sf: 'person.badge.plus',
+                // Not again while the phone's contacts are still open from the last one.
+                onPress: () => {
+                  if (!picking) setAdding(true);
+                },
+                testID: 'customers-add',
+              },
+            ]
+          : undefined
       }
     >
       <View className="gap-3 border-b border-border bg-card px-3.5 pb-3 pt-3">

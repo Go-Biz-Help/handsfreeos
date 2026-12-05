@@ -45,30 +45,25 @@ type ScreenProps = {
  * the page colour. Scrolls unless `scroll={false}`. It tells the strip when a finger is on the screen, so the strip
  * opens and closes only once the finger lifts.
  *
- * On the iPhone Duo (src/lib/duo.ts) a tab's first screen shows Apple's top bar instead (./duo-header.tsx), and every
- * screen in a tab keeps clear of Apple's tab bar, wherever iOS has put it, and of the column down the right edge.
- * Screens outside the tabs are kept clear of the column by the stack they're in.
+ * On the iPhone Duo (src/lib/duo.ts) every screen in a tab shows Apple's top bar instead (./duo-header.tsx), so iOS
+ * can put Back and the buttons in the column down the edge, and keeps clear of Apple's tab bar, wherever iOS has put
+ * it, and of that column. Screens outside the tabs are kept clear of the column by the stack they're in.
  */
 export function Screen(props: ScreenProps) {
   const place = React.useContext(TabPlace);
   if (props.embedded) return <PaneScreen {...props} />;
   if (!place || !isDuo()) return <PhoneScreen {...props} />;
-  if ((props.leading ?? 'business') !== 'business') return <PhoneScreen {...props} inDuoTab />;
   return <DuoTabScreen {...props} first={place.first} />;
 }
 
-/** The business mark leads on the Duo, in a tab: Apple's top bar if it's the tab's first screen. */
+/** In a tab on the Duo: Apple's top bar, with the business switcher on the tab's first screen and Back after it. */
 function DuoTabScreen({ first, ...props }: ScreenProps & { first: string }) {
   const route = useRoute();
-  if (route.name !== first) return <PhoneScreen {...props} inDuoTab />;
-  return <DuoFirstScreen {...props} />;
-}
-
-function DuoFirstScreen(props: ScreenProps) {
-  const sheet = useDuoHeader(props);
+  const sheet = useDuoHeader({ ...props, first: route.name === first });
   return (
     <Frame testID={props.testID}>
-      <SafeAreaView edges={{ top: true, left: true, right: true, bottom: true }}>
+      {/* The stack keeps the content below Apple's top bar itself. */}
+      <SafeAreaView edges={{ left: true, right: true, bottom: true }}>
         <Strips />
         <Body {...props} />
       </SafeAreaView>
@@ -77,9 +72,9 @@ function DuoFirstScreen(props: ScreenProps) {
   );
 }
 
-function PhoneScreen({ inDuoTab = false, ...props }: ScreenProps & { inDuoTab?: boolean }) {
-  const content = (
-    <>
+function PhoneScreen(props: ScreenProps) {
+  return (
+    <Frame testID={props.testID}>
       <AppBar
         title={props.title}
         subtitle={props.subtitle}
@@ -92,15 +87,6 @@ function PhoneScreen({ inDuoTab = false, ...props }: ScreenProps & { inDuoTab?: 
       />
       <Strips />
       <Body {...props} />
-    </>
-  );
-  return (
-    <Frame testID={props.testID}>
-      {inDuoTab ? (
-        <SafeAreaView edges={{ left: true, right: true, bottom: true }}>{content}</SafeAreaView>
-      ) : (
-        content
-      )}
     </Frame>
   );
 }

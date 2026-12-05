@@ -42,6 +42,20 @@ export function useTwoPanes(): boolean {
 }
 
 /**
+ * Room above what the app draws at the top on the Duo when the time and signal aren't there: on the outer screen and
+ * the inner one held sideways they're in the column at the edge, the top's safe area is 0, and a bar drawn from the
+ * very top sits against the screen's rounded edge. Apple's own top bar leaves about this much above its buttons there,
+ * so the app's bars line up with it (owner, after the first test build: "the padding at the top of the page on some
+ * pages is too small").
+ */
+export const DUO_TOP_ROOM = 20;
+
+/** The top of the safe area as the app's own bars use it: on the Duo at least `DUO_TOP_ROOM`. */
+export function duoTop(top: number): number {
+  return isDuo() ? Math.max(top, DUO_TOP_ROOM) : top;
+}
+
+/**
  * On the Duo, room at the sides for what iOS keeps there: the column down the right edge (the time, the signal and
  * Apple's bars) on the outer screen and the inner one held sideways. For a stack's screens that aren't in the tabs,
  * and for what the app draws over everything. Elsewhere nothing: the sides of other iPhones are clear.

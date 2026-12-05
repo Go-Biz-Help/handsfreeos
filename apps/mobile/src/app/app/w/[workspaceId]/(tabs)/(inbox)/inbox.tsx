@@ -59,6 +59,7 @@ import { NewMessageSheet } from '@/components/inbox/new-message-sheet';
 import { ShowPicker } from '@/components/inbox/show-picker';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
 import { Screen } from '@/components/shell/screen';
+import { SplitPanes } from '@/components/shell/split-panes';
 import { FilterChip } from '@/components/ui/filter-chip';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
@@ -607,8 +608,8 @@ export default function Inbox() {
 
 /**
  * The list alone, or the list and the conversation picked side by side (the Duo's inner screen). Held sideways the
- * list ends at the fold, in the middle of the screen, so folding it a little never splits a conversation; upright
- * it's a phone's list wide.
+ * list starts by ending at the fold, in the middle of the screen, so folding it a little never splits a conversation;
+ * upright it starts a phone's list wide. The line between them drags either way (./split-panes.tsx).
  */
 function InboxPanes({
   twoPanes,
@@ -622,13 +623,17 @@ function InboxPanes({
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   if (!twoPanes) return <>{children}</>;
-  const listWidth = width > height ? Math.round(width / 2) - insets.left : 300;
+  const sideways = width > height;
   return (
-    <View className="flex-1 flex-row">
-      <View style={{ width: listWidth }} className="border-r border-border">
-        {children}
-      </View>
-      <View className="min-w-0 flex-1">{detail}</View>
-    </View>
+    <SplitPanes
+      name={sideways ? 'inbox-sideways' : 'inbox-upright'}
+      direction="row"
+      initial={sideways ? Math.round(width / 2) - insets.left : 300}
+      min={260}
+      label="Resize the list and the conversation"
+      testID="inbox-panes"
+      first={children}
+      second={detail}
+    />
   );
 }

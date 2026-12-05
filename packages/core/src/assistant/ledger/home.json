@@ -4,7 +4,7 @@
   "checkedOn": "2026-12-05",
   "files": {
     "apps/mobile/src/app/app/announcements/[broadcastId].tsx": "141bd2022a9e",
-    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(home)/index.tsx": "562d87c500aa",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(home)/index.tsx": "8988c6f448ad",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/get-help.tsx": "a1fa8bee58ff",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/view-as.tsx": "242f970f8798",
     "apps/mobile/src/app/app/w/[workspaceId]/ask.tsx": "ec9a588d56b7",
@@ -2888,6 +2888,13 @@
       "file": "apps/mobile/src/components/home/today-pane.tsx:113",
       "covered": "yes",
       "by": "list_tasks → personId, company, lead and record ids"
+    },
+    {
+      "path": "Home (phone, iPhone Duo inner screen) → drag the line between the list and Today to give one more room (kept on the phone)",
+      "kind": "do",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(home)/index.tsx:322",
+      "covered": "person",
+      "by": "how this phone lays out its own screen; device-only"
     }
   ],
   "gaps": [
