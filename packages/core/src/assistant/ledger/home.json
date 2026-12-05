@@ -1,12 +1,12 @@
 {
   "area": "home",
   "title": "Home, Search everything, Needs you, the bell's notifications, Audit log, Changes and the Assistant panel itself",
-  "checkedOn": "2026-12-04",
+  "checkedOn": "2026-12-05",
   "files": {
     "apps/mobile/src/app/app/announcements/[broadcastId].tsx": "141bd2022a9e",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(home)/index.tsx": "562d87c500aa",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/get-help.tsx": "a1fa8bee58ff",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/view-as.tsx": "242f970f8798",
-    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/index.tsx": "360bfb28ad18",
     "apps/mobile/src/app/app/w/[workspaceId]/ask.tsx": "ec9a588d56b7",
     "apps/mobile/src/app/app/w/[workspaceId]/changes.tsx": "b0639b60a073",
     "apps/mobile/src/app/app/w/[workspaceId]/search.tsx": "1a959c92bf8a",
@@ -33,6 +33,7 @@
     "apps/mobile/src/components/home/item-sheets.tsx": "f424abfda6d7",
     "apps/mobile/src/components/home/let-handle-sheet.tsx": "aec9005368fb",
     "apps/mobile/src/components/home/news-ask-card.tsx": "6e71e39c34ee",
+    "apps/mobile/src/components/home/today-pane.tsx": "16dc14e58b14",
     "apps/mobile/src/components/home/waiting-changes.tsx": "5969f5a3aff5",
     "apps/mobile/src/components/onboarding/getting-started-card.tsx": "6accf886ade3",
     "apps/mobile/src/home/actions.ts": "9cfb332ccfc1",
@@ -2852,6 +2853,41 @@
       "file": "apps/web/src/components/addons/ideas.tsx:84",
       "covered": "yes",
       "by": "read_addon_idea_list addonId"
+    },
+    {
+      "path": "Home (phone, iPhone Duo inner screen) → Today beside the list: the day’s appointments",
+      "kind": "see",
+      "file": "apps/mobile/src/components/home/today-pane.tsx:73",
+      "covered": "yes",
+      "by": "list_appointments"
+    },
+    {
+      "path": "Home (phone, iPhone Duo inner screen) → Today → tap an appointment → its page",
+      "kind": "do",
+      "file": "apps/mobile/src/components/home/today-pane.tsx:90",
+      "covered": "yes",
+      "by": "get_appointment"
+    },
+    {
+      "path": "Home (phone, iPhone Duo inner screen) → Today: my tasks late or due today",
+      "kind": "see",
+      "file": "apps/mobile/src/components/home/today-pane.tsx:107",
+      "covered": "yes",
+      "by": "list_tasks"
+    },
+    {
+      "path": "Home (phone, iPhone Duo inner screen) → Today → a task’s circle: complete or reopen",
+      "kind": "do",
+      "file": "apps/mobile/src/components/home/today-pane.tsx:112",
+      "covered": "yes",
+      "by": "complete_task; reopen_task"
+    },
+    {
+      "path": "Home (phone, iPhone Duo inner screen) → Today → tap a task → its lead, customer or company",
+      "kind": "do",
+      "file": "apps/mobile/src/components/home/today-pane.tsx:113",
+      "covered": "yes",
+      "by": "list_tasks → personId, company, lead and record ids"
     }
   ],
   "gaps": [

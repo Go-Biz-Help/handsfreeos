@@ -7,7 +7,8 @@ import {
 } from '@hfos/core';
 import { useLocalSearchParams } from 'expo-router';
 import * as React from 'react';
-import { FlatList, View } from 'react-native';
+import { FlatList, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddonNewsCard } from '@/components/add-ons/news-card';
 import { AddonSuggestionCard } from '@/components/add-ons/suggestion-card';
@@ -20,6 +21,7 @@ import { HomeEnvProvider, type HomeEnv } from '@/components/home/home-context';
 import { HomeHeader } from '@/components/home/home-header';
 import { EmailSetupCard } from '@/components/home/email-setup-card';
 import { NewsAskCard } from '@/components/home/news-ask-card';
+import { TodayPane } from '@/components/home/today-pane';
 import { DismissSheet, ItemSheet, PickTimeSheet } from '@/components/home/item-sheets';
 import { LetHandleSheet } from '@/components/home/let-handle-sheet';
 import { WaitingChanges } from '@/components/home/waiting-changes';
@@ -28,6 +30,7 @@ import { Screen } from '@/components/shell/screen';
 import { Card } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
 import { useSession } from '@/lib/auth';
+import { useTwoPanes } from '@/lib/duo';
 import { greeting } from '@/lib/greeting';
 import { useNetwork } from '@/lib/network';
 import { useHomeActions, type HomeSheet } from '@/home/actions';
@@ -101,6 +104,7 @@ export default function Home() {
   const [sheet, setSheet] = React.useState<HomeSheet | null>(null);
   const [highlightId, setHighlightId] = React.useState<string | null>(params.item ?? null);
   const list = React.useRef<FlatList<Row>>(null);
+  const twoPanes = useTwoPanes();
 
   // One sheet at a time: one opened from another (⋯ → Dismiss) waits for the first to slide away.
   const closedAt = React.useRef(0);
@@ -250,53 +254,87 @@ export default function Home() {
   return (
     <HomeEnvProvider value={env}>
       <Screen title="Home" testID="home" scroll={false}>
-        <FlatList
-          ref={list}
-          data={rows}
-          keyExtractor={(r) => r.key}
-          renderItem={renderItem}
-          testID="attention-list"
-          ListHeaderComponent={
-            <View className="-mx-3 -mt-3 mb-3 gap-3">
-              <HomeHeader
-                greeting={greeting(fullName.split(' ')[0] ?? '', timeZone)}
-                total={items.length}
-                urgent={urgent.length}
-                handledToday={data.handledToday}
-                affectedCents={data.affectedCents}
-                scope={data.scope}
-                onScope={setScope}
-              />
-              {/* Getting started, until it's finished or hidden: above the list, as on the web. */}
-              <GettingStartedCard className="mx-3" />
-              {/* "Set up your business email", outside the guided setup, for whoever can change it. */}
-              <EmailSetupCard className="mx-3" />
-              {/* Once, on a phone that gets notifications: HandsFreeOS news, yes or not now. */}
-              <NewsAskCard className="mx-3" />
-              {home.waiting.length || refusedElsewhere.length ? (
-                <View className="px-3">
-                  <WaitingChanges
-                    changes={home.waiting}
-                    refused={refusedElsewhere}
-                    titles={home.titles}
-                  />
-                </View>
-              ) : null}
-            </View>
-          }
-          ItemSeparatorComponent={() => <View className="h-2.5" />}
-          contentContainerClassName="p-3 pb-8"
-          initialNumToRender={8}
-          windowSize={9}
-          onScrollToIndexFailed={({ index, averageItemLength }) =>
-            list.current?.scrollToOffset({ offset: index * averageItemLength, animated: true })
-          }
-        />
+        <HomePanes twoPanes={twoPanes}>
+          <FlatList
+            ref={list}
+            data={rows}
+            keyExtractor={(r) => r.key}
+            renderItem={renderItem}
+            testID="attention-list"
+            ListHeaderComponent={
+              <View className="-mx-3 -mt-3 mb-3 gap-3">
+                <HomeHeader
+                  greeting={greeting(fullName.split(' ')[0] ?? '', timeZone)}
+                  total={items.length}
+                  urgent={urgent.length}
+                  handledToday={data.handledToday}
+                  affectedCents={data.affectedCents}
+                  scope={data.scope}
+                  onScope={setScope}
+                />
+                {/* Getting started, until it's finished or hidden: above the list, as on the web. */}
+                <GettingStartedCard className="mx-3" />
+                {/* "Set up your business email", outside the guided setup, for whoever can change it. */}
+                <EmailSetupCard className="mx-3" />
+                {/* Once, on a phone that gets notifications: HandsFreeOS news, yes or not now. */}
+                <NewsAskCard className="mx-3" />
+                {home.waiting.length || refusedElsewhere.length ? (
+                  <View className="px-3">
+                    <WaitingChanges
+                      changes={home.waiting}
+                      refused={refusedElsewhere}
+                      titles={home.titles}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            }
+            ItemSeparatorComponent={() => <View className="h-2.5" />}
+            contentContainerClassName="p-3 pb-8"
+            initialNumToRender={8}
+            windowSize={9}
+            onScrollToIndexFailed={({ index, averageItemLength }) =>
+              list.current?.scrollToOffset({ offset: index * averageItemLength, animated: true })
+            }
+          />
+        </HomePanes>
       </Screen>
       <ItemSheet item={sheet?.type === 'menu' ? sheet.item : null} onClose={close} />
       <DismissSheet item={sheet?.type === 'dismiss' ? sheet.item : null} onClose={close} />
       <PickTimeSheet item={sheet?.type === 'pick_time' ? sheet.item : null} onClose={close} />
       <LetHandleSheet item={sheet?.type === 'let_handle' ? sheet.item : null} onClose={close} />
     </HomeEnvProvider>
+  );
+}
+
+/**
+ * Home's list alone, or with Today beside it on the iPhone Duo's inner screen (src/lib/duo.ts), as the design board
+ * has it: held sideways the list ends at the fold and Today fills the right; upright Today sits above the list.
+ */
+function HomePanes({ twoPanes, children }: { twoPanes: boolean; children: React.ReactNode }) {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  if (!twoPanes) return <>{children}</>;
+  if (width > height)
+    return (
+      <View className="flex-1 flex-row">
+        <View
+          style={{ width: Math.round(width / 2) - insets.left }}
+          className="border-r border-border"
+        >
+          {children}
+        </View>
+        <View className="min-w-0 flex-1">
+          <TodayPane />
+        </View>
+      </View>
+    );
+  return (
+    <View className="flex-1">
+      <View style={{ height: Math.round(height * 0.4) }} className="border-b border-border">
+        <TodayPane />
+      </View>
+      <View className="flex-1">{children}</View>
+    </View>
   );
 }

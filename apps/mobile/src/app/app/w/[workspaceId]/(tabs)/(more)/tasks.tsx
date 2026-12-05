@@ -4,6 +4,7 @@ import * as React from 'react';
 import { SectionList, View } from 'react-native';
 
 import { addTask, completeTask, reopenTask } from '@/tasks/actions';
+import { taskRecordPath } from '@/tasks/record-path';
 import { useTasks, type TaskScope } from '@/tasks/use-tasks';
 import { TaskSheet } from '@/components/customers/sheets';
 import { TaskRow } from '@/components/tasks/task-row';
@@ -73,13 +74,7 @@ export default function Tasks() {
 
   const openRecord = React.useCallback(
     (task: TaskOut) => {
-      const href = task.lead
-        ? `leads/${task.lead.id}`
-        : task.person
-          ? `customers/people/${task.person.id}`
-          : task.company
-            ? `customers/companies/${task.company.id}`
-            : null;
+      const href = taskRecordPath(task);
       if (href) router.push(businessHref(business.id, href) as Href);
     },
     [business.id],

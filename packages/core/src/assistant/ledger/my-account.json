@@ -1,10 +1,10 @@
 {
   "area": "my-account",
   "title": "My account: profile, appearance, notifications, the side menu, my cell, my businesses and the More menu",
-  "checkedOn": "2026-12-04",
+  "checkedOn": "2026-12-05",
   "files": {
     "apps/mobile/src/app/app/extension-sign-in/[requestId].tsx": "41fb49747e27",
-    "apps/mobile/src/app/app/w/[workspaceId]/_layout.tsx": "8f49780b15cf",
+    "apps/mobile/src/app/app/w/[workspaceId]/_layout.tsx": "53a1b0e7950c",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/more.tsx": "cc0007aa5c1d",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/about-you.tsx": "17139d859bdb",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/businesses.tsx": "7ec6af7d1307",
@@ -24,8 +24,8 @@
     "apps/mobile/src/components/inbox/my-cell-card.tsx": "292ae0ecad2a",
     "apps/mobile/src/components/links/link-gate.tsx": "bdad099a27a6",
     "apps/mobile/src/components/onboarding-setup/look.tsx": "94e41896520a",
-    "apps/mobile/src/components/shell/app-bar.tsx": "4436ff99fd33",
-    "apps/mobile/src/components/shell/bell.tsx": "5fa3f6a86e34",
+    "apps/mobile/src/components/shell/app-bar.tsx": "d86932cebe47",
+    "apps/mobile/src/components/shell/bell.tsx": "3984d45c7068",
     "apps/mobile/src/components/shell/business-list.tsx": "d47dff03998f",
     "apps/mobile/src/components/shell/business-switcher.tsx": "a10bb9bc9ff8",
     "apps/mobile/src/components/shell/sign-out-sheet.tsx": "fc7991c49743",
