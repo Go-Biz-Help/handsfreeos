@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
 
-import Calendar from '@/app/app/w/[workspaceId]/(tabs)/calendar';
+import Calendar from '@/app/app/w/[workspaceId]/(tabs)/(calendar)/calendar';
 import {
   APPOINTMENTS_SQL,
   APPOINTMENT_STAFF_SQL,

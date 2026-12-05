@@ -1,7 +1,5 @@
-import { Stack } from 'expo-router';
-
 import { opensFirst } from '@/components/shell/first-screen';
-import { colors, useThemeName } from '@/theme';
+import { TabStack } from '@/components/shell/tab-stack';
 
 /**
  * More opens the screens that don't fit five tabs, each at the web's own address (/app/w/<business>/customers…). Its
@@ -16,11 +14,5 @@ const MORE_FIRST = opensFirst({ name: 'more' });
 export { ScreenError as ErrorBoundary } from '@/components/shell/screen-error';
 
 export default function MoreLayout() {
-  const theme = useThemeName();
-  return (
-    <Stack
-      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors[theme].bg } }}
-      screenListeners={MORE_FIRST}
-    />
-  );
+  return <TabStack first="more" screenListeners={MORE_FIRST} />;
 }

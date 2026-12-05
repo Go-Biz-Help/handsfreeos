@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import * as React from 'react';
 
-import Inbox from '@/app/app/w/[workspaceId]/(tabs)/inbox';
+import Inbox from '@/app/app/w/[workspaceId]/(tabs)/(inbox)/inbox';
 import { PEOPLE_SQL } from '@/calendar/queries';
 import { NewMessageSheet, REACH_SQL } from '@/components/inbox/new-message-sheet';
 import { BusinessProvider } from '@/components/shell/business-context';

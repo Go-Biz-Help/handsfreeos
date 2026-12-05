@@ -1,5 +1,7 @@
 import { SEARCH_WORDS } from '@hfos/core';
 import { router, type Href } from 'expo-router';
+import type { SFSymbol } from 'expo-symbols';
+import type { LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +21,37 @@ import { businessHref, useOptionalBusiness } from './business-context';
 export type Leading = 'business' | 'back' | 'close' | 'none';
 
 /**
+ * A button of the screen's own in the top bar, beside the bell (Inbox's New message). Given as a picture rather than
+ * drawn, so on the iPhone Duo Apple's top bar can show it, and iOS can move it to the side column (./duo-header.tsx).
+ */
+export interface TopBarAction {
+  readonly label: string;
+  readonly icon: LucideIcon;
+  /** The same picture from Apple's symbols, for the Duo. */
+  readonly sf: SFSymbol;
+  readonly onPress: () => void;
+  readonly testID: string;
+}
+
+/** Where the top bar's own buttons go: Ask HandsFreeOS, with what's on screen, and Search everything. */
+export function useTopBarGo() {
+  const ctx = useOptionalBusiness();
+  // Ask HandsFreeOS is asked from somewhere: the customer, lead or conversation on screen goes with the question.
+  const record = usePhonePageRecord(ctx?.business.id ?? '');
+  // And the screen itself, so it knows which page or setting is open.
+  const screen = usePhoneScreenPath(ctx?.business.id ?? '');
+  return {
+    ctx,
+    ask: () => {
+      if (ctx) router.push(askHref(ctx.business.id, record, screen) as Href);
+    },
+    search: () => {
+      if (ctx) router.push(searchScreenHref(ctx.business.id) as Href);
+    },
+  };
+}
+
+/**
  * The top bar of every screen, as the phone boards draw it: the business mark at the left (it opens the switcher),
  * or Back or Close on a screen opened from another; the title; and Ask HandsFreeOS at the right, always one tap away,
  * with the bell beside it for the person's notifications and the add-ons' alerts still open (./bell.tsx), then Search
@@ -29,6 +62,7 @@ export function AppBar({
   subtitle,
   leading = 'business',
   back,
+  actions,
   trailing,
   ask = true,
   search,
@@ -40,6 +74,7 @@ export function AppBar({
   leading?: Leading;
   /** Where Back goes when there's no screen to go back to (opened from a link). */
   back?: Href;
+  actions?: readonly TopBarAction[];
   trailing?: React.ReactNode;
   ask?: boolean;
   /** Search everything's button: on by default where the business mark leads. */
@@ -47,11 +82,8 @@ export function AppBar({
   testID?: string;
 }) {
   const insets = useSafeAreaInsets();
-  const ctx = useOptionalBusiness();
-  // Ask HandsFreeOS is asked from somewhere: the customer, lead or conversation on screen goes with the question.
-  const record = usePhonePageRecord(ctx?.business.id ?? '');
-  // And the screen itself, so it knows which page or setting is open.
-  const screen = usePhoneScreenPath(ctx?.business.id ?? '');
+  const go = useTopBarGo();
+  const ctx = go.ctx;
   const goBack = () => {
     if (router.canGoBack()) router.back();
     else if (back) router.replace(back);
@@ -108,6 +140,18 @@ export function AppBar({
             </Text>
           ) : null}
         </View>
+        {actions?.map((a) => (
+          <Pressable
+            key={a.testID}
+            role="button"
+            accessibilityLabel={a.label}
+            onPress={a.onPress}
+            testID={a.testID}
+            className="size-11 items-center justify-center rounded-full active:bg-card-2"
+          >
+            <Icon as={a.icon} className="size-[22px] text-accent" />
+          </Pressable>
+        ))}
         {trailing}
         {/* Not while viewing as a teammate (20261018000100): the Assistant is for doing, and their chats are theirs. */}
         {ask && ctx && !ctx.viewing ? <BellButton /> : null}
@@ -116,7 +160,7 @@ export function AppBar({
             role="button"
             accessibilityLabel="Ask HandsFreeOS"
             testID="ask-handsfreeos"
-            onPress={() => router.push(askHref(ctx.business.id, record, screen) as Href)}
+            onPress={go.ask}
             className="size-11 items-center justify-center rounded-full active:bg-card-2"
           >
             <BrandMark size={24} />
@@ -128,7 +172,7 @@ export function AppBar({
             role="button"
             accessibilityLabel={SEARCH_WORDS.box}
             testID="app-bar-search"
-            onPress={() => router.push(searchScreenHref(ctx.business.id) as Href)}
+            onPress={go.search}
             className="size-11 items-center justify-center rounded-full active:bg-card-2"
           >
             <Icon as={Search} className="size-[22px] text-text-2" />

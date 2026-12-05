@@ -13,6 +13,7 @@ import { BusinessSwitcher } from '@/components/shell/business-switcher';
 import { KeepKeyboardFresh } from '@/keyboard/keep-fresh';
 import { useSession } from '@/lib/auth';
 import { rememberOpened, useMe } from '@/lib/businesses';
+import { useDuoSides } from '@/lib/duo';
 import { colors, useThemeName } from '@/theme';
 import { KeepWidgetsFresh } from '@/widgets/keep-fresh';
 import { KeepViewFresh } from '@/components/view-as/view-strip';
@@ -37,6 +38,7 @@ function Business({ userId }: { userId: string }) {
   const { workspaceId } = useLocalSearchParams<{ workspaceId: string }>();
   const { me } = useMe(userId);
   const theme = useThemeName();
+  const sides = useDuoSides();
   const [switcher, setSwitcher] = React.useState(false);
   const business = me?.businesses.find((b) => b.id === workspaceId) ?? null;
   const view = useView(userId, workspaceId);
@@ -99,10 +101,15 @@ function Business({ userId }: { userId: string }) {
           <Stack
             screenOptions={{
               headerShown: false,
-              contentStyle: { backgroundColor: colors[theme].bg },
+              // Clear of the iPhone Duo's column (src/lib/duo.ts), where iOS keeps the time and its bars.
+              contentStyle: { backgroundColor: colors[theme].bg, ...sides },
             }}
           >
-            <Stack.Screen name="(tabs)" />
+            {/* The tabs reach the edge: Apple's tab bar sits in the column, and each tab keeps clear of it. */}
+            <Stack.Screen
+              name="(tabs)"
+              options={{ contentStyle: { backgroundColor: colors[theme].bg } }}
+            />
             <Stack.Screen name="ask" options={{ presentation: 'fullScreenModal' }} />
             <Stack.Screen name="search" options={{ presentation: 'fullScreenModal' }} />
             <Stack.Screen name="ai-test" options={{ presentation: 'fullScreenModal' }} />

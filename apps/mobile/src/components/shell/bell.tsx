@@ -113,6 +113,46 @@ export function useBellNotifications(
  * does).
  */
 export function BellButton() {
+  const bell = useBell();
+  return (
+    <>
+      <Pressable
+        role="button"
+        accessibilityLabel={bell.label}
+        testID="bell-button"
+        onPress={bell.show}
+        className="size-11 items-center justify-center rounded-full active:bg-card-2"
+      >
+        <Icon as={Bell} className="size-[22px] text-text-2" />
+        {bell.count > 0 ? (
+          <View
+            className="absolute right-1 top-1 h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1"
+            testID="bell-count"
+          >
+            <Text className="text-[11px] font-bold leading-[14px] text-on-solid">
+              {bellBadge(bell.count)}
+            </Text>
+          </View>
+        ) : null}
+      </Pressable>
+      {bell.sheet}
+    </>
+  );
+}
+
+/** The count as the bell's badge shows it. */
+export const bellBadge = (count: number): string => (count > 9 ? '9+' : String(count));
+
+/**
+ * The bell without its button: its count, what the button says, opening it, and its sheet to put on screen. The
+ * phone's own top bar draws the button (BellButton); on the iPhone Duo, Apple's top bar does (./duo-header.tsx).
+ */
+export function useBell(): {
+  readonly count: number;
+  readonly label: string;
+  readonly show: () => void;
+  readonly sheet: React.ReactElement;
+} {
   const { business, userId } = useBusiness();
   const alerts = useOpenAlerts();
   const [limit, setLimit] = React.useState(BELL_PAGE);
@@ -160,83 +200,63 @@ export function BellButton() {
     go(() => pendingLinks.open(n.path));
   };
 
-  return (
-    <>
-      <Pressable
-        role="button"
-        accessibilityLabel={W.label(count)}
-        testID="bell-button"
-        onPress={show}
-        className="size-11 items-center justify-center rounded-full active:bg-card-2"
-      >
-        <Icon as={Bell} className="size-[22px] text-text-2" />
-        {count > 0 ? (
-          <View
-            className="absolute right-1 top-1 h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1"
-            testID="bell-count"
-          >
-            <Text className="text-[11px] font-bold leading-[14px] text-on-solid">
-              {count > 9 ? '9+' : count}
-            </Text>
-          </View>
-        ) : null}
-      </Pressable>
-      <Sheet
-        open={open}
-        onClose={hide}
-        onClosed={closed}
-        title={W.title}
-        description={empty ? undefined : W.about}
-        scroll
-        testID="bell-sheet"
-      >
-        {empty ? (
-          <Text className="py-4 text-center text-[14.5px] text-text-2" testID="bell-none">
-            {W.none}
-          </Text>
-        ) : (
-          <View className="mt-3">
-            {alerts.length > 0 ? (
-              <>
-                <Text variant="group" className="mb-2">
-                  {W.needsYou}
+  const sheet = (
+    <Sheet
+      open={open}
+      onClose={hide}
+      onClosed={closed}
+      title={W.title}
+      description={empty ? undefined : W.about}
+      scroll
+      testID="bell-sheet"
+    >
+      {empty ? (
+        <Text className="py-4 text-center text-[14.5px] text-text-2" testID="bell-none">
+          {W.none}
+        </Text>
+      ) : (
+        <View className="mt-3">
+          {alerts.length > 0 ? (
+            <>
+              <Text variant="group" className="mb-2">
+                {W.needsYou}
+              </Text>
+              <View className="gap-2">
+                {alerts.map((a) => (
+                  <AlertRow key={a.id} alert={a} onPress={() => openAlert(a)} />
+                ))}
+              </View>
+              {list.length > 0 ? (
+                <Text variant="group" className="mb-1 mt-5">
+                  {W.recent}
                 </Text>
-                <View className="gap-2">
-                  {alerts.map((a) => (
-                    <AlertRow key={a.id} alert={a} onPress={() => openAlert(a)} />
-                  ))}
-                </View>
-                {list.length > 0 ? (
-                  <Text variant="group" className="mb-1 mt-5">
-                    {W.recent}
-                  </Text>
-                ) : null}
-              </>
-            ) : null}
-            {list.map((n) => (
-              <NotificationRow
-                key={n.id}
-                n={n}
-                unread={!isRead(n, marks)}
-                now={now}
-                onPress={() => openNotification(n)}
-              />
-            ))}
-            {list.length >= limit ? (
-              <Button
-                variant="ghost"
-                className="mt-1"
-                onPress={() => setLimit(limit + BELL_PAGE)}
-                testID="bell-older"
-              >
-                {W.older}
-              </Button>
-            ) : null}
-          </View>
-        )}
-      </Sheet>
-    </>
+              ) : null}
+            </>
+          ) : null}
+          {list.map((n) => (
+            <NotificationRow
+              key={n.id}
+              n={n}
+              unread={!isRead(n, marks)}
+              now={now}
+              onPress={() => openNotification(n)}
+            />
+          ))}
+          {list.length >= limit ? (
+            <Button
+              variant="ghost"
+              className="mt-1"
+              onPress={() => setLimit(limit + BELL_PAGE)}
+              testID="bell-older"
+            >
+              {W.older}
+            </Button>
+          ) : null}
+        </View>
+      )}
+    </Sheet>
   );
+  return { count, label: W.label(count), show, sheet };
 }
 
 function AlertRow({ alert: a, onPress }: { alert: OpenAlert; onPress: () => void }) {

@@ -4,6 +4,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 import * as React from 'react';
 import { Text } from 'react-native';
 
+import * as HomeLayout from '@/app/app/w/[workspaceId]/(tabs)/(home)/_layout';
 import * as MoreLayout from '@/app/app/w/[workspaceId]/(tabs)/(more)/_layout';
 import * as OutreachLayout from '@/app/app/w/[workspaceId]/(tabs)/(more)/a/outreach/_layout';
 
@@ -38,11 +39,12 @@ async function mount(): Promise<{ at: Router }> {
   const rendered = renderRouter({
     _layout: () => (
       <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
-        <Tabs.Screen name="index" />
+        <Tabs.Screen name="(home)" />
         <Tabs.Screen name="(more)" />
       </Tabs>
     ),
-    index: page('Home page'),
+    '(home)/_layout': HomeLayout,
+    '(home)/index': page('Home page'),
     '(more)/_layout': MoreLayout,
     '(more)/more': page('More list'),
     '(more)/tasks': page('Tasks list'),

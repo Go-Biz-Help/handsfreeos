@@ -11,6 +11,7 @@ import { Text } from '@/components/ui/text';
 import type { SignedInPerson } from '@/lib/auth';
 import { biometrics, unlockLabel, type UnlockMethod } from '@/lib/biometrics';
 import { cachedMe, lastOpenedBusiness } from '@/lib/businesses';
+import { useDuoSides } from '@/lib/duo';
 import { lock } from '@/lib/lock';
 import { useNetwork } from '@/lib/network';
 
@@ -20,6 +21,7 @@ import { useNetwork } from '@/lib/network';
  */
 export function LockScreen({ person }: { person: SignedInPerson }) {
   const insets = useSafeAreaInsets();
+  const sides = useDuoSides();
   const { online } = useNetwork();
   const [method, setMethod] = React.useState<UnlockMethod>('Face ID');
   const [asking, setAsking] = React.useState(false);
@@ -56,8 +58,14 @@ export function LockScreen({ person }: { person: SignedInPerson }) {
 
   return (
     <View
-      className="absolute inset-0 bg-bg px-[22px]"
-      style={{ paddingTop: insets.top + 28, paddingBottom: Math.max(insets.bottom, 16) + 24 }}
+      className="absolute inset-0 bg-bg"
+      style={{
+        paddingTop: insets.top + 28,
+        paddingBottom: Math.max(insets.bottom, 16) + 24,
+        // Clear of the iPhone Duo's column (src/lib/duo.ts); 22 at each side everywhere else.
+        paddingLeft: 22 + (sides.paddingLeft ?? 0),
+        paddingRight: 22 + (sides.paddingRight ?? 0),
+      }}
       testID="lock-screen"
       accessibilityViewIsModal
     >

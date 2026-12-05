@@ -68,10 +68,14 @@ it('guards the root, each business and every tab', () => {
   for (const route of [
     '_layout.tsx',
     'app/w/[workspaceId]/_layout.tsx',
-    'app/w/[workspaceId]/(tabs)/index.tsx',
-    'app/w/[workspaceId]/(tabs)/inbox.tsx',
-    'app/w/[workspaceId]/(tabs)/pipeline.tsx',
-    'app/w/[workspaceId]/(tabs)/calendar.tsx',
+    'app/w/[workspaceId]/(tabs)/(home)/_layout.tsx',
+    'app/w/[workspaceId]/(tabs)/(home)/index.tsx',
+    'app/w/[workspaceId]/(tabs)/(inbox)/_layout.tsx',
+    'app/w/[workspaceId]/(tabs)/(inbox)/inbox.tsx',
+    'app/w/[workspaceId]/(tabs)/(pipeline)/_layout.tsx',
+    'app/w/[workspaceId]/(tabs)/(pipeline)/pipeline.tsx',
+    'app/w/[workspaceId]/(tabs)/(calendar)/_layout.tsx',
+    'app/w/[workspaceId]/(tabs)/(calendar)/calendar.tsx',
     'app/w/[workspaceId]/(tabs)/(more)/_layout.tsx',
   ])
     expect(readFileSync(join(app, route), 'utf8')).toContain(

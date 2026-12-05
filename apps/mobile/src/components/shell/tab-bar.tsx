@@ -1,4 +1,5 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import type { SFSymbol } from 'expo-symbols';
 import type { LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,13 +9,53 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
-const TABS: Record<string, { label: string; icon: LucideIcon; testID: string }> = {
-  index: { label: 'Home', icon: House, testID: 'tab-home' },
-  inbox: { label: 'Inbox', icon: Inbox, testID: 'tab-inbox' },
-  pipeline: { label: 'Pipeline', icon: SquareKanban, testID: 'tab-pipeline' },
-  calendar: { label: 'Calendar', icon: CalendarDays, testID: 'tab-calendar' },
-  '(more)': { label: 'More', icon: Ellipsis, testID: 'tab-more' },
-};
+export interface Tab {
+  /** The tab's route: each tab is a stack of its own (./tab-stack.tsx), named for its folder. */
+  readonly name: string;
+  readonly label: string;
+  readonly icon: LucideIcon;
+  /** The same picture from Apple's symbols, for Apple's own tab bar on the iPhone Duo (./duo-tabs.tsx). */
+  readonly sf: { readonly default: SFSymbol; readonly selected: SFSymbol };
+  readonly testID: string;
+}
+
+export const TABS: readonly Tab[] = [
+  {
+    name: '(home)',
+    label: 'Home',
+    icon: House,
+    sf: { default: 'house', selected: 'house.fill' },
+    testID: 'tab-home',
+  },
+  {
+    name: '(inbox)',
+    label: 'Inbox',
+    icon: Inbox,
+    sf: { default: 'tray', selected: 'tray.fill' },
+    testID: 'tab-inbox',
+  },
+  {
+    name: '(pipeline)',
+    label: 'Pipeline',
+    icon: SquareKanban,
+    sf: { default: 'rectangle.split.3x1', selected: 'rectangle.split.3x1.fill' },
+    testID: 'tab-pipeline',
+  },
+  {
+    name: '(calendar)',
+    label: 'Calendar',
+    icon: CalendarDays,
+    sf: { default: 'calendar', selected: 'calendar' },
+    testID: 'tab-calendar',
+  },
+  {
+    name: '(more)',
+    label: 'More',
+    icon: Ellipsis,
+    sf: { default: 'ellipsis', selected: 'ellipsis' },
+    testID: 'tab-more',
+  },
+];
 
 /**
  * The five tabs, as the web's phone bottom bar draws them: Home, Inbox, Pipeline, Calendar and More, the chosen one in
@@ -29,7 +70,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
       style={{ paddingBottom: Math.max(insets.bottom, 6) }}
     >
       {state.routes.map((route, index) => {
-        const tab = TABS[route.name];
+        const tab = TABS.find((t) => t.name === route.name);
         if (!tab) return null;
         const focused = state.index === index;
         return (

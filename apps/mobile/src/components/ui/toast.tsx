@@ -4,6 +4,7 @@ import { AccessibilityInfo, Animated, Platform, Pressable, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui/text';
+import { useDuoSides } from '@/lib/duo';
 import { cn } from '@/lib/utils';
 import { useThemeName } from '@/theme';
 import { shadows } from '@/theme/tokens';
@@ -88,6 +89,8 @@ function Toaster() {
 function ToastLayer() {
   const item = useToast();
   const insets = useSafeAreaInsets();
+  // Clear of the iPhone Duo's column, so it sits in the middle of the app (src/lib/duo.ts).
+  const sides = useDuoSides();
   const theme = useThemeName();
   const opacity = React.useRef(new Animated.Value(0)).current;
 
@@ -102,8 +105,8 @@ function ToastLayer() {
   return (
     <View
       pointerEvents="box-none"
-      className="absolute left-0 right-0 items-center px-4"
-      style={{ top: insets.top + 60 }}
+      className="absolute items-center px-4"
+      style={{ top: insets.top + 60, left: sides.paddingLeft ?? 0, right: sides.paddingRight ?? 0 }}
     >
       <Animated.View
         accessibilityLiveRegion="polite"

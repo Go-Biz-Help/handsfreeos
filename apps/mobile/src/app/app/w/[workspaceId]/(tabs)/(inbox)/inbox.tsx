@@ -345,31 +345,29 @@ export default function Inbox() {
       title="Inbox"
       testID="inbox"
       scroll={false}
-      trailing={
-        mayCompose ? (
-          <View className="flex-row items-center">
-            {hasCallingKit() ? (
-              <Pressable
-                role="button"
-                accessibilityLabel={CALL_RINGS_WORDS.app.dial.title}
-                onPress={() => router.push(businessHref(business.id, 'dial') as Href)}
-                testID="inbox-dial"
-                className="size-11 items-center justify-center rounded-full active:bg-card-2"
-              >
-                <Icon as={Grip} className="size-[22px] text-accent" />
-              </Pressable>
-            ) : null}
-            <Pressable
-              role="button"
-              accessibilityLabel={COMPOSE_WORDS.button}
-              onPress={() => setComposing(true)}
-              testID="inbox-new"
-              className="size-11 items-center justify-center rounded-full active:bg-card-2"
-            >
-              <Icon as={SquarePen} className="size-[22px] text-accent" />
-            </Pressable>
-          </View>
-        ) : undefined
+      actions={
+        mayCompose
+          ? [
+              ...(hasCallingKit()
+                ? [
+                    {
+                      label: CALL_RINGS_WORDS.app.dial.title,
+                      icon: Grip,
+                      sf: 'circle.grid.3x3' as const,
+                      onPress: () => router.push(businessHref(business.id, 'dial') as Href),
+                      testID: 'inbox-dial',
+                    },
+                  ]
+                : []),
+              {
+                label: COMPOSE_WORDS.button,
+                icon: SquarePen,
+                sf: 'square.and.pencil' as const,
+                onPress: () => setComposing(true),
+                testID: 'inbox-new',
+              },
+            ]
+          : undefined
       }
     >
       <View className="gap-3 border-b border-border bg-card px-3.5 pb-3 pt-3">

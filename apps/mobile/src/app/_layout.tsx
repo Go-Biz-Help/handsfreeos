@@ -15,6 +15,7 @@ import { useScreenTracking } from '@/lib/analytics';
 import { startApp } from '@/lib/app-start';
 import { useSession } from '@/lib/auth';
 import { config, isConfigured, testToolsEnabled } from '@/lib/config';
+import { useDuoSides } from '@/lib/duo';
 import { NAV_THEME, colors, useThemeName } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -24,6 +25,7 @@ export { ScreenError as ErrorBoundary } from '@/components/shell/screen-error';
 
 export default function RootLayout() {
   const theme = useThemeName();
+  const sides = useDuoSides();
   const state = useSession();
   const [ready, setReady] = React.useState(false);
   useScreenTracking(state.status === 'signedIn' ? state.person.userId : null);
@@ -47,7 +49,7 @@ export default function RootLayout() {
         <Stack
           screenOptions={{
             headerShown: false,
-            contentStyle: { backgroundColor: colors[theme].bg },
+            contentStyle: { backgroundColor: colors[theme].bg, ...sides },
           }}
         >
           <Stack.Screen name="index" />
@@ -55,7 +57,11 @@ export default function RootLayout() {
             <Stack.Screen name="(auth)" />
           </Stack.Protected>
           <Stack.Protected guard={signedIn}>
-            <Stack.Screen name="app" />
+            {/* Keeps clear of the iPhone Duo's column itself (src/lib/duo.ts): its tabs reach the edge. */}
+            <Stack.Screen
+              name="app"
+              options={{ contentStyle: { backgroundColor: colors[theme].bg } }}
+            />
           </Stack.Protected>
           <Stack.Protected guard={testToolsEnabled}>
             <Stack.Screen name="self-test" options={{ headerShown: true, title: 'Self-test' }} />

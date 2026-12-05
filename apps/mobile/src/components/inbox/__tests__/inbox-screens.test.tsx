@@ -3,7 +3,7 @@ import { useQuery } from '@powersync/react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as React from 'react';
 
-import Inbox from '@/app/app/w/[workspaceId]/(tabs)/inbox';
+import Inbox from '@/app/app/w/[workspaceId]/(tabs)/(inbox)/inbox';
 import MyCell from '@/app/app/w/[workspaceId]/(tabs)/(more)/settings/my-cell';
 import { Composer } from '@/components/inbox/composer';
 import {
