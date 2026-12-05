@@ -28,7 +28,7 @@
       },
       "ios": {
         "simulator": false,
-        "image": "latest"
+        "image": "sdk-57"
       }
     },
     "production": {
@@ -42,7 +42,7 @@
       },
       "ios": {
         "buildConfiguration": "Release",
-        "image": "latest"
+        "image": "sdk-57"
       }
     }
   },
