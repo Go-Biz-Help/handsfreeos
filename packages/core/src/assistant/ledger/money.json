@@ -1,7 +1,7 @@
 {
   "area": "money",
   "title": "Money: estimates, invoices, payments and plans",
-  "checkedOn": "2026-12-01",
+  "checkedOn": "2026-12-05",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/money.tsx": "3080d215ec93",
     "apps/mobile/src/app/app/w/[workspaceId]/money/estimates/[estimateId].tsx": "f4b2d1f6ca49",
@@ -19,7 +19,7 @@
     "apps/web/src/app/app/w/[workspaceId]/money/estimates/[estimateId]/page.tsx": "0b7905b60117",
     "apps/web/src/app/app/w/[workspaceId]/money/estimates/new/page.tsx": "c32170efaf1a",
     "apps/web/src/app/app/w/[workspaceId]/money/estimates/page.tsx": "d57076a69839",
-    "apps/web/src/app/app/w/[workspaceId]/money/expenses/page.tsx": "e54cb62cb4a4",
+    "apps/web/src/app/app/w/[workspaceId]/money/expenses/page.tsx": "df0a71d98944",
     "apps/web/src/app/app/w/[workspaceId]/money/invoices/[invoiceId]/page.tsx": "acede401ab64",
     "apps/web/src/app/app/w/[workspaceId]/money/invoices/new/page.tsx": "e59893d795bb",
     "apps/web/src/app/app/w/[workspaceId]/money/invoices/page.tsx": "90f9f3d0801d",
@@ -40,8 +40,8 @@
     "apps/web/src/components/money/draft.ts": "18f5d3f541fb",
     "apps/web/src/components/money/estimate-options.tsx": "74a3448e188d",
     "apps/web/src/components/money/estimates-list.tsx": "4afdda3a637b",
-    "apps/web/src/components/money/expenses-view.tsx": "7e5bcd056194",
-    "apps/web/src/components/money/filters.tsx": "6225123dd9b3",
+    "apps/web/src/components/money/expenses-view.tsx": "12c4bc05fd2f",
+    "apps/web/src/components/money/filters.tsx": "da6186b00987",
     "apps/web/src/components/money/headline-strip.tsx": "226908723348",
     "apps/web/src/components/money/invoice-delete.tsx": "0f786f0c84d5",
     "apps/web/src/components/money/invoices-list.tsx": "313580e7f0da",
@@ -64,11 +64,11 @@
     "apps/web/src/components/money/products-page.tsx": "3cd656cd4a1b",
     "apps/web/src/components/money/public-estimate.tsx": "82083d4d8a40",
     "apps/web/src/components/money/public-format.ts": "6f17d4ae1a87",
-    "apps/web/src/components/money/public-invoice.tsx": "dcd7994a5807",
-    "apps/web/src/components/money/public-plan.tsx": "c149e1585a54",
+    "apps/web/src/components/money/public-invoice.tsx": "b7831d06b5f5",
+    "apps/web/src/components/money/public-plan.tsx": "ff4dc043e2fa",
     "apps/web/src/components/money/public-shell.tsx": "7cb88b12f0ba",
     "apps/web/src/components/money/status-badge.tsx": "062e16f61359",
-    "apps/web/src/components/money/subnav.tsx": "89cdcfc3713f",
+    "apps/web/src/components/money/subnav.tsx": "4d0d32a57003",
     "apps/web/src/components/money/switch-over.tsx": "fdd3ab13c478",
     "apps/web/src/components/money/totals.tsx": "65a9d913bff7"
   },
@@ -784,8 +784,8 @@
       "path": "Money → a plan → still billing at the provider: account disconnected, its error, the two ways out",
       "kind": "see",
       "file": "apps/web/src/components/money/plan-page.tsx:386",
-      "covered": "partly",
-      "by": "list_plans status ‘not managed here’, lastFailure, accountNeedsReconnecting; the two ways out are not offered"
+      "covered": "yes",
+      "by": "list_plans status ‘not managed here’, lastFailure, accountNeedsReconnecting; reconnecting the account is the person’s (Settings → Payments), then do_subscription_set_connection points the plan back at it; or manage_customer_plan cancel, whose card says to cancel it at the provider too"
     },
     {
       "path": "Money → a plan → still billing → reconnect that account in Settings → Payments",
@@ -1428,8 +1428,8 @@
       "path": "Money → draft editor → Customer → Change",
       "kind": "do",
       "file": "apps/web/src/components/money/document-editor.tsx:398",
-      "covered": "partly",
-      "by": "personId on a new one only; a saved draft stays with its customer"
+      "covered": "yes",
+      "by": "personId on a new one; a saved draft stays with its customer, as saving the screen’s change is refused too (money_document_person), so write a new one"
     },
     {
       "path": "Money → draft editor → customer picker: type a name, phone or email; results; ‘No one matches “…”.’",
@@ -1890,8 +1890,8 @@
       "path": "Settings → Products → Archived badge, ‘N archived items…’, Show archived items",
       "kind": "do",
       "file": "apps/web/src/components/money/products-page.tsx:278",
-      "covered": "no",
-      "by": "get_settings products leaves archived items out"
+      "covered": "yes",
+      "by": "get_settings products lists archived items with archived and archivedNote"
     },
     {
       "path": "Settings → Products → open an item",
@@ -1911,15 +1911,15 @@
       "path": "Settings → Products → editor → Code",
       "kind": "do",
       "file": "apps/web/src/components/money/products-page.tsx:462",
-      "covered": "no",
-      "by": "manage_product has no code (sku)"
+      "covered": "yes",
+      "by": "manage_product code"
     },
     {
       "path": "Settings → Products → editor → Kind: Product, Service, Fee",
       "kind": "do",
       "file": "apps/web/src/components/money/products-page.tsx:480",
-      "covered": "no",
-      "by": "manage_product has no kind"
+      "covered": "yes",
+      "by": "manage_product kind: product, service or fee"
     },
     {
       "path": "Settings → Products → editor → Price",
@@ -1967,8 +1967,8 @@
       "path": "Settings → Products → editor → Put it back",
       "kind": "do",
       "file": "apps/web/src/components/money/products-page.tsx:584",
-      "covered": "no",
-      "by": "manage_product can’t unarchive"
+      "covered": "yes",
+      "by": "manage_product action put_back"
     },
     {
       "path": "Settings → Products → editor → Save / Cancel / Close",
@@ -2114,8 +2114,8 @@
       "path": "Phone → Money → each invoice: Waiting to send chip",
       "kind": "see",
       "file": "apps/mobile/src/components/money/money-rows.tsx:174",
-      "covered": "no",
-      "by": "the phone’s own unsent change"
+      "covered": "never",
+      "by": "a change still waiting on that phone hasn’t reached the business yet, so nothing the Assistant reads holds it"
     },
     {
       "path": "Phone → Money → each estimate: number, status, customer, total, where it stands",
@@ -2177,8 +2177,8 @@
       "path": "Phone → an invoice → ‘Recorded on this phone…’ / ‘Waiting on this phone…’",
       "kind": "see",
       "file": "apps/mobile/src/app/app/w/[workspaceId]/money/invoices/[invoiceId].tsx:119",
-      "covered": "no",
-      "by": "the phone’s own unsent change"
+      "covered": "never",
+      "by": "a change still waiting on that phone hasn’t reached the business yet, so nothing the Assistant reads holds it"
     },
     {
       "path": "Phone → an invoice → Record cash or a check",
@@ -2576,8 +2576,8 @@
       "path": "Money → Expenses → open a receipt",
       "kind": "do",
       "file": "apps/web/src/components/money/expenses-view.tsx:656",
-      "covered": "partly",
-      "by": "read_expense_list gives the receipt’s name; the Assistant can’t hand over the file itself, it says to press it"
+      "covered": "yes",
+      "by": "read_expense_list gives receipt.fileId, then open_file hands over the receipt with a 5-minute link"
     },
     {
       "path": "Money → Expenses → Add expense: paid to, amount, tax, day, category, paid with, note, receipt",
@@ -2594,11 +2594,18 @@
       "by": "do_expense_update (expenseId from read_expense_list)"
     },
     {
-      "path": "Money → Expenses → press an expense → a new receipt in place of the old one",
+      "path": "Money → Expenses → press an expense → Add the receipt (one without a receipt)",
       "kind": "do",
       "file": "apps/web/src/components/money/expenses-view.tsx:440",
-      "covered": "partly",
-      "by": "add_expense files a new one with its photo; swapping the photo on an existing one is the screen’s"
+      "covered": "yes",
+      "by": "put_expense_receipt puts a photo or PDF they sent on it, on a Confirm card; choosing a file on their own device is the screen’s"
+    },
+    {
+      "path": "Money → Expenses → press an expense → Replace the receipt",
+      "kind": "do",
+      "file": "apps/web/src/components/money/expenses-view.tsx:440",
+      "covered": "never",
+      "by": "a new receipt erases the one before for good (file.confirm), which stays the person’s (the owner, 2026-10-26); put_expense_receipt refuses one that has a receipt and says to press Replace the receipt"
     },
     {
       "path": "Money → Expenses → press an expense → Remove, then Remove (for good)",
@@ -2629,11 +2636,11 @@
       "by": "add_expense with the picture they send"
     },
     {
-      "path": "Phone Money → Expenses → press an expense → See the receipt, change it, Save, Remove it for good",
+      "path": "Phone Money → Expenses → press an expense → See the receipt, change it, Take a photo / New photo, Save, Remove it for good",
       "kind": "do",
       "file": "apps/mobile/src/components/money/expense-sheet.tsx:1",
-      "covered": "partly",
-      "by": "do_expense_update changes it; See the receipt and Remove are the screen’s (never deletes for good)"
+      "covered": "yes",
+      "by": "open_file with receipt.fileId sees the receipt, do_expense_update changes it, put_expense_receipt adds a photo they sent to one without a receipt; New photo in place of one, and Remove it for good, erase for good, so they stay the person’s"
     },
     {
       "path": "Invoices → tick rows (Shift-click a run) → Delete… the ones picked",

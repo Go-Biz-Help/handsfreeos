@@ -135,7 +135,7 @@ export const filesOutTools: readonly AssistantTool[] = [
   define({
     name: 'open_file',
     description:
-      'Open a file the business keeps, as tapping it on its screen does: a document, photo, recording or export on a customer, a deal or another record, by the fileId a look-up gave (get_record_details, a deal’s documents, photos, field notes, inspections or exports). Gives a link that works for 5 minutes and opens the file to whoever has it, so give it only to the person asking. Only a file they can see opens, never one in the Deleted bin. A sent document’s signed copy: get_document_file.',
+      'Open a file the business keeps, as tapping it on its screen does: a document, photo, recording or export on a customer, a deal or another record, by the fileId a look-up gave (get_record_details, a deal’s documents, photos, field notes, inspections or exports, or an expense’s receipt from read_expense_list). Gives a link that works for 5 minutes and opens the file to whoever has it, so give it only to the person asking. Only a file they can see opens, never one in the Deleted bin. A sent document’s signed copy: get_document_file.',
     input: z.object({
       fileId: uuid.describe('The file’s id, from a look-up'),
     }),
