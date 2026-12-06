@@ -125,8 +125,9 @@ describe('a step for someone, skipped or moved on today’s plan', () => {
       why: ['Owns a roofing business'],
       playbookId,
     });
-    // The owner's computer, on a build that says where its day is up to.
-    const computer = await computerOn(owner, ws, '0.160.0');
+    // The owner's computer, on a build that says where its day is up to, from before Facebook's runner asked
+    // HandsFreeOS for its next move (0.160.0): there the runner still sets its own order.
+    const computer = await computerOn(owner, ws, '0.159.0');
     const items = (await runAs(owner, ws, 'outreach.today', {})).items as Item[];
     const item = items.find((i) => i.name === 'Dana Reyes')!;
     key = `work:${itemKey(item as Parameters<typeof itemKey>[0])}`;

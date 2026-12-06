@@ -1429,8 +1429,9 @@ in the web or phone app. Nothing in the extension changed for it.
 
 Step 2 of decision 195 (`docs/outreach.md`) for the last network: Facebook's runner asks as LinkedIn's (0.159.0),
 Instagram's (0.158.0), Alignable's (0.157.0) and Threads' and X's (0.156.0) do, below, and does the move it's sent.
-Every network's runner asks now. It's switched on in HandsFreeOS alone (`PLAN_DECIDES`), and isn't yet: until it is,
-the runner asks, is told to plan for itself, and does exactly what it did before.
+Every network's runner asks now. HandsFreeOS decides for Facebook by itself (`PLAN_DECIDES` in core's
+`plan-next.ts`), with no new build: where it doesn't decide, the runner asks, is told to plan for itself, and does
+exactly what it did before.
 
 - **Its own checks come first, unchanged** (`go` in `src/auto/run.ts`): Sending not Off, the computer that works,
   Stop for today not pressed, no warning today, noting on, and nothing the person asked in line. While one holds it,

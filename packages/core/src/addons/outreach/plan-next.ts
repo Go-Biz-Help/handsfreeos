@@ -6,8 +6,9 @@
  * it keeps today.
  *
  * - **A network at a time** (`PLAN_DECIDES`): Threads and X first, then Alignable, Instagram, LinkedIn, and Facebook
- *   last. For any other, and for a computer that isn't the one that works, the answer is `decides: false`, and the
- *   runner goes on by itself, as it does when HandsFreeOS can't be reached: by the same rules, with what it knows.
+ *   last. For one taken out of it, and for a computer that isn't the one that works, the answer is
+ *   `decides: false`, and the runner goes on by itself, as it does when HandsFreeOS can't be reached: by the same
+ *   rules, with what it knows.
  * - **Switched on apart from the build.** A runner that asks (Threads' and X's from `NEXT_SINCE`, Alignable's from
  *   0.157.0, Instagram's from 0.158.0, LinkedIn's from 0.159.0, Facebook's from 0.160.0) is answered
  *   `decides: false` until its network is in `PLAN_DECIDES`: the build goes out first, and a day's plan is checked
@@ -33,9 +34,10 @@ import { TodayOutput } from './today';
  * rules here chose what the owner's computer really did next, 265 times in 265, on all six networks. Alignable is
  * the third, put here once a full day with those two decided had gone well, Instagram the fourth, after
  * Alignable's first day decided (3 Dec 2026) went as its own days had, and LinkedIn the fifth, after Instagram's
- * (4 Dec 2026) did too. Every network's runner asks now (Threads' and X's from `NEXT_SINCE`, Alignable's from
- * 0.157.0, Instagram's from 0.158.0, LinkedIn's from 0.159.0 and Facebook's from 0.160.0). Facebook, the last,
- * waits to be put here after a day with the other five deciding has gone well.
+ * (4 Dec 2026) did too. Facebook is the sixth and last, after LinkedIn's first day decided (5 Dec 2026) went as
+ * its own days had: HandsFreeOS decides for every network now. Every network's runner asks (Threads' and X's from
+ * `NEXT_SINCE`, Alignable's from 0.157.0, Instagram's from 0.158.0, LinkedIn's from 0.159.0 and Facebook's from
+ * 0.160.0), and a build from before its network's runner asked still plans that network's day itself.
  */
 export const PLAN_DECIDES: readonly Platform[] = [
   'threads',
@@ -43,6 +45,7 @@ export const PLAN_DECIDES: readonly Platform[] = [
   'alignable',
   'instagram',
   'linkedin',
+  'facebook',
 ];
 
 /**
