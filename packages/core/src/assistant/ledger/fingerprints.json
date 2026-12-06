@@ -463,7 +463,7 @@
   "apps/mobile/src/components/shell/business-context.tsx": "d4a3279d9714",
   "apps/mobile/src/components/shell/business-list.tsx": "d47dff03998f",
   "apps/mobile/src/components/shell/business-switcher.tsx": "a10bb9bc9ff8",
-  "apps/mobile/src/components/shell/duo-header.tsx": "a0fca4aba948",
+  "apps/mobile/src/components/shell/duo-header.tsx": "cc795a669320",
   "apps/mobile/src/components/shell/duo-tabs.tsx": "cc5a14f40eb5",
   "apps/mobile/src/components/shell/duo-top-room.tsx": "87d6e74ed45d",
   "apps/mobile/src/components/shell/list.tsx": "1c2433e07eb7",

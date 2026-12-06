@@ -1,4 +1,4 @@
-import { render, renderHook, screen } from '@testing-library/react-native';
+import { fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import type { NativeStackHeaderItem } from 'expo-router';
 import type * as React from 'react';
 import { Dimensions } from 'react-native';
@@ -77,13 +77,14 @@ jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useNavigation: () => ({ setOptions: mockSetOptions, canGoBack: () => mockCanGoBack }),
 }));
+const mockGo = {
+  ctx: { business: { id: 'b1', name: 'Hands Free' }, viewing: false, openSwitcher: jest.fn() },
+  ask: jest.fn(),
+  search: jest.fn(),
+};
 jest.mock('../app-bar', () => ({
   ...jest.requireActual<object>('../app-bar'),
-  useTopBarGo: () => ({
-    ctx: { business: { id: 'b1', name: 'Hands Free' }, viewing: false, openSwitcher: jest.fn() },
-    ask: jest.fn(),
-    search: jest.fn(),
-  }),
+  useTopBarGo: () => mockGo,
 }));
 jest.mock('../bell', () => ({
   ...jest.requireActual<object>('../bell'),
@@ -125,7 +126,7 @@ const lastOptions = () =>
   mockSetOptions.mock.calls.at(-1)![0] as {
     unstable_headerRightItems: () => NativeStackHeaderItem[];
     unstable_headerLeftItems: () => NativeStackHeaderItem[];
-    headerTitle?: () => React.ReactElement;
+    headerTitle?: string | (() => React.ReactElement);
   };
 
 const names = (items: NativeStackHeaderItem[]) =>
@@ -147,27 +148,41 @@ it('held sideways, keeps them all in the column, the bell too', async () => {
   expect(names(items)).toEqual(['inbox-dial', 'inbox-new', 'bell-button']);
 });
 
+// The row at the top: one item at the bar's left, drawn by the app.
+const topRow = () => {
+  const left = lastOptions().unstable_headerLeftItems();
+  expect(left).toHaveLength(1);
+  const [row] = left;
+  if (row?.type !== 'custom') throw new Error('The row at the top isn’t drawn by the app');
+  return row.element as React.ReactElement;
+};
+
 it('puts Search everything, as a search bar, and Ask HandsFreeOS at the top of a tab’s first screen', async () => {
   await rightItems(OUTER);
-  const title = lastOptions().headerTitle;
-  expect(title).toBeDefined();
-  await render(title!());
+  await render(topRow());
   expect(screen.getByTestId('duo-top-search')).toHaveTextContent(/Inbox/);
   expect(screen.getByTestId('app-bar-search')).toHaveTextContent('Search everything');
   expect(screen.getByTestId('ask-handsfreeos')).toBeTruthy();
 });
 
-it('puts the business mark first in that row, not at the bar’s left, so it never covers the title', async () => {
+it('puts that row, business mark first, at the bar’s left rather than as its title, so every part of it takes taps', async () => {
   await rightItems(OUTER);
-  expect(lastOptions().unstable_headerLeftItems()).toEqual([]);
-  await render(lastOptions().headerTitle!());
+  // Apple's title stays empty: the row has the title.
+  expect(lastOptions().headerTitle).toBe('');
+  await render(topRow());
   expect(screen.getByTestId('duo-top-search')).toContainElement(
     screen.getByTestId('business-mark'),
   );
-  // The row spans the bar between its margins (466 wide, no column in the test: 466 - 2 × 20).
-  expect(screen.getByTestId('duo-top-search')).toHaveStyle({ width: 426 });
-  // Held upright the title is Apple's own, and the mark stays at the bar's left.
+  // The row spans the bar between its margins, less a little to spare (466 wide, no column in the test: 466 - 2 × 20 - 16).
+  expect(screen.getByTestId('duo-top-search')).toHaveStyle({ width: 410 });
+  // Ask HandsFreeOS and the search bar each do their job.
+  await fireEvent.press(screen.getByTestId('ask-handsfreeos'));
+  expect(mockGo.ask).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByTestId('app-bar-search'));
+  expect(mockGo.search).toHaveBeenCalledTimes(1);
+  // Held upright the title is Apple's own, and the mark alone is at the bar's left.
   await rightItems(UPRIGHT);
+  expect(lastOptions().headerTitle).toBeUndefined();
   expect(names(lastOptions().unstable_headerLeftItems())).toEqual(['custom']);
 });
 

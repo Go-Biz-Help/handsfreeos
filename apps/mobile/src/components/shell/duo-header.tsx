@@ -202,14 +202,16 @@ export function useDuoHeader({
   // On a tab's first screen, with the column down the edge, Search everything (as a search bar) and Ask HandsFreeOS
   // sit at the top beside the title, in the room the column's buttons left there (the owner, 6 Dec 2026). They're
   // drawn by the app, so iOS leaves them at the top. Held upright there's no column and the bar along the top is full.
-  // iOS centres a drawn title in the bar whatever sits at its left, so the business mark goes inside it, first, and
-  // the whole row spans the bar between its margins: a mark of its own at the left would cover the title's start.
+  // The whole row, business mark first, is one item at the bar's left, with no title of Apple's beside it. Not the
+  // bar's title: iOS centres a drawn title whatever sits at its left (it covered the title's start, build of 6 Dec),
+  // and gives it no size of its own on iOS 26, so it's drawn but takes no taps (Ask did nothing, owner 6 Dec 2026).
+  // An item at the left is sized from what the app draws, and takes taps all across.
   const insets = useSafeAreaInsets();
   const topSearch =
     leftKind === 'business' && !subtitle && (doing || searching) && !uprightOpen({ width, height });
-  const titleWidth = Math.max(
+  const rowWidth = Math.max(
     TOP_SEARCH_LEAST,
-    Math.round(width - insets.left - insets.right - 2 * TOP_BAR_MARGIN),
+    Math.round(width - insets.left - insets.right - 2 * TOP_BAR_MARGIN - TOP_BAR_SPARE),
   );
 
   React.useLayoutEffect(() => {
@@ -261,7 +263,22 @@ export function useDuoHeader({
     };
     const left: NativeStackHeaderItem[] =
       leftKind === 'business' && topSearch
-        ? []
+        ? [
+            {
+              type: 'custom',
+              element: (
+                <TopSearch
+                  title={title ?? ''}
+                  width={rowWidth}
+                  name={name}
+                  onSwitch={() => latest.current.ctx?.openSwitcher()}
+                  onSearch={searching ? () => latest.current.go.search() : undefined}
+                  onAsk={doing ? () => latest.current.go.ask() : undefined}
+                />
+              ),
+              hidesSharedBackground: true,
+            },
+          ]
         : leftKind === 'business'
           ? [
               {
@@ -397,17 +414,9 @@ export function useDuoHeader({
       ...appleBarLook(theme),
       headerShown: true,
       title: title ?? '',
+      // The title is in the row at the left (above), so Apple's stays empty.
       headerTitle: topSearch
-        ? () => (
-            <TopSearch
-              title={title ?? ''}
-              width={titleWidth}
-              name={name}
-              onSwitch={() => latest.current.ctx?.openSwitcher()}
-              onSearch={searching ? () => latest.current.go.search() : undefined}
-              onAsk={doing ? () => latest.current.go.ask() : undefined}
-            />
-          )
+        ? ''
         : subtitle
           ? () => <TitleWithSubtitle title={title} subtitle={subtitle} />
           : undefined,
@@ -433,7 +442,7 @@ export function useDuoHeader({
     room,
     withBell,
     topSearch,
-    titleWidth,
+    rowWidth,
   ]);
 
   return doing ? bell.sheet : null;
@@ -485,8 +494,10 @@ function BusinessMark({ name, onPress }: { name: string; onPress: () => void }) 
   );
 }
 
-/** Apple's bar keeps this much clear at each end; the drawn title row spans the rest. */
+/** Apple's bar keeps this much clear at each end; the drawn row spans the rest, less a little to spare. */
 const TOP_BAR_MARGIN = 20;
+/** Left over beside the row, so iOS never has to squeeze it (a squeezed item's far end takes no taps). */
+const TOP_BAR_SPARE = 16;
 const TOP_SEARCH_LEAST = 200;
 
 /**
