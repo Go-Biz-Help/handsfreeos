@@ -9,10 +9,9 @@ import { setDuoForTests } from '@/lib/duo';
 import { TABS, TabBar, tabFrame } from '../tab-bar';
 
 /**
- * The five tabs stand in the iPhone Duo's column, down the edge under the time, whenever iOS keeps one (owner,
- * 5 Dec 2026, after two test builds with Apple's own tab bar: "the bottom buttons (home, inbox, pipeline, etc) are
- * still not on the side"). Held upright on the inner screen there's no column and they're along the bottom, as on
- * every other phone.
+ * The phone's own tab bar can stand in the iPhone Duo's column, down the edge under the time, whenever iOS keeps
+ * one: what the Duo falls back to with Apple's own tab bar off (`DUO_APPLE_TABS`, src/lib/duo.ts). Held upright on
+ * the inner screen there's no column and the tabs are along the bottom, as on every other phone.
  */
 
 const OUTER = { width: 466, height: 678 };

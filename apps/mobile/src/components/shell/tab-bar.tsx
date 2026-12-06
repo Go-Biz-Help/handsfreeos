@@ -1,4 +1,5 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import type { SFSymbol } from 'expo-symbols';
 import type { LucideIcon } from 'lucide-react-native';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +15,8 @@ export interface Tab {
   readonly name: string;
   readonly label: string;
   readonly icon: LucideIcon;
+  /** The same picture from Apple's symbols, for Apple's own tab bar on the iPhone Duo (./duo-tabs.tsx). */
+  readonly sf: { readonly default: SFSymbol; readonly selected: SFSymbol };
   readonly testID: string;
 }
 
@@ -22,30 +25,35 @@ export const TABS: readonly Tab[] = [
     name: '(home)',
     label: 'Home',
     icon: House,
+    sf: { default: 'house', selected: 'house.fill' },
     testID: 'tab-home',
   },
   {
     name: '(inbox)',
     label: 'Inbox',
     icon: Inbox,
+    sf: { default: 'tray', selected: 'tray.fill' },
     testID: 'tab-inbox',
   },
   {
     name: '(pipeline)',
     label: 'Pipeline',
     icon: SquareKanban,
+    sf: { default: 'rectangle.split.3x1', selected: 'rectangle.split.3x1.fill' },
     testID: 'tab-pipeline',
   },
   {
     name: '(calendar)',
     label: 'Calendar',
     icon: CalendarDays,
+    sf: { default: 'calendar', selected: 'calendar' },
     testID: 'tab-calendar',
   },
   {
     name: '(more)',
     label: 'More',
     icon: Ellipsis,
+    sf: { default: 'ellipsis', selected: 'ellipsis' },
     testID: 'tab-more',
   },
 ];

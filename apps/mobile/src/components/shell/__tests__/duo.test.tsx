@@ -12,7 +12,8 @@ import { TabStack } from '../tab-stack';
  * The iPhone Duo (owner's ask, 5 Dec 2026): on the Duo every screen in a tab hands its title and buttons to Apple's
  * top bar instead of drawing the phone's, and Back on a screen pushed over the first is Apple's own too, since only
  * Apple's own buttons can go in the column down the edge. Every other phone keeps the phone's own everywhere. The
- * tabs themselves are in tab-rail.test.tsx.
+ * tabs there are Apple's too (../duo-tabs.tsx); the bar the app can draw in the column instead is in
+ * tab-rail.test.tsx.
  */
 
 // The bell's own copy queries are the bell's tests' business (bell.test.tsx).

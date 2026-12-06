@@ -3,6 +3,8 @@ import * as React from 'react';
 
 import { colors, useThemeName } from '@/theme';
 
+import { DuoTopRoom } from './duo-top-room';
+
 /**
  * Which tab a screen is in, and the route name of the tab's first screen. Null outside the five tabs (a screen pushed
  * over them, a full-screen modal). On the iPhone Duo a tab's screens show Apple's top bar instead of the phone's own
@@ -27,10 +29,16 @@ export function TabStack({
   const place = React.useMemo(() => ({ first }), [first]);
   return (
     <TabPlace.Provider value={place}>
-      <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors[theme].bg } }}
-        screenListeners={screenListeners}
-      />
+      {/* Apple's tabs measure the safe area again for each tab, so the Duo's room at the top goes in again here. */}
+      <DuoTopRoom>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors[theme].bg },
+          }}
+          screenListeners={screenListeners}
+        />
+      </DuoTopRoom>
     </TabPlace.Provider>
   );
 }

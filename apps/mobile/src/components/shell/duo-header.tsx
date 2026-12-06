@@ -25,8 +25,8 @@ type Button = Extract<NativeStackHeaderItem, { type: 'button' }>;
  * Apple's own top bar, on every screen of the five tabs on the iPhone Duo, in place of the phone's (./app-bar.tsx):
  * the business mark or Back, the title, the screen's own buttons, the bell, Ask HandsFreeOS and Search everything.
  * Every button but the business mark is Apple's own with a symbol, which is what iOS can move into the column down
- * the edge with Back at its top (Apple's "Designing for iPhone Duo"); on the owner's Duo they have stayed at the top
- * so far, and the owner is happy with them there. The business mark is the business's initials, drawn by the app as
+ * the edge with Back at its top (its "vertical toolbar", Apple's "Designing for iPhone Duo"), once the tab's stack
+ * reaches that edge of the screen (src/lib/duo.ts). The business mark is the business's initials, drawn by the app as
  * on every other phone (owner, 5 Dec 2026: a building symbol there "looks like a building instead of the workspace
  * initials"), and so is a screen's `trailing`; what the app draws stays at the top.
  *

@@ -8,13 +8,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
  * and a build made before Xcode 27.1 runs on the Duo in a 375 × 667 box, which is too tall to count. So a squarish
  * screen on iOS is the Duo running a build that fills it.
  *
- * On the Duo, iOS keeps a column down one edge for the time and signal, and for an app's bars, on the outer screen
- * and on the inner one held sideways; held upright there's none (Apple's "Designing for iPhone Duo"). The five tabs go
- * in that column, drawn by the app (./components/shell/tab-bar.tsx): Apple's own tab bar stayed at the bottom in this
- * app on the owner's Duo, in two test builds, with nothing to say why. The top bar in a tab is Apple's
- * (./components/shell/duo-header.tsx).
+ * On the Duo, iOS keeps a column down one edge for the time and signal, and for an app's bars (Apple's "vertical tab
+ * bar" and "vertical toolbar"), on the outer screen and on the inner one held sideways; held upright there's none
+ * (Apple's "Designing for iPhone Duo"). iOS moves only its own bars there, and only for a tab bar or a stack that
+ * reaches that edge of the screen: one padded clear of the column keeps its bars along the top and bottom, which is
+ * what happened in this app's first test builds. So on the Duo the tabs are Apple's (./components/shell/duo-tabs.tsx)
+ * and so is the top bar in a tab (./components/shell/duo-header.tsx), and every stack above them hands the tabs the
+ * whole width (`useDuoSides` is for the screens that aren't the tabs).
  */
 const SQUARISH = 1.6;
+
+/**
+ * On the Duo the five tabs are Apple's own tab bar. Off, they're the phone's own bar, drawn in the column
+ * (./components/shell/tab-bar.tsx): what the app falls back to if Apple's can't be used.
+ */
+export const DUO_APPLE_TABS = true;
 
 let known: boolean | null = null;
 
