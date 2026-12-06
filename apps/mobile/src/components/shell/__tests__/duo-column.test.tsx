@@ -4,7 +4,7 @@ import { Dimensions } from 'react-native';
 
 import { recordColumn } from '@/components/customers/bits';
 
-import { columnRoom, fitColumn } from '../duo-column';
+import { columnRoom, fitColumn, stepsAside } from '../duo-column';
 import { useDuoHeader, type ColumnAction } from '../duo-header';
 
 /**
@@ -29,6 +29,18 @@ describe('columnRoom', () => {
     expect(columnRoom({ ...SIDEWAYS, tabs: false })).toBe(7);
     expect(columnRoom({ ...UPRIGHT, tabs: true })).toBe(8);
     expect(columnRoom({ ...UPRIGHT, tabs: false })).toBe(8);
+  });
+});
+
+describe('stepsAside', () => {
+  it('moves the tabs aside on a screen More opened, not on More’s list or another tab', () => {
+    expect(stepsAside(['(more)', 'money'])).toBe(true);
+    expect(stepsAside(['(more)', 'settings', 'calls'])).toBe(true);
+    expect(stepsAside(['(more)', 'a', 'design'])).toBe(true);
+    expect(stepsAside(['(more)', 'more'])).toBe(false);
+    expect(stepsAside(['(more)'])).toBe(false);
+    expect(stepsAside(['(inbox)', 'inbox'])).toBe(false);
+    expect(stepsAside(['(home)'])).toBe(false);
   });
 });
 

@@ -22,7 +22,8 @@ import {
 } from '@/components/icons';
 import { AddContactSheet, type AddContactWay } from '@/components/customers/add-contact-sheet';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import type { ColumnAction } from '@/components/shell/duo-header';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Avatar } from '@/components/ui/avatar';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
@@ -55,6 +56,7 @@ export default function Customers() {
   const mayAdd = !viewing && holds(business, 'records.write');
   const [adding, setAdding] = React.useState(false);
   const [tab, setTab] = React.useState<CustomerTab>('people');
+  const appleBar = useAppleBar();
   const [typed, setTyped] = React.useState('');
   const [q, setQ] = React.useState('');
   React.useEffect(() => {
@@ -105,28 +107,66 @@ export default function Customers() {
     );
   };
 
+  const add = mayAdd
+    ? [
+        {
+          label: ADD_CONTACT_WORDS.button,
+          icon: UserPlus,
+          sf: 'person.badge.plus' as const,
+          // Not again while the phone's contacts are still open from the last one.
+          onPress: () => {
+            if (!picking) setAdding(true);
+          },
+          testID: 'customers-add',
+        },
+      ]
+    : undefined;
+  // On the iPhone Duo, People or companies and In your hands are buttons in the column, beside Add.
+  const column: ColumnAction[] | undefined = appleBar
+    ? [
+        ...(add ?? []).map((a) => ({ ...a, keep: true })),
+        {
+          label: tab === 'people' ? `People · ${people.length}` : `Companies · ${companies.length}`,
+          sf: tab === 'people' ? 'person.2' : 'building.2',
+          testID: 'customers-show',
+          keep: true,
+          choices: [
+            {
+              label: `People · ${people.length}`,
+              sf: 'person.2',
+              on: tab === 'people',
+              onPress: () => setTab('people'),
+            },
+            {
+              label: `Companies · ${companies.length}`,
+              sf: 'building.2',
+              on: tab === 'companies',
+              onPress: () => setTab('companies'),
+            },
+          ],
+        },
+        ...(inHands
+          ? [
+              {
+                label: `${HANDS_WORDS.title} · ${inHands}`,
+                sf: 'hand.raised' as const,
+                onPress: () => router.push(businessHref(business.id, 'customers/in-hands') as Href),
+                testID: 'customers-in-hands',
+                keep: true,
+              },
+            ]
+          : []),
+      ]
+    : undefined;
+
   return (
     <Screen
       title={MORE_WORDS.customers}
       leading="back"
       testID="customers"
       scroll={false}
-      actions={
-        mayAdd
-          ? [
-              {
-                label: ADD_CONTACT_WORDS.button,
-                icon: UserPlus,
-                sf: 'person.badge.plus',
-                // Not again while the phone's contacts are still open from the last one.
-                onPress: () => {
-                  if (!picking) setAdding(true);
-                },
-                testID: 'customers-add',
-              },
-            ]
-          : undefined
-      }
+      actions={add}
+      column={column}
     >
       <View className="gap-3 border-b border-border bg-card px-3.5 pb-3 pt-3">
         <Input
@@ -157,7 +197,7 @@ export default function Customers() {
             )
           }
         />
-        {searching || !inHands ? null : (
+        {searching || !inHands || appleBar ? null : (
           <Pressable
             role="button"
             onPress={() => router.push(businessHref(business.id, 'customers/in-hands') as Href)}
@@ -168,7 +208,7 @@ export default function Customers() {
             <Icon as={ChevronRight} className="size-4 text-text-3" />
           </Pressable>
         )}
-        {searching ? null : (
+        {searching || appleBar ? null : (
           <Segmented
             value={tab}
             onChange={setTab}

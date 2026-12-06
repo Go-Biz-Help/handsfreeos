@@ -9,6 +9,7 @@ import {
   type MoneyTab,
 } from '@hfos/core';
 import { router, type Href } from 'expo-router';
+import type { SFSymbol } from 'expo-symbols';
 import * as React from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 
@@ -22,7 +23,8 @@ import {
   PlanRowView,
 } from '@/components/money/money-rows';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import type { ColumnAction } from '@/components/shell/duo-header';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { openWeb } from '@/lib/open-web';
@@ -56,6 +58,7 @@ export default function Money() {
   const timeZone = useMoneyZone();
   const now = useMoneyNow();
   const [tab, setTab] = React.useState<MoneyTab>('invoices');
+  const appleBar = useAppleBar();
   const summary = useMoneySummary(timeZone);
 
   const invoices = useInvoices();
@@ -72,13 +75,64 @@ export default function Money() {
     [business.id],
   );
 
+  const newOnWeb =
+    whole && (tab === 'invoices' || tab === 'estimates')
+      ? () => void openWeb(`/app/w/${business.id}/money/${tab}/new`)
+      : null;
+  // On the iPhone Duo, which list, Expenses and New on the web are buttons in the column; the row of tabs goes.
+  const column: ColumnAction[] | undefined = appleBar
+    ? [
+        ...(newOnWeb
+          ? [
+              {
+                label: tab === 'invoices' ? 'New invoice on the web' : 'New estimate on the web',
+                sf: 'plus' as const,
+                onPress: newOnWeb,
+                testID: `${tab}-new`,
+                keep: true,
+              },
+            ]
+          : []),
+        {
+          label: MONEY_TAB_LABELS[tab],
+          sf: MONEY_TAB_SF[tab],
+          testID: 'money-show',
+          keep: true,
+          choices: tabs.map((t) => ({
+            label: MONEY_TAB_LABELS[t],
+            sf: MONEY_TAB_SF[t],
+            on: t === tab,
+            onPress: () => setTab(t),
+          })),
+        },
+        ...(summary && whole
+          ? [
+              {
+                label: EXPENSES_TAB_LABEL,
+                sf: 'receipt' as const,
+                onPress: () => router.push(businessHref(business.id, 'money/expenses') as Href),
+                testID: 'money-expenses',
+                keep: true,
+              },
+            ]
+          : []),
+      ]
+    : undefined;
+
   return (
-    <Screen title="Money" subtitle={MONEY_DESCRIPTION} leading="back" testID="money" scroll={false}>
+    <Screen
+      title="Money"
+      subtitle={MONEY_DESCRIPTION}
+      leading="back"
+      testID="money"
+      scroll={false}
+      column={column}
+    >
       {summary ? (
         <View className="gap-2 px-3 pb-3 pt-3">
           <HeadlineStrip summary={summary} timeZone={timeZone} />
           <HeadlineNote summary={summary} timeZone={timeZone} />
-          {whole ? (
+          {whole && !appleBar ? (
             <Pressable
               role="button"
               onPress={() => router.push(businessHref(business.id, 'money/expenses') as Href)}
@@ -105,30 +159,32 @@ export default function Money() {
         </View>
       )}
 
-      <View className="flex-row gap-1.5 px-3 pb-3" testID="money-tabs">
-        {tabs.map((t) => (
-          <Pressable
-            key={t}
-            role="tab"
-            accessibilityState={{ selected: t === tab }}
-            testID={`money-tab-${t}`}
-            onPress={() => setTab(t)}
-            className={cn(
-              'h-11 flex-1 items-center justify-center rounded-full border',
-              t === tab ? 'border-transparent bg-accent-soft' : 'border-border-strong bg-card',
-            )}
-          >
-            <Text
+      {appleBar ? null : (
+        <View className="flex-row gap-1.5 px-3 pb-3" testID="money-tabs">
+          {tabs.map((t) => (
+            <Pressable
+              key={t}
+              role="tab"
+              accessibilityState={{ selected: t === tab }}
+              testID={`money-tab-${t}`}
+              onPress={() => setTab(t)}
               className={cn(
-                'text-[13px] font-medium',
-                t === tab ? 'text-accent-text' : 'text-text-2',
+                'h-11 flex-1 items-center justify-center rounded-full border',
+                t === tab ? 'border-transparent bg-accent-soft' : 'border-border-strong bg-card',
               )}
             >
-              {MONEY_TAB_LABELS[t]}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+              <Text
+                className={cn(
+                  'text-[13px] font-medium',
+                  t === tab ? 'text-accent-text' : 'text-text-2',
+                )}
+              >
+                {MONEY_TAB_LABELS[t]}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
 
       {tab === 'invoices' ? (
         <List
@@ -148,7 +204,7 @@ export default function Money() {
               ? 'Members see only the invoices for jobs they are on. Owners and admins see them all.'
               : null
           }
-          onNew={whole ? () => void openWeb(`/app/w/${business.id}/money/invoices/new`) : null}
+          onNew={appleBar ? null : newOnWeb}
           newLabel="New invoice on the web"
         />
       ) : tab === 'estimates' ? (
@@ -165,7 +221,7 @@ export default function Money() {
             />
           )}
           note={null}
-          onNew={whole ? () => void openWeb(`/app/w/${business.id}/money/estimates/new`) : null}
+          onNew={appleBar ? null : newOnWeb}
           newLabel="New estimate on the web"
         />
       ) : tab === 'payments' ? (
@@ -273,3 +329,11 @@ function List<T extends { id: string }>({
     />
   );
 }
+
+/** Each list's symbol in the column's menu on the iPhone Duo. */
+const MONEY_TAB_SF = {
+  invoices: 'doc.text',
+  estimates: 'list.bullet.rectangle',
+  payments: 'creditcard',
+  plans: 'arrow.triangle.2.circlepath',
+} as const satisfies Record<MoneyTab, SFSymbol>;

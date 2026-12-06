@@ -60,3 +60,11 @@ export function fitColumn<T>(
     more: items.filter((i) => !keep.has(i)),
   };
 }
+
+/**
+ * Whether the tabs step aside, from the route's segments inside the tabs (`(more)`, `money`…): on More's screens past
+ * its list, which then have the whole column (the owner's pick, 6 Dec 2026). See `useTabsStepAside` in ./duo-tabs.tsx.
+ */
+export function stepsAside(inTabs: readonly string[]): boolean {
+  return inTabs[0] === '(more)' && inTabs.length > 1 && inTabs[1] !== 'more';
+}

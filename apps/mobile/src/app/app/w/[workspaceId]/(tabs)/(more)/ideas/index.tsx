@@ -13,10 +13,11 @@ import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { Lightbulb, MessageSquare, Plus, Search, SlidersHorizontal, X } from '@/components/icons';
 import { IdeaFiltersSheet } from '@/components/ideas/filters-sheet';
 import { IdeasLoading, IdeasNeedSignal, StatusPill } from '@/components/ideas/idea-bits';
-import { IdeasTabs } from '@/components/ideas/ideas-tabs';
+import { IdeasTabs, useIdeasTabsColumn } from '@/components/ideas/ideas-tabs';
 import { VoteButton } from '@/components/ideas/vote-button';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import type { ColumnAction } from '@/components/shell/duo-header';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -64,6 +65,42 @@ export default function Ideas() {
   const chosen = [filters.status !== 'open', filters.mine !== null, filters.areaId !== null].filter(
     Boolean,
   ).length;
+  // On the iPhone Duo, the three pages, the sort and the filters are buttons in the column; the search box stays.
+  const appleBar = useAppleBar();
+  const pages = useIdeasTabsColumn('ideas');
+  const shareAction = {
+    label: IDEAS_WORDS.share,
+    icon: Plus,
+    sf: 'plus' as const,
+    onPress: share,
+    testID: 'share-idea',
+  };
+  const column: ColumnAction[] | undefined = appleBar
+    ? [
+        { ...shareAction, keep: true },
+        pages,
+        {
+          label: IDEA_SORT_WORDS[filters.sort],
+          sf: 'arrow.up.arrow.down',
+          testID: 'ideas-sort',
+          keep: true,
+          choices: IDEA_SORTS.map((sort) => ({
+            label: IDEA_SORT_WORDS[sort],
+            on: filters.sort === sort,
+            onPress: () => setFilters((f) => ({ ...f, sort })),
+          })),
+        },
+        {
+          label: chosen ? `${IDEAS_WORDS.filters}: ${chosen}` : IDEAS_WORDS.filters,
+          sf: chosen
+            ? 'line.3.horizontal.decrease.circle.fill'
+            : 'line.3.horizontal.decrease.circle',
+          onPress: () => setChoosing(true),
+          testID: 'ideas-filters-open',
+          keep: true,
+        },
+      ]
+    : undefined;
 
   return (
     <Screen
@@ -72,12 +109,11 @@ export default function Ideas() {
       back={businessHref(business.id, 'more')}
       scroll={false}
       testID="ideas"
-      actions={[
-        { label: IDEAS_WORDS.share, icon: Plus, sf: 'plus', onPress: share, testID: 'share-idea' },
-      ]}
+      actions={[shareAction]}
+      column={column}
     >
       <View className="gap-3 border-b border-border bg-card px-3.5 pb-3 pt-3">
-        <IdeasTabs current="ideas" />
+        {appleBar ? null : <IdeasTabs current="ideas" />}
         <Input
           value={typed}
           onChangeText={setTyped}
@@ -105,29 +141,33 @@ export default function Ideas() {
             )
           }
         />
-        <View className="flex-row items-center gap-2">
-          <Segmented
-            className="flex-1"
-            value={filters.sort}
-            onChange={(sort: IdeaSort) => setFilters((f) => ({ ...f, sort }))}
-            label={IDEAS_WORDS.sortLabel}
-            options={IDEA_SORTS.map((s) => ({
-              value: s,
-              label: IDEA_SORT_WORDS[s],
-              testID: `ideas-sort-${s}`,
-            }))}
-          />
-          <Button
-            variant="secondary"
-            size="md"
-            icon={SlidersHorizontal}
-            onPress={() => setChoosing(true)}
-            accessibilityLabel={chosen ? `${IDEAS_WORDS.filters}: ${chosen}` : IDEAS_WORDS.filters}
-            testID="ideas-filters-open"
-          >
-            {chosen ? String(chosen) : null}
-          </Button>
-        </View>
+        {appleBar ? null : (
+          <View className="flex-row items-center gap-2">
+            <Segmented
+              className="flex-1"
+              value={filters.sort}
+              onChange={(sort: IdeaSort) => setFilters((f) => ({ ...f, sort }))}
+              label={IDEAS_WORDS.sortLabel}
+              options={IDEA_SORTS.map((s) => ({
+                value: s,
+                label: IDEA_SORT_WORDS[s],
+                testID: `ideas-sort-${s}`,
+              }))}
+            />
+            <Button
+              variant="secondary"
+              size="md"
+              icon={SlidersHorizontal}
+              onPress={() => setChoosing(true)}
+              accessibilityLabel={
+                chosen ? `${IDEAS_WORDS.filters}: ${chosen}` : IDEAS_WORDS.filters
+              }
+              testID="ideas-filters-open"
+            >
+              {chosen ? String(chosen) : null}
+            </Button>
+          </View>
+        )}
       </View>
 
       {board.data ? (

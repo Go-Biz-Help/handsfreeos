@@ -24,7 +24,8 @@ import {
 import { Info } from '@/components/icons';
 import { WorkflowApprovalCard } from '@/components/home/approval-card';
 import { useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import type { ColumnAction } from '@/components/shell/duo-header';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Avatar } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
 import { FlashItem } from '@/components/ui/flash-item';
@@ -70,6 +71,7 @@ export default function Approvals() {
   const params = useLocalSearchParams<{ filter?: string; approval?: string; draft?: string }>();
   const now = useNow();
   const [view, setView] = React.useState<View_>('waiting');
+  const appleBar = useAppleBar();
   const [filter, setFilter] = React.useState<Filter>(
     FILTERS.find((f) => f === params.filter) ?? 'all',
   );
@@ -137,51 +139,113 @@ export default function Approvals() {
   }, [lit]);
   const flash = React.useMemo(() => ({ flashing: lit, reveal: () => undefined }), [lit]);
 
+  // On the iPhone Duo, Waiting or Decided and the filter are one menu in the column; the row above the list goes.
+  const waitingLabel = APPROVALS_WORDS.waitingTab(all.length);
+  const decidedLabel = APPROVALS_WORDS.decidedTab(
+    decided.fetchedAt === null ? 0 : decidedRows.length,
+  );
+  const column: ColumnAction[] | undefined = appleBar
+    ? [
+        {
+          label: view === 'waiting' ? waitingLabel : decidedLabel,
+          sf:
+            view === 'waiting' && filter !== 'all'
+              ? 'line.3.horizontal.decrease.circle.fill'
+              : 'line.3.horizontal.decrease.circle',
+          testID: 'approvals-show',
+          keep: true,
+          choices: [
+            {
+              label: 'Approvals',
+              group: [
+                {
+                  label: waitingLabel,
+                  on: view === 'waiting',
+                  onPress: () => setView('waiting'),
+                },
+                {
+                  label: decidedLabel,
+                  on: view === 'decided',
+                  onPress: () => setView('decided'),
+                },
+              ],
+            },
+            ...(view === 'waiting' && name
+              ? [
+                  {
+                    label: 'Only',
+                    group: [
+                      {
+                        label: APPROVALS_WORDS.filterAll(all.length),
+                        on: filter === 'all',
+                        onPress: () => setFilter('all'),
+                      },
+                      {
+                        label: APPROVALS_WORDS.filterWorkflows(flows.length),
+                        on: filter === 'workflows',
+                        onPress: () => setFilter('workflows'),
+                      },
+                      {
+                        label: APPROVALS_WORDS.filterTeammate(name, openDrafts.length),
+                        on: filter === 'ai',
+                        onPress: () => setFilter('ai'),
+                      },
+                    ],
+                  },
+                ]
+              : []),
+          ],
+        },
+      ]
+    : undefined;
+
   return (
-    <Screen title="Approvals" leading="back" testID="approvals" scroll={false}>
-      <View className="gap-2.5 border-b border-border bg-card px-3.5 py-3">
-        <Segmented<View_>
-          label="Approvals"
-          value={view}
-          onChange={setView}
-          options={[
-            {
-              value: 'waiting',
-              label: APPROVALS_WORDS.waitingTab(all.length),
-              testID: 'approvals-tab-waiting',
-            },
-            {
-              value: 'decided',
-              label: APPROVALS_WORDS.decidedTab(
-                decided.fetchedAt === null ? 0 : decidedRows.length,
-              ),
-              testID: 'approvals-tab-decided',
-            },
-          ]}
-        />
-        {view === 'waiting' && name ? (
-          <View className="flex-row flex-wrap gap-1.5">
-            <FilterChip
-              label={APPROVALS_WORDS.filterAll(all.length)}
-              on={filter === 'all'}
-              onPress={() => setFilter('all')}
-              testID="approvals-filter-all"
-            />
-            <FilterChip
-              label={APPROVALS_WORDS.filterWorkflows(flows.length)}
-              on={filter === 'workflows'}
-              onPress={() => setFilter('workflows')}
-              testID="approvals-filter-workflows"
-            />
-            <FilterChip
-              label={APPROVALS_WORDS.filterTeammate(name, openDrafts.length)}
-              on={filter === 'ai'}
-              onPress={() => setFilter('ai')}
-              testID="approvals-filter-ai"
-            />
-          </View>
-        ) : null}
-      </View>
+    <Screen title="Approvals" leading="back" testID="approvals" scroll={false} column={column}>
+      {appleBar ? null : (
+        <View className="gap-2.5 border-b border-border bg-card px-3.5 py-3">
+          <Segmented<View_>
+            label="Approvals"
+            value={view}
+            onChange={setView}
+            options={[
+              {
+                value: 'waiting',
+                label: APPROVALS_WORDS.waitingTab(all.length),
+                testID: 'approvals-tab-waiting',
+              },
+              {
+                value: 'decided',
+                label: APPROVALS_WORDS.decidedTab(
+                  decided.fetchedAt === null ? 0 : decidedRows.length,
+                ),
+                testID: 'approvals-tab-decided',
+              },
+            ]}
+          />
+          {view === 'waiting' && name ? (
+            <View className="flex-row flex-wrap gap-1.5">
+              <FilterChip
+                label={APPROVALS_WORDS.filterAll(all.length)}
+                on={filter === 'all'}
+                onPress={() => setFilter('all')}
+                testID="approvals-filter-all"
+              />
+              <FilterChip
+                label={APPROVALS_WORDS.filterWorkflows(flows.length)}
+                on={filter === 'workflows'}
+                onPress={() => setFilter('workflows')}
+                testID="approvals-filter-workflows"
+              />
+              <FilterChip
+                label={APPROVALS_WORDS.filterTeammate(name, openDrafts.length)}
+                on={filter === 'ai'}
+                onPress={() => setFilter('ai')}
+                testID="approvals-filter-ai"
+              />
+            </View>
+          ) : null}
+        </View>
+      )}
       {view === 'waiting' ? (
         <FlatList
           ref={listRef}

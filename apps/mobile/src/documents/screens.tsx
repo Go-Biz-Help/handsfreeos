@@ -136,27 +136,84 @@ export function DocumentsScreen() {
   const { business } = useBusiness();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = React.useState<Tab>(params.tab === 'templates' ? 'templates' : 'sent');
+  const [filter, setFilter] = React.useState<Filter>('all');
+  // On the iPhone Duo, Sent or Templates and the state to show are one menu in the column, not rows on the page.
+  const appleBar = useAppleBar();
+  const column: ColumnAction[] | undefined = appleBar
+    ? [
+        {
+          label: tab === 'sent' ? W.sent : W.templates,
+          sf:
+            filter !== 'all' && tab === 'sent'
+              ? 'line.3.horizontal.decrease.circle.fill'
+              : 'line.3.horizontal.decrease.circle',
+          testID: 'documents-show',
+          keep: true,
+          choices: [
+            {
+              label: W.title,
+              group: [
+                { label: W.sent, on: tab === 'sent', onPress: () => setTab('sent') },
+                { label: W.templates, on: tab === 'templates', onPress: () => setTab('templates') },
+              ],
+            },
+            ...(tab === 'sent'
+              ? [
+                  {
+                    label: 'Show',
+                    group: FILTERS.map((f) => ({
+                      label: f === 'all' ? W.allStates : DOCUMENT_STATUS_LABELS[f],
+                      on: filter === f,
+                      onPress: () => setFilter(f),
+                    })),
+                  },
+                ]
+              : []),
+          ],
+        },
+      ]
+    : undefined;
   return (
-    <Screen title={W.title} leading="back" testID="documents" contentClassName="gap-3">
-      <Segmented
-        value={tab}
-        onChange={setTab}
-        label={W.title}
-        options={[
-          { value: 'sent', label: W.sent, testID: 'documents-tab-sent' },
-          { value: 'templates', label: W.templates, testID: 'documents-tab-templates' },
-        ]}
-      />
-      {tab === 'sent' ? <SentList /> : <TemplateList workspaceId={business.id} />}
+    <Screen
+      title={W.title}
+      leading="back"
+      testID="documents"
+      contentClassName="gap-3"
+      column={column}
+    >
+      {appleBar ? null : (
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          label={W.title}
+          options={[
+            { value: 'sent', label: W.sent, testID: 'documents-tab-sent' },
+            { value: 'templates', label: W.templates, testID: 'documents-tab-templates' },
+          ]}
+        />
+      )}
+      {tab === 'sent' ? (
+        <SentList filter={filter} setFilter={setFilter} chips={!appleBar} />
+      ) : (
+        <TemplateList workspaceId={business.id} />
+      )}
     </Screen>
   );
 }
 
-function SentList() {
+function SentList({
+  filter,
+  setFilter,
+  chips,
+}: {
+  filter: Filter;
+  setFilter: (filter: Filter) => void;
+  /** The row of states over the list; on the iPhone Duo they're in the column's menu instead. */
+  chips: boolean;
+}) {
   const { business } = useBusiness();
   const canSend = useSendsDocuments();
   const calls = React.useMemo(() => documentCalls(business.id), [business.id]);
-  const [filter, setFilter] = React.useState<Filter>('all');
   const key = `${business.id}:${filter}`;
   const load = React.useCallback(async () => {
     const [list, templates] = await Promise.all([
@@ -215,22 +272,24 @@ function SentList() {
           </Text>
         )
       ) : null}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerClassName="gap-1.5 px-0.5"
-        testID="documents-filter"
-      >
-        {FILTERS.map((f) => (
-          <FilterChip
-            key={f}
-            label={f === 'all' ? W.allStates : DOCUMENT_STATUS_LABELS[f]}
-            on={filter === f}
-            onPress={() => setFilter(f)}
-            testID={`documents-filter-${f}`}
-          />
-        ))}
-      </ScrollView>
+      {chips ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerClassName="gap-1.5 px-0.5"
+          testID="documents-filter"
+        >
+          {FILTERS.map((f) => (
+            <FilterChip
+              key={f}
+              label={f === 'all' ? W.allStates : DOCUMENT_STATUS_LABELS[f]}
+              on={filter === f}
+              onPress={() => setFilter(f)}
+              testID={`documents-filter-${f}`}
+            />
+          ))}
+        </ScrollView>
+      ) : null}
       {data ? (
         rows.length ? (
           <>

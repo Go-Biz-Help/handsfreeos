@@ -1,7 +1,10 @@
+import { useSegments } from 'expo-router';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import * as React from 'react';
 
 import { colors, fonts, useThemeName } from '@/theme';
 
+import { stepsAside } from './duo-column';
 import { TABS } from './tab-bar';
 
 /**
@@ -13,6 +16,7 @@ import { TABS } from './tab-bar';
  */
 export function DuoTabs() {
   const theme = useThemeName();
+  const hidden = useTabsStepAside();
   const c = colors[theme];
   const label = { fontFamily: fonts.sans, fontWeight: '500' } as const;
   return (
@@ -25,6 +29,7 @@ export function DuoTabs() {
       }}
       badgeBackgroundColor={c.danger}
       minimizeBehavior="never"
+      hidden={hidden}
       unstable_nativeProps={{ colorScheme: theme }}
     >
       {TABS.map((tab) => (
@@ -40,4 +45,18 @@ export function DuoTabs() {
       ))}
     </NativeTabs>
   );
+}
+
+/**
+ * Whether the tabs step aside: on a screen More opened (Money, Settings, an add-on), not on More's own list, so that
+ * screen has the whole column for its buttons and Back brings the tabs back (the owner's pick, 6 Dec 2026). A screen
+ * pushed over the tabs from one of those (a customer from Customers) leaves it as it was, so the tabs don't come back
+ * under it and then leave again on the way back.
+ */
+export function useTabsStepAside(): boolean {
+  const segments = useSegments() as readonly string[];
+  const last = React.useRef(false);
+  const at = segments.indexOf('(tabs)');
+  if (at >= 0) last.current = stepsAside(segments.slice(at + 1));
+  return last.current;
 }

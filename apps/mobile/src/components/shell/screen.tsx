@@ -62,7 +62,8 @@ export function Screen(props: ScreenProps) {
   const place = React.useContext(TabPlace);
   const overTabs = React.useContext(OverTabs);
   if (props.embedded) return <PaneScreen {...props} />;
-  if (isDuo() && place) return <DuoTabScreen {...props} first={place.first} />;
+  if (isDuo() && place)
+    return <DuoTabScreen {...props} first={place.first} stepAside={place.stepAside} />;
   if (isDuo() && overTabs) return <DuoPushedScreen {...props} />;
   return <PhoneScreen {...props} />;
 }
@@ -84,10 +85,22 @@ function duoButtons(props: ScreenProps) {
     : { ...props, actions: props.actions };
 }
 
-/** In a tab on the Duo: Apple's top bar, with the business switcher on the tab's first screen and Back after it. */
-function DuoTabScreen({ first, ...props }: ScreenProps & { first: string }) {
+/**
+ * In a tab on the Duo: Apple's top bar, with the business switcher on the tab's first screen and Back after it. Where
+ * the tabs step aside (More's screens past its list), the column below Back is the screen's own.
+ */
+function DuoTabScreen({
+  first,
+  stepAside,
+  ...props
+}: ScreenProps & { first: string; stepAside?: boolean }) {
   const route = useRoute();
-  const sheet = useDuoHeader({ ...duoButtons(props), first: route.name === first });
+  const isFirst = route.name === first;
+  const sheet = useDuoHeader({
+    ...duoButtons(props),
+    first: isFirst,
+    tabs: !(stepAside && !isFirst),
+  });
   return (
     <Frame testID={props.testID}>
       {/* The stack keeps the content below Apple's top bar itself. */}

@@ -5,9 +5,9 @@ import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 
 import { ChevronUp, Megaphone } from '@/components/icons';
 import { IdeasLoading, IdeasNeedSignal, KindPill, PlainText } from '@/components/ideas/idea-bits';
-import { IdeasTabs } from '@/components/ideas/ideas-tabs';
+import { IdeasTabs, useIdeasTabsColumn } from '@/components/ideas/ideas-tabs';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -44,17 +44,24 @@ export default function WhatsNew() {
     void ideaCommands.markSeen().catch(() => undefined);
   }, [loaded]);
 
+  // On the iPhone Duo the three pages are a menu in the column, not a row on the page.
+  const appleBar = useAppleBar();
+  const pages = useIdeasTabsColumn('whats-new');
+
   return (
     <Screen
       title={IDEAS_WORDS.tabs.whatsNew}
       leading="back"
       back={businessHref(business.id, 'more')}
       scroll={false}
+      column={appleBar ? [pages] : undefined}
       testID="whats-new"
     >
-      <View className="gap-3 border-b border-border bg-card px-3.5 pb-3 pt-3">
-        <IdeasTabs current="whats-new" />
-      </View>
+      {appleBar ? null : (
+        <View className="gap-3 border-b border-border bg-card px-3.5 pb-3 pt-3">
+          <IdeasTabs current="whats-new" />
+        </View>
+      )}
 
       {list.data ? (
         <FlatList

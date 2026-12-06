@@ -10,7 +10,11 @@ import { DuoTopRoom } from './duo-top-room';
  * over them, a full-screen modal). On the iPhone Duo a tab's screens show Apple's top bar instead of the phone's own
  * (./duo-header.tsx).
  */
-export const TabPlace = React.createContext<{ readonly first: string } | null>(null);
+export const TabPlace = React.createContext<{
+  readonly first: string;
+  /** On the Duo the tabs step aside for the tab's other screens (More's), which get the whole column. */
+  readonly stepAside?: boolean;
+} | null>(null);
 
 /**
  * A screen pushed over the five tabs (a conversation, a customer, an appointment), set by the business's stack
@@ -48,12 +52,15 @@ type Listeners = React.ComponentProps<typeof Stack>['screenListeners'];
 export function TabStack({
   first,
   screenListeners,
+  stepAside = false,
 }: {
   first: string;
   screenListeners?: Listeners;
+  /** The tabs step aside on the Duo for every screen of this tab but its first (see ./duo-tabs.tsx). */
+  stepAside?: boolean;
 }) {
   const theme = useThemeName();
-  const place = React.useMemo(() => ({ first }), [first]);
+  const place = React.useMemo(() => ({ first, stepAside }), [first, stepAside]);
   return (
     <TabPlace.Provider value={place}>
       {/* Apple's tabs measure the safe area again for each tab, so the Duo's room at the top goes in again here. */}

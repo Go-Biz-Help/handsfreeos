@@ -13,7 +13,8 @@ import { useActionsSheet } from '@/components/ui/actions-sheet';
 import { SwipeRow } from '@/components/ui/swipe-row';
 import { buzz } from '@/lib/haptics';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import type { ColumnAction } from '@/components/shell/duo-header';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
 import { Text } from '@/components/ui/text';
@@ -33,6 +34,7 @@ export default function Tasks() {
   // A task a search found (`?task=`) may be anyone's.
   const [scope, setScope] = React.useState<TaskScope>(params.task ? 'all' : 'mine');
   const [adding, setAdding] = React.useState(false);
+  const appleBar = useAppleBar();
   const list = useTasks(scope);
   const members = useMembers();
 
@@ -92,29 +94,61 @@ export default function Tasks() {
     openRecord(found);
   }, [params.task, list.groups, list.done, openRecord]);
 
+  // On the iPhone Duo, New task and Mine or Everyone are buttons in the column.
+  const mine = `${TASK_WORDS.mine} · ${list.counts.mine}`;
+  const everyone = `${TASK_WORDS.everyone} · ${list.counts.all}`;
+  const column: ColumnAction[] | undefined = appleBar
+    ? [
+        {
+          label: TASK_WORDS.newTask,
+          sf: 'plus',
+          onPress: () => setAdding(true),
+          testID: 'tasks-new',
+          keep: true,
+        },
+        {
+          label: scope === 'mine' ? mine : everyone,
+          sf: scope === 'mine' ? 'person' : 'person.2',
+          testID: 'tasks-scope',
+          keep: true,
+          choices: [
+            { label: mine, sf: 'person', on: scope === 'mine', onPress: () => setScope('mine') },
+            {
+              label: everyone,
+              sf: 'person.2',
+              on: scope === 'all',
+              onPress: () => setScope('all'),
+            },
+          ],
+        },
+      ]
+    : undefined;
+
   return (
-    <Screen title={TASK_WORDS.title} leading="back" testID="tasks" scroll={false}>
+    <Screen title={TASK_WORDS.title} leading="back" testID="tasks" scroll={false} column={column}>
       <View className="gap-3 border-b border-border bg-card px-3.5 pb-3 pt-3">
         <Text className="text-[13px] text-text-2" testID="tasks-summary">
           {tasksSummary(scope === 'mine' ? list.counts.mine : list.counts.all, list.timeZone)}
         </Text>
-        <Segmented
-          value={scope}
-          onChange={setScope}
-          label="Whose tasks"
-          options={[
-            {
-              value: 'mine',
-              label: `${TASK_WORDS.mine} · ${list.counts.mine}`,
-              testID: 'tasks-mine',
-            },
-            {
-              value: 'all',
-              label: `${TASK_WORDS.everyone} · ${list.counts.all}`,
-              testID: 'tasks-everyone',
-            },
-          ]}
-        />
+        {appleBar ? null : (
+          <Segmented
+            value={scope}
+            onChange={setScope}
+            label="Whose tasks"
+            options={[
+              {
+                value: 'mine',
+                label: `${TASK_WORDS.mine} · ${list.counts.mine}`,
+                testID: 'tasks-mine',
+              },
+              {
+                value: 'all',
+                label: `${TASK_WORDS.everyone} · ${list.counts.all}`,
+                testID: 'tasks-everyone',
+              },
+            ]}
+          />
+        )}
       </View>
 
       <SectionList
@@ -190,17 +224,19 @@ export default function Tasks() {
           )
         }
         ListFooterComponent={
-          <View className="pt-4">
-            <Button
-              variant="secondary"
-              size="md"
-              onPress={() => setAdding(true)}
-              className="min-h-11 self-start"
-              testID="tasks-new"
-            >
-              {TASK_WORDS.newTask}
-            </Button>
-          </View>
+          appleBar ? null : (
+            <View className="pt-4">
+              <Button
+                variant="secondary"
+                size="md"
+                onPress={() => setAdding(true)}
+                className="min-h-11 self-start"
+                testID="tasks-new"
+              >
+                {TASK_WORDS.newTask}
+              </Button>
+            </View>
+          )
         }
       />
 
