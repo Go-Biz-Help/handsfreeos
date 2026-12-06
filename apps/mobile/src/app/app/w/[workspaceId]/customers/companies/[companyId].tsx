@@ -13,6 +13,7 @@ import {
   ACTION_ICONS,
   headLine,
   RecordActions,
+  recordColumn,
   RecordHead,
   type RecordAction,
   type RecordTab,
@@ -20,7 +21,7 @@ import {
 import { RecordBody } from '@/components/customers/record-screen';
 import { EditSheet, RECORD_SHEET_WORDS } from '@/components/customers/sheets';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Avatar } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
@@ -40,6 +41,7 @@ export default function CompanyScreen() {
   const canDelete = holds(useGrants(), 'records.delete');
   const { online } = useNetwork();
   const [deleting, setDeleting] = React.useState(false);
+  const appleBar = useAppleBar();
   const [tab, setTab] = React.useState<RecordTab>('timeline');
   const [sheets, setSheets] = React.useState({
     note: false,
@@ -103,7 +105,13 @@ export default function CompanyScreen() {
   };
 
   return (
-    <Screen title={company.name} leading="back" testID="company">
+    <Screen
+      title={company.name}
+      leading="back"
+      // On the iPhone Duo the buttons are in the column down the edge, not on the page.
+      column={appleBar ? recordColumn(actions) : undefined}
+      testID="company"
+    >
       <RecordHead
         name={company.name}
         seed={company.id}
@@ -115,7 +123,7 @@ export default function CompanyScreen() {
         tags={company.tags}
         onTags={() => onSheet('tags', true)}
       >
-        <RecordActions actions={actions} />
+        {appleBar ? null : <RecordActions actions={actions} />}
       </RecordHead>
 
       <Card className="gap-2 px-3.5 py-3" testID="company-people">

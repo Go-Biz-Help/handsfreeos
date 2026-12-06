@@ -2,8 +2,10 @@ import { renderHook } from '@testing-library/react-native';
 import type { NativeStackHeaderItem } from 'expo-router';
 import { Dimensions } from 'react-native';
 
+import { recordColumn } from '@/components/customers/bits';
+
 import { columnRoom, fitColumn } from '../duo-column';
-import { useDuoHeader } from '../duo-header';
+import { useDuoHeader, type ColumnAction } from '../duo-header';
 
 /**
  * The iPhone Duo's column holds only so many of Apple's buttons above the tabs; the rest go in a "…" menu (owner,
@@ -22,10 +24,11 @@ describe('columnRoom', () => {
     expect(columnRoom({ width: 475, height: 669, tabs: true })).toBe(2);
   });
 
-  it('holds far more with no tabs below, and has no limit held upright, where there is no column', () => {
+  it('holds far more with no tabs below, and held upright as many as fit in the bar along the top', () => {
     expect(columnRoom({ ...OUTER, tabs: false })).toBe(6);
     expect(columnRoom({ ...SIDEWAYS, tabs: false })).toBe(7);
-    expect(columnRoom({ ...UPRIGHT, tabs: true })).toBe(Infinity);
+    expect(columnRoom({ ...UPRIGHT, tabs: true })).toBe(8);
+    expect(columnRoom({ ...UPRIGHT, tabs: false })).toBe(8);
   });
 });
 
@@ -91,11 +94,17 @@ const ACTIONS = [
   },
 ] as const;
 
-async function rightItems(size: { width: number; height: number }, first = true) {
+async function rightItems(
+  size: { width: number; height: number },
+  first = true,
+  more: Partial<Parameters<typeof useDuoHeader>[0]> = {},
+) {
   jest.spyOn(Dimensions, 'get').mockReturnValue({ ...size, scale: 3, fontScale: 1 });
   mockSetOptions.mockClear();
   mockCanGoBack = !first;
-  await renderHook(() => useDuoHeader({ title: 'Inbox', actions: [...ACTIONS] as never, first }));
+  await renderHook(() =>
+    useDuoHeader({ title: 'Inbox', actions: [...ACTIONS] as never, first, ...more }),
+  );
   const options = mockSetOptions.mock.calls.at(-1)![0] as {
     unstable_headerRightItems: () => NativeStackHeaderItem[];
   };
@@ -137,5 +146,109 @@ it('held upright, where the buttons are in the bar along the top, keeps them all
     'bell-button',
     'ask-handsfreeos',
     'app-bar-search',
+  ]);
+});
+
+type Menu = Extract<NativeStackHeaderItem, { type: 'menu' }>;
+
+// A customer's screen, pushed over the tabs (owner, 6 Dec 2026: "taking some of the buttons and putting them in that
+// vertical tab bar"): Call, Text, Email and Book keep their places; the rest go in the "…".
+const button = (testID: string, keep = false): ColumnAction => ({
+  label: testID,
+  sf: 'circle',
+  onPress: jest.fn(),
+  testID,
+  keep,
+});
+const RECORD: ColumnAction[] = [
+  button('record-call', true),
+  { ...button('record-text', true), disabled: true },
+  button('record-email', true),
+  button('record-book', true),
+  button('record-note'),
+  button('record-photo'),
+  button('record-task'),
+];
+const pushed = (size: { width: number; height: number }, actions = RECORD, more = {}) =>
+  rightItems(size, false, { actions, leading: 'back', tabs: false, ...more });
+
+it('over the tabs, keeps a customer’s Call, Text, Email and Book under Back, and the rest in the "…"', async () => {
+  const items = await pushed(OUTER);
+  expect(names(items)).toEqual([
+    'record-call',
+    'record-text',
+    'record-email',
+    'record-book',
+    'duo-more',
+  ]);
+  // Text with no number to text stays, greyed out.
+  expect((items[1] as Extract<NativeStackHeaderItem, { type: 'button' }>).disabled).toBe(true);
+  expect((items[4] as Menu).menu.items.map((i) => i.label)).toEqual([
+    'Notifications, 12 new',
+    'Ask HandsFreeOS',
+    'record-note',
+    'record-photo',
+    'record-task',
+  ]);
+});
+
+it('over the tabs held sideways, has room for the bell as well', async () => {
+  expect(names(await pushed(SIDEWAYS))).toEqual([
+    'record-call',
+    'record-text',
+    'record-email',
+    'record-book',
+    'bell-button',
+    'duo-more',
+  ]);
+});
+
+it('leaves the bell out where the screen says so (a conversation)', async () => {
+  const items = await pushed(SIDEWAYS, [button('thread-call', true)], { bell: false });
+  expect(names(items)).toEqual(['thread-call', 'ask-handsfreeos']);
+});
+
+it('shows a button with choices as a menu, what’s picked ticked, and as a menu of its own in the "…"', async () => {
+  const pickText = jest.fn();
+  const pickEmail = jest.fn();
+  const mode: ColumnAction = {
+    label: 'Text or email',
+    sf: 'message',
+    testID: 'composer-mode',
+    choices: [
+      { label: 'Text', on: true, onPress: pickText },
+      { label: 'Email', onPress: pickEmail },
+    ],
+  };
+  const sideways = await pushed(SIDEWAYS, [button('thread-call', true), mode]);
+  const menu = sideways.find((i) => i.type === 'menu' && i.identifier === 'composer-mode') as Menu;
+  expect(menu.menu.items.map((i) => [i.label, 'state' in i ? i.state : undefined])).toEqual([
+    ['Text', 'on'],
+    ['Email', undefined],
+  ]);
+  const email = menu.menu.items[1] as Extract<Menu['menu']['items'][number], { type: 'action' }>;
+  email.onPress();
+  expect(pickEmail).toHaveBeenCalled();
+
+  // On the outer screen with more buttons than fit, it goes in the "…" as a menu of its own.
+  const outer = await pushed(OUTER, [...RECORD, mode]);
+  const more = outer.at(-1) as Menu;
+  const inMore = more.menu.items.find((i) => i.label === 'Text or email');
+  expect(inMore).toMatchObject({ type: 'submenu' });
+});
+
+it('hands a customer’s rows of buttons to the column, Call, Text, Email and Book first, each with Apple’s symbol', () => {
+  const press = jest.fn();
+  const column = recordColumn([
+    { key: 'call', label: 'Call', icon: () => null, onPress: press, primary: true, disabled: true },
+    { key: 'text', label: 'Text', icon: () => null, onPress: press, primary: true },
+    { key: 'book', label: 'Book', icon: () => null, onPress: press },
+    { key: 'note', label: 'Note', icon: () => null, onPress: press },
+  ] as never);
+  expect(column.map((a) => [a.testID, a.sf, !!a.keep, !!a.disabled])).toEqual([
+    ['record-call', 'phone', true, true],
+    ['record-text', 'message', true, false],
+    ['record-book', 'calendar.badge.plus', true, false],
+    ['record-note', 'note.text', false, false],
   ]);
 });

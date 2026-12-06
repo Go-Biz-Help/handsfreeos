@@ -6,6 +6,7 @@ import {
   type NativeStackHeaderItem,
   type NativeStackNavigationOptions,
 } from 'expo-router';
+import type { SFSymbol } from 'expo-symbols';
 import * as React from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 
@@ -14,7 +15,7 @@ import { Text } from '@/components/ui/text';
 import { businessMark } from '@/lib/utils';
 import { colors, fonts, useThemeName } from '@/theme';
 
-import { useTopBarGo, type Leading, type TopBarAction } from './app-bar';
+import { useTopBarGo, type Leading } from './app-bar';
 import { bellBadge, useBell } from './bell';
 import { businessHref } from './business-context';
 import { columnRoom, fitColumn } from './duo-column';
@@ -22,6 +23,37 @@ import { columnRoom, fitColumn } from './duo-column';
 type Options = NativeStackNavigationOptions;
 type Button = Extract<NativeStackHeaderItem, { type: 'button' }>;
 type Menu = Extract<NativeStackHeaderItem, { type: 'menu' }>;
+type MenuEntry = Menu['menu']['items'][number];
+
+/**
+ * One of a screen's own buttons in Apple's bar on the iPhone Duo, which iOS puts in the column down the edge (or, when
+ * it doesn't fit, the "…" menu at its bottom). A top bar's `TopBarAction` (./app-bar.tsx) is one; a screen passes
+ * more as `column` (./screen.tsx) to move its own rows of buttons off the page there.
+ */
+export interface ColumnAction {
+  readonly label: string;
+  readonly sf: SFSymbol;
+  readonly onPress?: () => void;
+  readonly testID: string;
+  readonly disabled?: boolean;
+  /** Deletes or cancels something: red, in the column and in the "…". */
+  readonly destructive?: boolean;
+  /** Comes before the bell, Ask HandsFreeOS and Search for a place in the column. With none marked, the last does. */
+  readonly keep?: boolean;
+  /** A menu of choices instead of a button (a filter, Text or Email), what's picked ticked. */
+  readonly choices?: readonly ColumnChoice[];
+}
+
+/** One choice in a column button's menu, or a titled group of them. */
+export type ColumnChoice =
+  | {
+      readonly label: string;
+      readonly sf?: SFSymbol;
+      readonly on?: boolean;
+      readonly disabled?: boolean;
+      readonly onPress: () => void;
+    }
+  | { readonly label: string; readonly group: readonly ColumnChoice[] };
 
 /** One of Apple's buttons, before it's placed in the column or in the "…" menu (./duo-column.ts). */
 type Item = {
@@ -30,7 +62,49 @@ type Item = {
   icon: NonNullable<Button['icon']>;
   onPress: () => void;
   extra?: Partial<Button>;
+  disabled?: boolean;
+  destructive?: boolean;
+  /** Its menu, when it's a menu of choices rather than a button. */
+  menu?: MenuEntry[];
 };
+
+/** Apple's top bar in the app's colours: also set by the stack before a screen hands it its buttons. */
+export function appleBarLook(theme: ReturnType<typeof useThemeName>): Options {
+  const c = colors[theme];
+  return {
+    headerLargeTitleEnabled: false,
+    headerShadowVisible: true,
+    headerBackButtonDisplayMode: 'minimal',
+    headerStyle: { backgroundColor: c.card },
+    headerTintColor: c.text2,
+    headerTitleStyle: { color: c.text, fontFamily: fonts.sans, fontSize: 17, fontWeight: '600' },
+  };
+}
+
+/** What a screen's buttons are, so Apple's bar is handed new ones only when they change. */
+function keyOf(actions: readonly ColumnAction[] | undefined): string {
+  const choice = (c: ColumnChoice): string =>
+    'group' in c
+      ? `${c.label}[${c.group.map(choice).join(',')}]`
+      : `${c.label}${c.on ? '+' : ''}${c.disabled ? '-' : ''}`;
+  return (actions ?? [])
+    .map(
+      (a) =>
+        `${a.testID}${a.disabled ? '-' : ''}${a.destructive ? '!' : ''}${a.choices ? `{${a.choices.map(choice).join(',')}}` : ''}`,
+    )
+    .join(' ');
+}
+
+/** The choice at `path` in a column button's menu, as the screen drew it last. */
+function choiceAt(choices: readonly ColumnChoice[] | undefined, path: readonly number[]) {
+  let list = choices;
+  let found: ColumnChoice | undefined;
+  for (const i of path) {
+    found = list?.[i];
+    list = found && 'group' in found ? found.group : undefined;
+  }
+  return found && !('group' in found) ? found : undefined;
+}
 
 /**
  * Apple's own top bar, on every screen of the five tabs on the iPhone Duo, in place of the phone's (./app-bar.tsx):
@@ -41,8 +115,11 @@ type Item = {
  * on every other phone (owner, 5 Dec 2026: a building symbol there "looks like a building instead of the workspace
  * initials"), and so is a screen's `trailing`; what the app draws stays at the top.
  *
- * The column holds only so many buttons above the tabs (./duo-column.ts): the screen's main button (its last
- * action), the bell, Ask HandsFreeOS and Search, in that order, stay while they fit, and the rest go in a "…" menu at
+ * On a screen pushed over the tabs (`tabs: false`), the same bar, with Apple's Back at the top of the column and room
+ * for more below it, since the tabs aren't there.
+ *
+ * The column holds only so many buttons (./duo-column.ts): the screen's main buttons (those marked `keep`, else its
+ * last), the bell, Ask HandsFreeOS and Search, in that order, stay while they fit, and the rest go in a "…" menu at
  * the bottom, which wears the bell's count when the bell is in it.
  *
  * Returns what goes on the screen with it: the bell's sheet.
@@ -56,6 +133,7 @@ export function useDuoHeader({
   actions,
   trailing,
   ask = true,
+  bell: withBell = true,
   search,
   tabs = true,
 }: {
@@ -66,9 +144,12 @@ export function useDuoHeader({
   first?: boolean;
   /** Where Back goes when there's no screen to go back to (opened from a link). */
   back?: Href;
-  actions?: readonly TopBarAction[];
+  /** The screen's own buttons: a top bar's `TopBarAction`s, or a screen's `column`. */
+  actions?: readonly ColumnAction[];
   trailing?: React.ReactNode;
   ask?: boolean;
+  /** The bell beside Ask HandsFreeOS: not on a conversation, which has none on any phone. */
+  bell?: boolean;
   search?: boolean;
   /** Apple's tab bar is below in the column, so fewer buttons fit there (./duo-column.ts). */
   tabs?: boolean;
@@ -95,7 +176,7 @@ export function useDuoHeader({
 
   const name = ctx?.business.name ?? '';
   const count = bell.count;
-  const actionKeys = actions?.map((a) => a.testID).join(' ') ?? '';
+  const actionKeys = keyOf(actions);
   // Pushed over another screen of the tab: Apple's own Back, which iOS puts at the top of the column.
   const canGoBack = navigation.canGoBack();
   const leftKind: 'business' | 'back' | 'close' | 'none' =
@@ -132,6 +213,30 @@ export function useDuoHeader({
       identifier: key,
       ...extra,
     });
+    // A column button's choices, each pressing what the screen drew last.
+    const entries = (
+      i: number,
+      choices: readonly ColumnChoice[],
+      path: readonly number[] = [],
+    ): MenuEntry[] =>
+      choices.map((c, j) =>
+        'group' in c
+          ? {
+              type: 'submenu',
+              label: c.label,
+              inline: true,
+              items: entries(i, c.group, [...path, j]),
+            }
+          : {
+              type: 'action',
+              label: c.label,
+              ...(c.sf ? { icon: { type: 'sfSymbol' as const, name: c.sf } } : {}),
+              ...(c.on ? { state: 'on' as const } : {}),
+              ...(c.disabled ? { disabled: true } : {}),
+              onPress: () =>
+                choiceAt(latest.current.actions?.[i]?.choices, [...path, j])?.onPress(),
+            },
+      );
     const goBack = () => {
       const { ctx, back } = latest.current;
       if (router.canGoBack()) router.back();
@@ -158,26 +263,32 @@ export function useDuoHeader({
       key: a.testID,
       label: a.label,
       icon: { type: 'sfSymbol', name: a.sf },
-      onPress: () => latest.current.actions?.[i]?.onPress(),
-      extra: { tintColor: c.accentText },
+      onPress: () => latest.current.actions?.[i]?.onPress?.(),
+      extra: { tintColor: a.destructive ? c.danger : c.accentText },
+      disabled: a.disabled,
+      destructive: a.destructive,
+      menu: a.choices ? entries(i, a.choices) : undefined,
     }));
-    const bellItem: Item | null = doing
-      ? {
-          key: 'bell-button',
-          label: latest.current.bell.label,
-          icon: { type: 'sfSymbol', name: 'bell' },
-          onPress: () => latest.current.bell.show(),
-          extra:
-            count > 0
-              ? {
-                  badge: {
-                    value: bellBadge(count),
-                    style: { backgroundColor: c.danger, color: c.onSolid },
-                  },
-                }
-              : undefined,
-        }
-      : null;
+    const kept = page.filter((_, i) => actions?.[i]?.keep);
+    const main = kept.length > 0 ? kept : page.slice(-1);
+    const bellItem: Item | null =
+      doing && withBell
+        ? {
+            key: 'bell-button',
+            label: latest.current.bell.label,
+            icon: { type: 'sfSymbol', name: 'bell' },
+            onPress: () => latest.current.bell.show(),
+            extra:
+              count > 0
+                ? {
+                    badge: {
+                      value: bellBadge(count),
+                      style: { backgroundColor: c.danger, color: c.onSolid },
+                    },
+                  }
+                : undefined,
+          }
+        : null;
     const askItem: Item | null = doing
       ? {
           key: 'ask-handsfreeos',
@@ -198,12 +309,33 @@ export function useDuoHeader({
       items.filter((i): i is Item => i != null);
     // Left to right, as the phone's own top bar has them; top to bottom in the column.
     const order = present([...page, bellItem, askItem, searchItem]);
-    // What stays when they don't all fit: the screen's main button (its last), then the bell, Ask and Search.
-    const importance = present([page.at(-1), bellItem, askItem, searchItem, ...page.slice(0, -1)]);
+    // What stays when they don't all fit: the screen's main buttons, then the bell, Ask and Search.
+    const importance = present([
+      ...main,
+      bellItem,
+      askItem,
+      searchItem,
+      ...page.filter((i) => !main.includes(i)),
+    ]);
     const { shown, more } = fitColumn(importance, room, order);
     const shownPage = shown.filter((i) => page.includes(i));
     const shownRest = shown.filter((i) => !page.includes(i));
-    const toButton = (i: Item) => button(i.key, i.label, i.icon, i.onPress, i.extra);
+    const toButton = (i: Item): NativeStackHeaderItem =>
+      i.menu
+        ? {
+            type: 'menu',
+            label: i.label,
+            accessibilityLabel: i.label,
+            identifier: i.key,
+            icon: i.icon,
+            ...(i.extra?.tintColor ? { tintColor: i.extra.tintColor } : {}),
+            ...(i.disabled ? { disabled: true } : {}),
+            menu: { title: i.label, items: i.menu },
+          }
+        : button(i.key, i.label, i.icon, i.onPress, {
+            ...i.extra,
+            ...(i.disabled ? { disabled: true } : {}),
+          });
     const moreMenu: Menu = {
       type: 'menu',
       label: 'More',
@@ -219,12 +351,18 @@ export function useDuoHeader({
           }
         : {}),
       menu: {
-        items: more.map((i) => ({
-          type: 'action',
-          label: i.label,
-          icon: i.icon,
-          onPress: i.onPress,
-        })),
+        items: more.map((i): MenuEntry =>
+          i.menu
+            ? { type: 'submenu', label: i.label, icon: i.icon, items: i.menu }
+            : {
+                type: 'action',
+                label: i.label,
+                icon: i.icon,
+                onPress: i.onPress,
+                ...(i.disabled ? { disabled: true } : {}),
+                ...(i.destructive ? { destructive: true } : {}),
+              },
+        ),
       },
     };
     const right: NativeStackHeaderItem[] = [
@@ -236,18 +374,13 @@ export function useDuoHeader({
       ...(more.length > 0 ? [moreMenu] : []),
     ];
     navigation.setOptions({
+      ...appleBarLook(theme),
       headerShown: true,
       title: title ?? '',
       headerTitle: subtitle
         ? () => <TitleWithSubtitle title={title} subtitle={subtitle} />
         : undefined,
-      headerLargeTitleEnabled: false,
-      headerShadowVisible: true,
       headerBackVisible: systemBack,
-      headerBackButtonDisplayMode: 'minimal',
-      headerStyle: { backgroundColor: c.card },
-      headerTintColor: c.text2,
-      headerTitleStyle: { color: c.text, fontFamily: fonts.sans, fontSize: 17, fontWeight: '600' },
       unstable_headerLeftItems: () => left,
       unstable_headerRightItems: () => right,
     });
@@ -267,6 +400,7 @@ export function useDuoHeader({
     leftKind,
     systemBack,
     room,
+    withBell,
   ]);
 
   return doing ? bell.sheet : null;

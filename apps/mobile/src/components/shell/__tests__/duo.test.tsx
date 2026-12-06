@@ -1,12 +1,12 @@
 import { act, renderRouter, screen } from 'expo-router/testing-library';
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import * as React from 'react';
 import { Dimensions, Platform, Text } from 'react-native';
 
 import { isDuo, setDuoForTests } from '@/lib/duo';
 
 import { Screen } from '../screen';
-import { TabStack } from '../tab-stack';
+import { overTabsLayout, TabStack } from '../tab-stack';
 
 /**
  * The iPhone Duo (owner's ask, 5 Dec 2026): on the Duo every screen in a tab hands its title and buttons to Apple's
@@ -131,4 +131,68 @@ it('on every other phone, draws the phone’s own top bar on a tab’s first scr
   await mount();
   expect(screen.getByText('Home page')).toBeOnTheScreen();
   expect(screen.getByTestId('app-bar-title')).toHaveTextContent('Home');
+});
+
+// The business's stack (app/w/[workspaceId]/_layout.tsx): a screen pushed over the tabs (a customer, a conversation)
+// shows Apple's top bar on the Duo too, so its buttons can go in the column (owner, 6 Dec 2026); one that draws its
+// whole screen (Ask HandsFreeOS, a setup) keeps the phone's own.
+function Customer() {
+  return (
+    <Screen title="Marisol Vega" leading="back" testID="person">
+      <Text>Customer page</Text>
+    </Screen>
+  );
+}
+
+function Setup() {
+  return (
+    <Screen title="Set up" leading="close" testID="setup">
+      <Text>Setup page</Text>
+    </Screen>
+  );
+}
+
+async function mountBusiness() {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Stack screenOptions={{ headerShown: true }} screenLayout={overTabsLayout}>
+          <Stack.Screen
+            name="setup"
+            options={{ headerShown: false, presentation: 'fullScreenModal' }}
+          />
+        </Stack>
+      ),
+      index: First,
+      customer: Customer,
+      setup: Setup,
+    },
+    { initialUrl: '/' },
+  );
+}
+
+it('on the Duo, gives a screen pushed over the tabs Apple’s top bar, and a full-screen one the phone’s own', async () => {
+  setDuoForTests(true);
+  await mountBusiness();
+  await act(async () => {
+    router.push('/customer');
+  });
+  expect(await screen.findByText('Customer page')).toBeOnTheScreen();
+  expect(screen.queryByTestId('app-bar-title')).toBeNull();
+
+  await act(async () => {
+    router.push('/setup');
+  });
+  expect(await screen.findByText('Setup page')).toBeOnTheScreen();
+  expect(screen.getByTestId('app-bar-title')).toHaveTextContent('Set up');
+});
+
+it('on every other phone, keeps the phone’s own top bar over the tabs', async () => {
+  setDuoForTests(false);
+  await mountBusiness();
+  await act(async () => {
+    router.push('/customer');
+  });
+  expect(await screen.findByText('Customer page')).toBeOnTheScreen();
+  expect(screen.getByTestId('app-bar-title')).toHaveTextContent('Marisol Vega');
 });

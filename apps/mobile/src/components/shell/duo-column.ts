@@ -12,14 +12,22 @@
  * Activity above them (the owner's car charging) adds about 95. With one showing, two buttons fit above the tabs on
  * the outer screen and three on the inner one; that's what the app keeps to, so they never touch the tabs. With no
  * tabs below (a screen opened over them) the column holds far more.
+ *
+ * Held upright on the inner screen there's no column: the buttons sit in the bar along the top, as on other iPhones,
+ * where a screen opened over the tabs with a row of its own buttons (a customer's Call, Text, Email, Book, Note…)
+ * would still run out of room, so the same "…" takes the rest there.
  */
 
 /** Wider than this, the Duo is open; the outer screen and each half of Split View are narrower. */
 const OPEN_AT_LEAST = 600;
 
+/** Room in the bar along the top for the title and Back, held upright; each button takes about 48 points beside them. */
+const TITLE_ROOM = 280;
+const BUTTON_WIDTH = 48;
+
 /**
  * How many buttons the column holds on a screen this size, with Apple's tab bar below them or not. Held upright on
- * the inner screen there's no column (the buttons are in the bar along the top, with room for all of them).
+ * the inner screen there's no column, and it's how many fit in the bar along the top beside the title.
  */
 export function columnRoom({
   width,
@@ -31,7 +39,7 @@ export function columnRoom({
   tabs: boolean;
 }): number {
   const open = width >= OPEN_AT_LEAST;
-  if (open && height > width) return Infinity;
+  if (open && height > width) return Math.max(3, Math.floor((width - TITLE_ROOM) / BUTTON_WIDTH));
   if (tabs) return open ? 3 : 2;
   return open ? 7 : 6;
 }

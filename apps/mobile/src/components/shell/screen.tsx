@@ -9,9 +9,9 @@ import { isDuo } from '@/lib/duo';
 import { cn } from '@/lib/utils';
 
 import { AppBar, type Leading, type TopBarAction } from './app-bar';
-import { useDuoHeader } from './duo-header';
+import { useDuoHeader, type ColumnAction } from './duo-header';
 import { StatusStrip } from './status-strip';
-import { TabPlace } from './tab-stack';
+import { OverTabs, TabPlace } from './tab-stack';
 import { touches } from './touches';
 
 type ScreenProps = {
@@ -22,7 +22,15 @@ type ScreenProps = {
   /** The screen's own buttons in the top bar, as pictures, so the iPhone Duo can show them in Apple's bar. */
   actions?: readonly TopBarAction[];
   trailing?: React.ReactNode;
+  /**
+   * On the iPhone Duo, Apple's bar takes these in place of `actions` and `trailing`, and iOS puts them in the column
+   * down the edge: the screen's own rows of buttons, moved off the page (a customer's Call, Text, Email…). Pass them
+   * only where `useAppleBar()` says the bar is Apple's, and leave the row off the page then.
+   */
+  column?: readonly ColumnAction[];
   ask?: boolean;
+  /** Apple's bar on the iPhone Duo shows the bell with Ask HandsFreeOS unless this is false (a conversation has none). */
+  bell?: boolean;
   /** Search everything's button in the top bar: on by default where the business mark leads. */
   search?: boolean;
   scroll?: boolean;
@@ -45,25 +53,63 @@ type ScreenProps = {
  * the page colour. Scrolls unless `scroll={false}`. It tells the strip when a finger is on the screen, so the strip
  * opens and closes only once the finger lifts.
  *
- * On the iPhone Duo (src/lib/duo.ts) every screen in a tab shows Apple's top bar instead (./duo-header.tsx), and
- * keeps clear of whatever iOS keeps at the screen's edges. Screens outside the tabs are kept clear of the Duo's column
- * by the stack they're in.
+ * On the iPhone Duo (src/lib/duo.ts) every screen in a tab, and every screen pushed over the tabs, shows Apple's top
+ * bar instead (./duo-header.tsx), so iOS can put its buttons in the column down the edge, and keeps clear of whatever
+ * iOS keeps at the screen's edges. The business's full-screen ones (the setups, Ask HandsFreeOS, Search) keep the
+ * phone's own, and the stack keeps them clear of the column.
  */
 export function Screen(props: ScreenProps) {
   const place = React.useContext(TabPlace);
+  const overTabs = React.useContext(OverTabs);
   if (props.embedded) return <PaneScreen {...props} />;
-  if (!place || !isDuo()) return <PhoneScreen {...props} />;
-  return <DuoTabScreen {...props} first={place.first} />;
+  if (isDuo() && place) return <DuoTabScreen {...props} first={place.first} />;
+  if (isDuo() && overTabs) return <DuoPushedScreen {...props} />;
+  return <PhoneScreen {...props} />;
+}
+
+/**
+ * Whether the screen's top bar is Apple's (on the iPhone Duo, in a tab or over the tabs): a screen then hands its own
+ * rows of buttons to `column` and leaves them off the page. Not in a pane of another screen (`embedded`).
+ */
+export function useAppleBar(embedded = false): boolean {
+  const place = React.useContext(TabPlace);
+  const overTabs = React.useContext(OverTabs);
+  return isDuo() && !embedded && (place != null || overTabs);
+}
+
+/** What Apple's bar shows: the screen's `column` in place of its `actions` and what it draws at the right. */
+function duoButtons(props: ScreenProps) {
+  return props.column
+    ? { ...props, actions: props.column, trailing: undefined }
+    : { ...props, actions: props.actions };
 }
 
 /** In a tab on the Duo: Apple's top bar, with the business switcher on the tab's first screen and Back after it. */
 function DuoTabScreen({ first, ...props }: ScreenProps & { first: string }) {
   const route = useRoute();
-  const sheet = useDuoHeader({ ...props, first: route.name === first });
+  const sheet = useDuoHeader({ ...duoButtons(props), first: route.name === first });
   return (
     <Frame testID={props.testID}>
       {/* The stack keeps the content below Apple's top bar itself. */}
       <SafeAreaView edges={{ left: true, right: true, bottom: true }}>
+        <Strips />
+        <Body {...props} />
+      </SafeAreaView>
+      {sheet}
+    </Frame>
+  );
+}
+
+/**
+ * Pushed over the tabs on the Duo: Apple's top bar with its Back, and the screen's buttons below it in the column,
+ * where the tabs leave more room. The stack reaches the edge of the screen for that, so the screen keeps clear of the
+ * column itself; the bottom is left as on any phone (a conversation's composer keeps above the home bar itself).
+ */
+function DuoPushedScreen(props: ScreenProps) {
+  const sheet = useDuoHeader({ ...duoButtons(props), first: false, tabs: false });
+  return (
+    <Frame testID={props.testID}>
+      <SafeAreaView edges={{ left: true, right: true }}>
         <Strips />
         <Body {...props} />
       </SafeAreaView>

@@ -22,7 +22,8 @@ import { StateBadge } from '@/components/money/money-rows';
 import { RecordCashSheet } from '@/components/money/record-cash';
 import { SendSheet } from '@/components/money/send-sheet';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import type { ColumnAction } from '@/components/shell/duo-header';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Sheet } from '@/components/ui/sheet';
@@ -55,6 +56,8 @@ export default function Invoice() {
   const now = useMoneyNow();
   const { invoice, lines, payments, refunds, loading } = useInvoice(invoiceId);
   const { online } = useNetwork();
+  // On the iPhone Duo the invoice's buttons are in the column down the edge, not on the page.
+  const appleBar = useAppleBar();
   const [recording, setRecording] = React.useState(false);
   const [sending, setSending] = React.useState(false);
   const [link, setLink] = React.useState<string | null>(null);
@@ -106,11 +109,86 @@ export default function Invoice() {
     setBusy(false);
   };
 
+  const linkable = invoice.status !== 'draft' && invoice.status !== 'void';
+  const onWeb = () => void openWeb(`/app/w/${business.id}/money/invoices/${invoiceId}`);
+  const remove = () => (online ? setDeleting(true) : toast.error(BIN_WORDS.offline));
+  const column: ColumnAction[] | undefined = appleBar
+    ? [
+        ...(manage && owes
+          ? [
+              {
+                label: 'Record cash or a check',
+                sf: 'banknote' as const,
+                onPress: () => setRecording(true),
+                testID: 'record-cash-open',
+                keep: true,
+              },
+            ]
+          : []),
+        ...(manage && draftPayable
+          ? [
+              {
+                label: MARK_PAID_TITLE,
+                sf: 'checkmark.seal' as const,
+                onPress: () => setRecording(true),
+                testID: 'mark-paid-open',
+                keep: true,
+              },
+            ]
+          : []),
+        ...(manage
+          ? [
+              {
+                label: invoice.sent_at ? 'Send it again' : 'Send',
+                sf: 'paperplane' as const,
+                onPress: () => setSending(true),
+                testID: 'invoice-send-open',
+                keep: true,
+              },
+            ]
+          : []),
+        ...(manage && linkable
+          ? [
+              {
+                label: online ? 'Send a payment link' : 'Send a payment link — needs signal',
+                sf: 'link' as const,
+                disabled: busy,
+                onPress: () => void paymentLink(),
+                testID: 'invoice-copy-link',
+                keep: true,
+              },
+            ]
+          : []),
+        ...(manage
+          ? [
+              {
+                label: 'Open this invoice on the web',
+                sf: 'safari' as const,
+                onPress: onWeb,
+                testID: 'invoice-open-web',
+              },
+            ]
+          : []),
+        ...(deletable
+          ? [
+              {
+                label: BIN_WORDS.invoiceMenu,
+                sf: 'trash' as const,
+                destructive: true,
+                onPress: remove,
+                testID: 'invoice-delete',
+              },
+            ]
+          : []),
+      ]
+    : undefined;
+
   return (
     <Screen
       title={invoice.number ?? 'Invoice'}
       subtitle={invoice.person_name}
       leading="back"
+      column={column}
       testID="invoice"
     >
       <Card className="px-3.5 py-3.5">
@@ -135,7 +213,7 @@ export default function Invoice() {
         ) : null}
       </Card>
 
-      {manage ? (
+      {manage && !appleBar ? (
         <View className="gap-2">
           {owes ? (
             <Button icon={HandCoins} onPress={() => setRecording(true)} testID="record-cash-open">
@@ -148,7 +226,7 @@ export default function Invoice() {
               {MARK_PAID_TITLE}
             </Button>
           ) : null}
-          {invoice.status !== 'draft' && invoice.status !== 'void' ? (
+          {linkable ? (
             <Button
               variant="secondary"
               icon={Link2}
@@ -223,21 +301,17 @@ export default function Invoice() {
         </Card>
       ) : null}
 
-      {manage ? (
-        <Button
-          variant="ghost"
-          onPress={() => void openWeb(`/app/w/${business.id}/money/invoices/${invoiceId}`)}
-          testID="invoice-open-web"
-        >
+      {manage && !appleBar ? (
+        <Button variant="ghost" onPress={onWeb} testID="invoice-open-web">
           Open this invoice on the web
         </Button>
       ) : null}
-      {deletable ? (
+      {deletable && !appleBar ? (
         <Button
           variant="ghostDanger"
           size="sm"
           icon={Trash}
-          onPress={() => (online ? setDeleting(true) : toast.error(BIN_WORDS.offline))}
+          onPress={remove}
           className="self-start"
           testID="invoice-delete"
         >

@@ -172,6 +172,7 @@ export function Composer({
   onPickFrom,
   fromMoves = null,
   fresh = null,
+  inBar = false,
 }: {
   userId: string;
   mode: ComposerMode;
@@ -244,6 +245,11 @@ export function Composer({
    * reply"): a new email, not a reply to the ones above, and the way back to a reply.
    */
   fresh?: { readonly onStop: () => void } | null;
+  /**
+   * On the iPhone Duo the Text or Email switch, Attach, Buttons and Ask for a video are in Apple's bar, in the column
+   * down the edge (the conversation's `column`), so the box gets the whole width; the composer leaves them out.
+   */
+  inBar?: boolean;
 }) {
   const colors = useColors();
   const [choosing, setChoosing] = React.useState(false);
@@ -297,9 +303,9 @@ export function Composer({
           </Pressable>
         </View>
       ) : null}
-      {modes || from ? (
+      {(modes && !inBar) || from ? (
         <View className="min-h-9 flex-row items-center gap-2">
-          {modes ? (
+          {modes && !inBar ? (
             <View
               role="tablist"
               accessibilityLabel="Text or email"
@@ -490,7 +496,7 @@ export function Composer({
         />
       ) : null}
       <View className="flex-row items-end gap-2">
-        {canPhoto && !off ? (
+        {canPhoto && !off && !inBar ? (
           <Pressable
             role="button"
             accessibilityLabel={COMPOSER_WORDS.attachPhoto}
@@ -501,7 +507,7 @@ export function Composer({
             <Icon as={Paperclip} className="size-5 text-text-2" />
           </Pressable>
         ) : null}
-        {canRich && !off && onRich ? (
+        {canRich && !off && onRich && !inBar ? (
           <Pressable
             role="button"
             accessibilityLabel={COMPOSER_WORDS.addButtons}
@@ -519,7 +525,7 @@ export function Composer({
             />
           </Pressable>
         ) : null}
-        {canAskVideo && !off && onAskVideo ? (
+        {canAskVideo && !off && onAskVideo && !inBar ? (
           <Pressable
             role="button"
             accessibilityLabel={VIDEO_LINK_WORDS.button}

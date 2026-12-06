@@ -42,7 +42,8 @@ import { businessHref, useBusiness } from '@/components/shell/business-context';
 import { CallRecord, MeetingLink, meetingOf } from '@/components/calendar/meeting';
 import { VisitJob } from '@/components/calendar/visit-job';
 import { CheckInSheet } from '@/components/safety/check-in-sheet';
-import { Screen } from '@/components/shell/screen';
+import type { ColumnAction } from '@/components/shell/duo-header';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -77,6 +78,8 @@ export default function Appointment() {
   const [working, setWorking] = React.useState(false);
   const canDelete = holds(useGrants(), 'records.delete');
   const { online } = useNetwork();
+  // On the iPhone Duo the visit's buttons are in the column down the edge, not on the page.
+  const appleBar = useAppleBar();
   const [deleting, setDeleting] = React.useState(false);
 
   if (!a)
@@ -138,11 +141,78 @@ export default function Appointment() {
     setWorking(false);
   };
 
+  const scheduled = a.status === 'scheduled';
+  const remove = () => (online ? setDeleting(true) : toast.error(BIN_WORDS.offline));
+  const column: ColumnAction[] | undefined = appleBar
+    ? [
+        ...(scheduled
+          ? [
+              {
+                label: 'Complete',
+                sf: 'checkmark.circle' as const,
+                disabled: working,
+                onPress: () => void mark('completed'),
+                testID: 'appointment-complete',
+                keep: true,
+              },
+            ]
+          : []),
+        ...(!meeting && address
+          ? [
+              {
+                label: 'Directions',
+                sf: 'map' as const,
+                onPress: () => void openMaps(address),
+                testID: 'appointment-directions',
+                keep: true,
+              },
+            ]
+          : []),
+        ...(scheduled
+          ? [
+              {
+                label: SAFETY_PHONE_WORDS.checkIn,
+                sf: 'checkmark.shield' as const,
+                onPress: () => setCheckingIn(true),
+                testID: 'appointment-check-in',
+                keep: true,
+              },
+              {
+                label: 'No-show',
+                sf: 'person.crop.circle.badge.xmark' as const,
+                disabled: working,
+                onPress: () => void mark('no_show'),
+                testID: 'appointment-no-show',
+              },
+              {
+                label: 'Cancel',
+                sf: 'xmark.circle' as const,
+                destructive: true,
+                onPress: () => setCancelling(true),
+                testID: 'appointment-cancel',
+              },
+            ]
+          : []),
+        ...(canDelete
+          ? [
+              {
+                label: BIN_WORDS.menu,
+                sf: 'trash' as const,
+                destructive: true,
+                onPress: remove,
+                testID: 'appointment-delete',
+              },
+            ]
+          : []),
+      ]
+    : undefined;
+
   return (
     <Screen
       title={a.title}
       subtitle={fmtWhen(a.startsAt, a.endsAt, timeZone)}
       leading="back"
+      column={column}
       testID="appointment"
     >
       <View className="flex-row flex-wrap items-center gap-2">
@@ -285,16 +355,18 @@ export default function Appointment() {
       {meeting ? null : address ? (
         <Section label="Where">
           <Text className="text-[15px]">{address}</Text>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={MapPin}
-            className="mt-2 self-start"
-            onPress={() => void openMaps(address)}
-            testID="appointment-directions"
-          >
-            Directions
-          </Button>
+          {appleBar ? null : (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={MapPin}
+              className="mt-2 self-start"
+              onPress={() => void openMaps(address)}
+              testID="appointment-directions"
+            >
+              Directions
+            </Button>
+          )}
         </Section>
       ) : where.kind === 'phone' ? (
         <Section label="Where">
@@ -359,7 +431,7 @@ export default function Appointment() {
         <VisitJob appointmentId={appointmentId} location={a.location ?? null} timeZone={timeZone} />
       ) : null}
 
-      {a.status === 'scheduled' ? (
+      {scheduled && !appleBar ? (
         <View className="gap-2 pt-1">
           {/* Showing safety (round six): check in for the visit, with a planned end and who's told. */}
           <Button
@@ -400,13 +472,8 @@ export default function Appointment() {
         </Text>
       ) : null}
 
-      {canDelete ? (
-        <Button
-          variant="ghostDanger"
-          icon={Trash}
-          onPress={() => (online ? setDeleting(true) : toast.error(BIN_WORDS.offline))}
-          testID="appointment-delete"
-        >
+      {canDelete && !appleBar ? (
+        <Button variant="ghostDanger" icon={Trash} onPress={remove} testID="appointment-delete">
           {BIN_WORDS.menu}
         </Button>
       ) : null}

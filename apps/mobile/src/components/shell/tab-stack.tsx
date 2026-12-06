@@ -12,6 +12,33 @@ import { DuoTopRoom } from './duo-top-room';
  */
 export const TabPlace = React.createContext<{ readonly first: string } | null>(null);
 
+/**
+ * A screen pushed over the five tabs (a conversation, a customer, an appointment), set by the business's stack
+ * (app/w/[workspaceId]/_layout.tsx) around each of its screens but the tabs and its full-screen ones. On the iPhone
+ * Duo those show Apple's top bar too, so their buttons can go in the column (./screen.tsx).
+ */
+export const OverTabs = React.createContext(false);
+
+/**
+ * The business's stack's `screenLayout`: every screen of it is over the tabs but the tabs themselves and those that
+ * draw their whole screen, which say so with `headerShown: false` (the setups, Ask HandsFreeOS, Search, a call).
+ */
+export function overTabsLayout({
+  route,
+  options,
+  children,
+}: {
+  route: { readonly name: string };
+  options: { readonly headerShown?: boolean };
+  children: React.ReactElement;
+}) {
+  return (
+    <OverTabs.Provider value={route.name !== '(tabs)' && options.headerShown !== false}>
+      {children}
+    </OverTabs.Provider>
+  );
+}
+
 type Listeners = React.ComponentProps<typeof Stack>['screenListeners'];
 
 /**
