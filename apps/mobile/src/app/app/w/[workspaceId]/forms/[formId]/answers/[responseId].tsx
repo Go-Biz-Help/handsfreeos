@@ -5,7 +5,8 @@ import { Pressable, View } from 'react-native';
 
 import { CloudOff, Trash } from '@/components/icons';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import type { ColumnAction } from '@/components/shell/duo-header';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -34,6 +35,9 @@ export default function FormAnswer() {
   const canDelete = holds(useGrants(), 'forms.manage');
   const [asking, setAsking] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  // On the iPhone Duo, Open on the web and Delete are buttons in the column down the edge.
+  const appleBar = useAppleBar();
+  const onWeb = () => void openWeb(`/app/w/${business.id}/forms/${String(formId)}`);
 
   const remove = async () => {
     setDeleting(true);
@@ -50,12 +54,36 @@ export default function FormAnswer() {
     setDeleting(false);
   };
 
+  const column: ColumnAction[] | undefined =
+    appleBar && data
+      ? [
+          {
+            label: 'Open this form on the web',
+            sf: 'safari',
+            onPress: onWeb,
+            testID: 'form-answer-open-web',
+          },
+          ...(canDelete
+            ? [
+                {
+                  label: FORM_WORDS.delete,
+                  sf: 'trash' as const,
+                  destructive: true,
+                  onPress: () => setAsking(true),
+                  testID: 'form-answer-delete',
+                },
+              ]
+            : []),
+        ]
+      : undefined;
+
   return (
     <Screen
       title={data?.response.personName ?? (data ? FORM_WORDS.anonymous : 'Answers')}
       subtitle={form?.name}
       leading="back"
       back={back}
+      column={column}
       testID="form-answer"
     >
       {data ? (
@@ -113,15 +141,13 @@ export default function FormAnswer() {
             </Card>
           ) : null}
 
-          <Button
-            variant="ghost"
-            onPress={() => void openWeb(`/app/w/${business.id}/forms/${String(formId)}`)}
-            testID="form-answer-open-web"
-          >
-            Open this form on the web
-          </Button>
+          {appleBar ? null : (
+            <Button variant="ghost" onPress={onWeb} testID="form-answer-open-web">
+              Open this form on the web
+            </Button>
+          )}
 
-          {canDelete ? (
+          {canDelete && !appleBar ? (
             <Button
               variant="ghostDanger"
               icon={Trash}

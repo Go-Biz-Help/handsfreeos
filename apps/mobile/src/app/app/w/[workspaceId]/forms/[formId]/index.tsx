@@ -14,8 +14,9 @@ import {
   UserRound,
 } from '@/components/icons';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
+import type { ColumnAction } from '@/components/shell/duo-header';
 import { List, ListLabel, ListRow } from '@/components/shell/list';
-import { Screen } from '@/components/shell/screen';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -52,6 +53,8 @@ export default function FormPage() {
   const [exporting, setExporting] = React.useState(false);
   // Taking every answer away in a file is looking after the form (forms.manage), as the server holds it.
   const canExport = holds(useGrants(), 'forms.manage');
+  // On the iPhone Duo, Fill it in, the link and the spreadsheet are buttons in the column down the edge.
+  const appleBar = useAppleBar();
 
   // Coming back from filling one in, or from an answer sheet, asks again: somebody may have answered meanwhile.
   const { reload } = answers;
@@ -120,32 +123,67 @@ export default function FormPage() {
     setSavingQr(false);
   };
 
+  const exportable = canExport && answers.items.length > 0;
+  const column: ColumnAction[] | undefined = appleBar
+    ? [
+        {
+          label: 'Fill it in',
+          sf: 'square.and.pencil',
+          onPress: () => router.push(businessHref(business.id, `forms/${form.id}/fill`)),
+          testID: 'form-fill',
+          keep: true,
+        },
+        {
+          label: online ? FORM_WORDS.share : FORM_WORDS.shareNeedsSignal,
+          sf: 'qrcode',
+          disabled: linking,
+          onPress: () => void shareLink(),
+          testID: 'form-share',
+          keep: true,
+        },
+        ...(exportable
+          ? [
+              {
+                label: online ? FORM_WORDS.export : FORM_WORDS.exportNeedsSignalButton,
+                sf: 'tablecells' as const,
+                disabled: exporting,
+                onPress: () => void exportAnswers(),
+                testID: 'form-answers-export',
+              },
+            ]
+          : []),
+      ]
+    : undefined;
+
   return (
     <Screen
       title={form.name}
       subtitle={FORM_MODE_LABELS[form.mode]}
       leading="back"
       back={businessHref(business.id, 'forms')}
+      column={column}
       testID="form"
     >
-      <View className="gap-2">
-        <Button
-          icon={ClipboardPen}
-          onPress={() => router.push(businessHref(business.id, `forms/${form.id}/fill`))}
-          testID="form-fill"
-        >
-          Fill it in
-        </Button>
-        <Button
-          variant="secondary"
-          icon={Link2}
-          loading={linking}
-          onPress={() => void shareLink()}
-          testID="form-share"
-        >
-          {online ? FORM_WORDS.share : FORM_WORDS.shareNeedsSignal}
-        </Button>
-      </View>
+      {appleBar ? null : (
+        <View className="gap-2">
+          <Button
+            icon={ClipboardPen}
+            onPress={() => router.push(businessHref(business.id, `forms/${form.id}/fill`))}
+            testID="form-fill"
+          >
+            Fill it in
+          </Button>
+          <Button
+            variant="secondary"
+            icon={Link2}
+            loading={linking}
+            onPress={() => void shareLink()}
+            testID="form-share"
+          >
+            {online ? FORM_WORDS.share : FORM_WORDS.shareNeedsSignal}
+          </Button>
+        </View>
+      )}
 
       <ListLabel>ANSWERS</ListLabel>
 
@@ -191,7 +229,7 @@ export default function FormPage() {
           {answers.error ? (
             <Text className="px-1 text-[13px] text-text-3">{answers.error}</Text>
           ) : null}
-          {canExport ? (
+          {canExport && !appleBar ? (
             <Button
               variant="secondary"
               icon={FileText}

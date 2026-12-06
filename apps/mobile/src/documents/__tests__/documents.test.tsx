@@ -1,5 +1,5 @@
 import { DOCUMENT_SCREEN_WORDS as W, NEW_CONTACT_WORDS, PHONE_HAND_BACK } from '@hfos/core';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
@@ -387,6 +387,27 @@ describe('one document', () => {
     );
     expect(toast.show).toHaveBeenCalledWith(W.voided);
     expect(onChanged).toHaveBeenCalledTimes(2);
+  });
+
+  it('on the iPhone Duo, hands its buttons up to the column, and they still remind', async () => {
+    const onColumn = jest.fn();
+    await wrap(
+      <DocumentBody
+        workspaceId={LONE_STAR}
+        doc={GOT}
+        onChanged={() => undefined}
+        onColumn={onColumn}
+      />,
+    );
+    expect(screen.queryByTestId('document-remind')).toBeNull();
+    const column = onColumn.mock.calls.at(-1)![0] as { testID: string; onPress: () => void }[];
+    expect(column.map((a) => a.testID)).toEqual(['document-remind', 'document-void-open']);
+    await act(async () => column[0]!.onPress());
+    await waitFor(() =>
+      expect(sent('/v1/commands/document.remind')).toEqual([
+        { workspaceId: LONE_STAR, documentId: DOC },
+      ]),
+    );
   });
 
   it('hands the phone to a signer who’s here with Sign now, then locks the app again', async () => {
