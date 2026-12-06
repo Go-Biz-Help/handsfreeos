@@ -53,7 +53,7 @@ import {
 import { useQuery } from '@powersync/react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import * as React from 'react';
-import { Dimensions, FlatList, Platform, Pressable, View } from 'react-native';
+import { Dimensions, FlatList, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { askHref } from '@/assistant/page-record';
@@ -73,6 +73,7 @@ import { Ellipsis, Phone } from '@/components/icons';
 import { Composer, type ComposerMode } from '@/components/inbox/composer';
 import { newRichDraft } from '@/components/inbox/rich-editor';
 import { useKeyboardHeight } from '@/components/inbox/keyboard';
+import { shortWhileTyping } from '@/components/shell/keyboard';
 import {
   ActionsSheet,
   AddPersonSheet,
@@ -222,6 +223,11 @@ function Thread({
   const appleBar = useAppleBar(!!pane);
   // In a pane its bottom is already above the home bar and the tab bar, and the keyboard rises over that first.
   const keyboard = Math.max(0, useKeyboardHeight() - (pane?.below ?? 0));
+  // On a short screen with the keyboard up (the iPhone Duo folded, an iPhone SE), the notes above the messages would
+  // push the box under the keyboard (the owner, 6 Dec 2026: "you cant see what you are typing"), so they step out
+  // while typing and come back with the keyboard down. Replying says what it does just over the box.
+  const windowHeight = useWindowDimensions().height;
+  const typingShort = shortWhileTyping(keyboard, windowHeight);
   const bottomInset = pane ? 0 : insets.bottom;
   const { online } = useNetwork();
   // Deleting for good (the Deleted bin, 20261027000400): owners, with signal.
@@ -1231,28 +1237,32 @@ function Thread({
                 )
           }
         />
-        <HandlingBanner
-          view={view}
-          c={c}
-          teammateName={teammateName}
-          teammateStatus={data.teammate?.status ?? null}
-          myUserId={myUserId}
-          timeZone={data.timeZone}
-          busy={busy}
-          onTakeOver={() => void takeOver()}
-          onHandBack={() => setSheet('hand-back')}
-        />
-        {priv ? <PrivateBanner onShare={() => void share()} busy={sharing} /> : null}
-        <StatusBanner
-          c={c}
-          who={who}
-          timeZone={data.timeZone}
-          onReopen={() => void actions.reopen()}
-          sender={all ? null : senderActions}
-        />
-        {social && !all ? (
-          <AttributionStrip workspaceId={business.id} conversationId={conversationId} />
-        ) : null}
+        {typingShort ? null : (
+          <>
+            <HandlingBanner
+              view={view}
+              c={c}
+              teammateName={teammateName}
+              teammateStatus={data.teammate?.status ?? null}
+              myUserId={myUserId}
+              timeZone={data.timeZone}
+              busy={busy}
+              onTakeOver={() => void takeOver()}
+              onHandBack={() => setSheet('hand-back')}
+            />
+            {priv ? <PrivateBanner onShare={() => void share()} busy={sharing} /> : null}
+            <StatusBanner
+              c={c}
+              who={who}
+              timeZone={data.timeZone}
+              onReopen={() => void actions.reopen()}
+              sender={all ? null : senderActions}
+            />
+            {social && !all ? (
+              <AttributionStrip workspaceId={business.id} conversationId={conversationId} />
+            ) : null}
+          </>
+        )}
         <FlatList
           ref={listRef}
           data={entries}

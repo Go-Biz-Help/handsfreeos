@@ -57,3 +57,15 @@ export function useKeyboardHeight(): number {
   React.useEffect(() => listenToKeyboard((cover) => setHeight(cover)), []);
   return height;
 }
+
+/**
+ * Below this much room over the keyboard, a full screen's notes above its list step out while typing, so the box stays
+ * in sight (points; a folded iPhone Duo leaves about 375, an iPhone 17 Pro Max about 590). The owner, 6 Dec 2026, on a
+ * conversation on the Duo: "the text doesnt go higher than the keyboard so you cant see what you are typing".
+ */
+export const TYPING_ROOM = 480;
+
+/** Whether the keyboard is up and leaves less than `TYPING_ROOM` above it on a window this tall. */
+export function shortWhileTyping(keyboard: number, windowHeight: number): boolean {
+  return keyboard > 0 && windowHeight - keyboard < TYPING_ROOM;
+}

@@ -9,16 +9,20 @@ import {
 import type { SFSymbol } from 'expo-symbols';
 import * as React from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import BAR_MARK from '@/assets/images/handsfreeos-mark-bar.png';
+import { Search } from '@/components/icons';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { businessMark } from '@/lib/utils';
 import { colors, fonts, useThemeName } from '@/theme';
 
 import { useTopBarGo, type Leading } from './app-bar';
 import { bellBadge, useBell } from './bell';
+import { BrandMark } from './brand';
 import { businessHref } from './business-context';
-import { columnRoom, fitColumn } from './duo-column';
+import { columnRoom, fitColumn, uprightOpen } from './duo-column';
 
 type Options = NativeStackNavigationOptions;
 type Button = Extract<NativeStackHeaderItem, { type: 'button' }>;
@@ -195,6 +199,16 @@ export function useDuoHeader({
   // Back or Close sits at the top of the column, so one fewer of the others fits below it.
   const backInColumn = systemBack || leftKind === 'back' || leftKind === 'close';
   const room = columnRoom({ width, height, tabs }) - (backInColumn ? 1 : 0);
+  // On a tab's first screen, with the column down the edge, Search everything (as a search bar) and Ask HandsFreeOS
+  // sit at the top beside the title, in the room the column's buttons left there (the owner, 6 Dec 2026). They're
+  // drawn by the app, so iOS leaves them at the top. Held upright there's no column and the bar along the top is full.
+  const insets = useSafeAreaInsets();
+  const topSearch =
+    leftKind === 'business' && !subtitle && (doing || searching) && !uprightOpen({ width, height });
+  const titleWidth = Math.max(
+    TOP_SEARCH_LEAST,
+    Math.round(width - insets.left - insets.right - BUSINESS_MARK_ROOM),
+  );
 
   React.useLayoutEffect(() => {
     const c = colors[theme];
@@ -289,22 +303,24 @@ export function useDuoHeader({
                 : undefined,
           }
         : null;
-    const askItem: Item | null = doing
-      ? {
-          key: 'ask-handsfreeos',
-          label: 'Ask HandsFreeOS',
-          icon: { type: 'image', source: BAR_MARK, tinted: false },
-          onPress: () => latest.current.go.ask(),
-        }
-      : null;
-    const searchItem: Item | null = searching
-      ? {
-          key: 'app-bar-search',
-          label: SEARCH_WORDS.box,
-          icon: { type: 'sfSymbol', name: 'magnifyingglass' },
-          onPress: () => latest.current.go.search(),
-        }
-      : null;
+    const askItem: Item | null =
+      doing && !topSearch
+        ? {
+            key: 'ask-handsfreeos',
+            label: 'Ask HandsFreeOS',
+            icon: { type: 'image', source: BAR_MARK, tinted: false },
+            onPress: () => latest.current.go.ask(),
+          }
+        : null;
+    const searchItem: Item | null =
+      searching && !topSearch
+        ? {
+            key: 'app-bar-search',
+            label: SEARCH_WORDS.box,
+            icon: { type: 'sfSymbol', name: 'magnifyingglass' },
+            onPress: () => latest.current.go.search(),
+          }
+        : null;
     const present = (items: (Item | null | undefined)[]) =>
       items.filter((i): i is Item => i != null);
     // Left to right, as the phone's own top bar has them; top to bottom in the column.
@@ -377,9 +393,18 @@ export function useDuoHeader({
       ...appleBarLook(theme),
       headerShown: true,
       title: title ?? '',
-      headerTitle: subtitle
-        ? () => <TitleWithSubtitle title={title} subtitle={subtitle} />
-        : undefined,
+      headerTitle: topSearch
+        ? () => (
+            <TopSearch
+              title={title ?? ''}
+              width={titleWidth}
+              onSearch={searching ? () => latest.current.go.search() : undefined}
+              onAsk={doing ? () => latest.current.go.ask() : undefined}
+            />
+          )
+        : subtitle
+          ? () => <TitleWithSubtitle title={title} subtitle={subtitle} />
+          : undefined,
       headerBackVisible: systemBack,
       unstable_headerLeftItems: () => left,
       unstable_headerRightItems: () => right,
@@ -401,6 +426,8 @@ export function useDuoHeader({
     systemBack,
     room,
     withBell,
+    topSearch,
+    titleWidth,
   ]);
 
   return doing ? bell.sheet : null;
@@ -449,6 +476,62 @@ function BusinessMark({ name, onPress }: { name: string; onPress: () => void }) 
         {businessMark(name)}
       </Text>
     </Pressable>
+  );
+}
+
+/** Room the business mark takes at the left of Apple's bar, with the bar's margins, beside the title and search. */
+const BUSINESS_MARK_ROOM = 92;
+const TOP_SEARCH_LEAST = 200;
+
+/**
+ * The title, Search everything as a search bar and Ask HandsFreeOS, along the top of a tab's first screen on the Duo.
+ * The search bar opens Search everything, as the magnifier does on other phones.
+ */
+function TopSearch({
+  title,
+  width,
+  onSearch,
+  onAsk,
+}: {
+  title: string;
+  width: number;
+  onSearch?: () => void;
+  onAsk?: () => void;
+}) {
+  return (
+    <View style={{ width }} className="flex-row items-center gap-2.5" testID="duo-top-search">
+      <Text role="heading" numberOfLines={1} className="shrink text-[17px] font-semibold">
+        {title}
+      </Text>
+      {onSearch ? (
+        <Pressable
+          role="button"
+          accessibilityLabel={SEARCH_WORDS.box}
+          testID="app-bar-search"
+          onPress={onSearch}
+          className="h-9 min-w-[120px] flex-1 flex-row items-center gap-2 rounded-full bg-card-2 px-3 active:opacity-80"
+        >
+          <Icon as={Search} className="size-4 text-text-3" />
+          <Text numberOfLines={1} className="flex-1 text-[15px] text-text-3">
+            {SEARCH_WORDS.box}
+          </Text>
+        </Pressable>
+      ) : (
+        <View className="flex-1" />
+      )}
+      {onAsk ? (
+        <Pressable
+          role="button"
+          accessibilityLabel="Ask HandsFreeOS"
+          testID="ask-handsfreeos"
+          hitSlop={5}
+          onPress={onAsk}
+          className="size-9 items-center justify-center rounded-full bg-card-2 active:opacity-80"
+        >
+          <BrandMark size={22} />
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 

@@ -39,9 +39,15 @@ export function columnRoom({
   tabs: boolean;
 }): number {
   const open = width >= OPEN_AT_LEAST;
-  if (open && height > width) return Math.max(3, Math.floor((width - TITLE_ROOM) / BUTTON_WIDTH));
+  if (uprightOpen({ width, height }))
+    return Math.max(3, Math.floor((width - TITLE_ROOM) / BUTTON_WIDTH));
   if (tabs) return open ? 3 : 2;
   return open ? 7 : 6;
+}
+
+/** Held upright on the inner screen: no column, so Apple's bar is along the top as on other iPhones. */
+export function uprightOpen({ width, height }: { width: number; height: number }): boolean {
+  return width >= OPEN_AT_LEAST && height > width;
 }
 
 /**

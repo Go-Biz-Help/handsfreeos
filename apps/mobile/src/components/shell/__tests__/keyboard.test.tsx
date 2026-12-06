@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react-native';
 import * as React from 'react';
 import { Dimensions, Keyboard, Text, type EmitterSubscription } from 'react-native';
 
-import { useKeyboardHeight } from '@/components/shell/keyboard';
+import { shortWhileTyping, useKeyboardHeight } from '@/components/shell/keyboard';
 
 /**
  * How much of the screen the keyboard covers, as full screens lift their box by it. The owner, 4 Dec: in Ask
@@ -65,5 +65,13 @@ describe('useKeyboardHeight', () => {
     } finally {
       k.spy.mockRestore();
     }
+  });
+});
+
+describe('shortWhileTyping', () => {
+  it('says a folded iPhone Duo is short with the keyboard up, a big iPhone isn’t, and neither is with it down', () => {
+    expect(shortWhileTyping(303, 678)).toBe(true);
+    expect(shortWhileTyping(346, 932)).toBe(false);
+    expect(shortWhileTyping(0, 678)).toBe(false);
   });
 });

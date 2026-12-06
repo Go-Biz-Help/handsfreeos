@@ -1,5 +1,6 @@
-import { renderHook } from '@testing-library/react-native';
+import { render, renderHook, screen } from '@testing-library/react-native';
 import type { NativeStackHeaderItem } from 'expo-router';
+import type * as React from 'react';
 import { Dimensions } from 'react-native';
 
 import { recordColumn } from '@/components/customers/bits';
@@ -117,11 +118,14 @@ async function rightItems(
   await renderHook(() =>
     useDuoHeader({ title: 'Inbox', actions: [...ACTIONS] as never, first, ...more }),
   );
-  const options = mockSetOptions.mock.calls.at(-1)![0] as {
-    unstable_headerRightItems: () => NativeStackHeaderItem[];
-  };
-  return options.unstable_headerRightItems();
+  return lastOptions().unstable_headerRightItems();
 }
+
+const lastOptions = () =>
+  mockSetOptions.mock.calls.at(-1)![0] as {
+    unstable_headerRightItems: () => NativeStackHeaderItem[];
+    headerTitle?: () => React.ReactElement;
+  };
 
 const names = (items: NativeStackHeaderItem[]) =>
   items.map((i) => (i.type === 'button' || i.type === 'menu' ? i.identifier : i.type));
@@ -133,18 +137,30 @@ it('on the outer screen, keeps the main button and puts the rest, bell and all, 
   expect(names(items)).toEqual(['inbox-new', 'duo-more']);
   const more = items[1] as Extract<NativeStackHeaderItem, { type: 'menu' }>;
   expect(more.badge?.value).toBe('9+');
-  expect(more.menu.items.map((i) => i.label)).toEqual([
-    'Notifications, 12 new',
-    'Ask HandsFreeOS',
-    expect.any(String),
-    'Dial',
-  ]);
+  // Ask HandsFreeOS and Search everything are at the top beside the title, not in the column.
+  expect(more.menu.items.map((i) => i.label)).toEqual(['Notifications, 12 new', 'Dial']);
 });
 
-it('held sideways, keeps the bell in the column too', async () => {
+it('held sideways, keeps them all in the column, the bell too', async () => {
   const items = await rightItems(SIDEWAYS);
-  expect(names(items)).toEqual(['inbox-new', 'bell-button', 'duo-more']);
-  expect((items[2] as Extract<NativeStackHeaderItem, { type: 'menu' }>).badge).toBeUndefined();
+  expect(names(items)).toEqual(['inbox-dial', 'inbox-new', 'bell-button']);
+});
+
+it('puts Search everything, as a search bar, and Ask HandsFreeOS at the top of a tab’s first screen', async () => {
+  await rightItems(OUTER);
+  const title = lastOptions().headerTitle;
+  expect(title).toBeDefined();
+  await render(title!());
+  expect(screen.getByTestId('duo-top-search')).toHaveTextContent(/Inbox/);
+  expect(screen.getByTestId('app-bar-search')).toHaveTextContent('Search everything');
+  expect(screen.getByTestId('ask-handsfreeos')).toBeTruthy();
+});
+
+it('leaves them in the column on a screen pushed over the first, and in the bar held upright', async () => {
+  await rightItems(SIDEWAYS, false);
+  expect(lastOptions().headerTitle).toBeUndefined();
+  await rightItems(UPRIGHT);
+  expect(lastOptions().headerTitle).toBeUndefined();
 });
 
 it('leaves a place for Back at the top of the column on a screen pushed over the first', async () => {
