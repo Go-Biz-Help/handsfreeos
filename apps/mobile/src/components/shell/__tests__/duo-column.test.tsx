@@ -124,6 +124,7 @@ async function rightItems(
 const lastOptions = () =>
   mockSetOptions.mock.calls.at(-1)![0] as {
     unstable_headerRightItems: () => NativeStackHeaderItem[];
+    unstable_headerLeftItems: () => NativeStackHeaderItem[];
     headerTitle?: () => React.ReactElement;
   };
 
@@ -154,6 +155,20 @@ it('puts Search everything, as a search bar, and Ask HandsFreeOS at the top of a
   expect(screen.getByTestId('duo-top-search')).toHaveTextContent(/Inbox/);
   expect(screen.getByTestId('app-bar-search')).toHaveTextContent('Search everything');
   expect(screen.getByTestId('ask-handsfreeos')).toBeTruthy();
+});
+
+it('puts the business mark first in that row, not at the bar’s left, so it never covers the title', async () => {
+  await rightItems(OUTER);
+  expect(lastOptions().unstable_headerLeftItems()).toEqual([]);
+  await render(lastOptions().headerTitle!());
+  expect(screen.getByTestId('duo-top-search')).toContainElement(
+    screen.getByTestId('business-mark'),
+  );
+  // The row spans the bar between its margins (466 wide, no column in the test: 466 - 2 × 20).
+  expect(screen.getByTestId('duo-top-search')).toHaveStyle({ width: 426 });
+  // Held upright the title is Apple's own, and the mark stays at the bar's left.
+  await rightItems(UPRIGHT);
+  expect(names(lastOptions().unstable_headerLeftItems())).toEqual(['custom']);
 });
 
 it('leaves them in the column on a screen pushed over the first, and in the bar held upright', async () => {

@@ -202,12 +202,14 @@ export function useDuoHeader({
   // On a tab's first screen, with the column down the edge, Search everything (as a search bar) and Ask HandsFreeOS
   // sit at the top beside the title, in the room the column's buttons left there (the owner, 6 Dec 2026). They're
   // drawn by the app, so iOS leaves them at the top. Held upright there's no column and the bar along the top is full.
+  // iOS centres a drawn title in the bar whatever sits at its left, so the business mark goes inside it, first, and
+  // the whole row spans the bar between its margins: a mark of its own at the left would cover the title's start.
   const insets = useSafeAreaInsets();
   const topSearch =
     leftKind === 'business' && !subtitle && (doing || searching) && !uprightOpen({ width, height });
   const titleWidth = Math.max(
     TOP_SEARCH_LEAST,
-    Math.round(width - insets.left - insets.right - BUSINESS_MARK_ROOM),
+    Math.round(width - insets.left - insets.right - 2 * TOP_BAR_MARGIN),
   );
 
   React.useLayoutEffect(() => {
@@ -258,21 +260,23 @@ export function useDuoHeader({
       else if (ctx) router.replace(businessHref(ctx.business.id));
     };
     const left: NativeStackHeaderItem[] =
-      leftKind === 'business'
-        ? [
-            {
-              type: 'custom',
-              element: (
-                <BusinessMark name={name} onPress={() => latest.current.ctx?.openSwitcher()} />
-              ),
-              hidesSharedBackground: true,
-            },
-          ]
-        : leftKind === 'close'
-          ? [button('close', 'Close', { type: 'sfSymbol', name: 'xmark' }, goBack)]
-          : leftKind === 'back'
-            ? [button('back', 'Back', { type: 'sfSymbol', name: 'chevron.backward' }, goBack)]
-            : [];
+      leftKind === 'business' && topSearch
+        ? []
+        : leftKind === 'business'
+          ? [
+              {
+                type: 'custom',
+                element: (
+                  <BusinessMark name={name} onPress={() => latest.current.ctx?.openSwitcher()} />
+                ),
+                hidesSharedBackground: true,
+              },
+            ]
+          : leftKind === 'close'
+            ? [button('close', 'Close', { type: 'sfSymbol', name: 'xmark' }, goBack)]
+            : leftKind === 'back'
+              ? [button('back', 'Back', { type: 'sfSymbol', name: 'chevron.backward' }, goBack)]
+              : [];
     const page: Item[] = (actions ?? []).map((a, i) => ({
       key: a.testID,
       label: a.label,
@@ -398,6 +402,8 @@ export function useDuoHeader({
             <TopSearch
               title={title ?? ''}
               width={titleWidth}
+              name={name}
+              onSwitch={() => latest.current.ctx?.openSwitcher()}
               onSearch={searching ? () => latest.current.go.search() : undefined}
               onAsk={doing ? () => latest.current.go.ask() : undefined}
             />
@@ -479,27 +485,32 @@ function BusinessMark({ name, onPress }: { name: string; onPress: () => void }) 
   );
 }
 
-/** Room the business mark takes at the left of Apple's bar, with the bar's margins, beside the title and search. */
-const BUSINESS_MARK_ROOM = 92;
+/** Apple's bar keeps this much clear at each end; the drawn title row spans the rest. */
+const TOP_BAR_MARGIN = 20;
 const TOP_SEARCH_LEAST = 200;
 
 /**
- * The title, Search everything as a search bar and Ask HandsFreeOS, along the top of a tab's first screen on the Duo.
- * The search bar opens Search everything, as the magnifier does on other phones.
+ * The business mark, the title, Search everything as a search bar and Ask HandsFreeOS, along the top of a tab's first
+ * screen on the Duo. The search bar opens Search everything, as the magnifier does on other phones.
  */
 function TopSearch({
   title,
   width,
+  name,
+  onSwitch,
   onSearch,
   onAsk,
 }: {
   title: string;
   width: number;
+  name: string;
+  onSwitch: () => void;
   onSearch?: () => void;
   onAsk?: () => void;
 }) {
   return (
     <View style={{ width }} className="flex-row items-center gap-2.5" testID="duo-top-search">
+      <BusinessMark name={name} onPress={onSwitch} />
       <Text role="heading" numberOfLines={1} className="shrink text-[17px] font-semibold">
         {title}
       </Text>
@@ -509,7 +520,7 @@ function TopSearch({
           accessibilityLabel={SEARCH_WORDS.box}
           testID="app-bar-search"
           onPress={onSearch}
-          className="h-9 min-w-[120px] flex-1 flex-row items-center gap-2 rounded-full bg-card-2 px-3 active:opacity-80"
+          className="h-9 min-w-[120px] max-w-[440px] flex-1 flex-row items-center gap-2 rounded-full bg-card-2 px-3 active:opacity-80"
         >
           <Icon as={Search} className="size-4 text-text-3" />
           <Text numberOfLines={1} className="flex-1 text-[15px] text-text-3">
