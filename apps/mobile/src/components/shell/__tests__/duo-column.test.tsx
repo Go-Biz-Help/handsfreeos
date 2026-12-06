@@ -1,0 +1,141 @@
+import { renderHook } from '@testing-library/react-native';
+import type { NativeStackHeaderItem } from 'expo-router';
+import { Dimensions } from 'react-native';
+
+import { columnRoom, fitColumn } from '../duo-column';
+import { useDuoHeader } from '../duo-header';
+
+/**
+ * The iPhone Duo's column holds only so many of Apple's buttons above the tabs; the rest go in a "…" menu (owner,
+ * 6 Dec 2026, on the Inbox: "the buttons in the vertical tab bar are running into each other").
+ */
+
+const OUTER = { width: 466, height: 678 };
+const SIDEWAYS = { width: 951, height: 669 };
+const UPRIGHT = { width: 669, height: 951 };
+
+describe('columnRoom', () => {
+  it('holds two above the tabs on the outer screen, three on the inner one held sideways', () => {
+    expect(columnRoom({ ...OUTER, tabs: true })).toBe(2);
+    expect(columnRoom({ ...SIDEWAYS, tabs: true })).toBe(3);
+    // Each half of Split View is as narrow as the outer screen.
+    expect(columnRoom({ width: 475, height: 669, tabs: true })).toBe(2);
+  });
+
+  it('holds far more with no tabs below, and has no limit held upright, where there is no column', () => {
+    expect(columnRoom({ ...OUTER, tabs: false })).toBe(6);
+    expect(columnRoom({ ...SIDEWAYS, tabs: false })).toBe(7);
+    expect(columnRoom({ ...UPRIGHT, tabs: true })).toBe(Infinity);
+  });
+});
+
+describe('fitColumn', () => {
+  it('keeps them all, in their order, when they fit', () => {
+    expect(fitColumn(['b', 'a'], 3, ['a', 'b'])).toEqual({ shown: ['a', 'b'], more: [] });
+  });
+
+  it('keeps the most important, in their order, and leaves the last place for the "…"', () => {
+    expect(
+      fitColumn(['new', 'bell', 'ask', 'search', 'dial'], 3, [
+        'dial',
+        'new',
+        'bell',
+        'ask',
+        'search',
+      ]),
+    ).toEqual({
+      shown: ['new', 'bell'],
+      more: ['ask', 'search', 'dial'],
+    });
+  });
+
+  it('puts everything in the "…" when only it fits', () => {
+    expect(fitColumn(['bell', 'ask'], 1)).toEqual({ shown: [], more: ['bell', 'ask'] });
+  });
+});
+
+// The top bar itself, with what it hands Apple's bar caught.
+const mockSetOptions = jest.fn();
+let mockCanGoBack = false;
+jest.mock('expo-router', () => ({
+  ...jest.requireActual<object>('expo-router'),
+  useNavigation: () => ({ setOptions: mockSetOptions, canGoBack: () => mockCanGoBack }),
+}));
+jest.mock('../app-bar', () => ({
+  ...jest.requireActual<object>('../app-bar'),
+  useTopBarGo: () => ({
+    ctx: { business: { id: 'b1', name: 'Hands Free' }, viewing: false, openSwitcher: jest.fn() },
+    ask: jest.fn(),
+    search: jest.fn(),
+  }),
+}));
+jest.mock('../bell', () => ({
+  ...jest.requireActual<object>('../bell'),
+  useBell: () => ({ count: 12, label: 'Notifications, 12 new', show: jest.fn(), sheet: null }),
+}));
+
+const ACTIONS = [
+  {
+    label: 'Dial',
+    icon: () => null,
+    sf: 'circle.grid.3x3',
+    onPress: jest.fn(),
+    testID: 'inbox-dial',
+  },
+  {
+    label: 'New message',
+    icon: () => null,
+    sf: 'square.and.pencil',
+    onPress: jest.fn(),
+    testID: 'inbox-new',
+  },
+] as const;
+
+async function rightItems(size: { width: number; height: number }, first = true) {
+  jest.spyOn(Dimensions, 'get').mockReturnValue({ ...size, scale: 3, fontScale: 1 });
+  mockSetOptions.mockClear();
+  mockCanGoBack = !first;
+  await renderHook(() => useDuoHeader({ title: 'Inbox', actions: [...ACTIONS] as never, first }));
+  const options = mockSetOptions.mock.calls.at(-1)![0] as {
+    unstable_headerRightItems: () => NativeStackHeaderItem[];
+  };
+  return options.unstable_headerRightItems();
+}
+
+const names = (items: NativeStackHeaderItem[]) =>
+  items.map((i) => (i.type === 'button' || i.type === 'menu' ? i.identifier : i.type));
+
+afterEach(() => jest.restoreAllMocks());
+
+it('on the outer screen, keeps the main button and puts the rest, bell and all, in the "…", with its count', async () => {
+  const items = await rightItems(OUTER);
+  expect(names(items)).toEqual(['inbox-new', 'duo-more']);
+  const more = items[1] as Extract<NativeStackHeaderItem, { type: 'menu' }>;
+  expect(more.badge?.value).toBe('9+');
+  expect(more.menu.items.map((i) => i.label)).toEqual([
+    'Notifications, 12 new',
+    'Ask HandsFreeOS',
+    expect.any(String),
+    'Dial',
+  ]);
+});
+
+it('held sideways, keeps the bell in the column too', async () => {
+  const items = await rightItems(SIDEWAYS);
+  expect(names(items)).toEqual(['inbox-new', 'bell-button', 'duo-more']);
+  expect((items[2] as Extract<NativeStackHeaderItem, { type: 'menu' }>).badge).toBeUndefined();
+});
+
+it('leaves a place for Back at the top of the column on a screen pushed over the first', async () => {
+  expect(names(await rightItems(SIDEWAYS, false))).toEqual(['inbox-new', 'duo-more']);
+});
+
+it('held upright, where the buttons are in the bar along the top, keeps them all in the phone’s order', async () => {
+  expect(names(await rightItems(UPRIGHT))).toEqual([
+    'inbox-dial',
+    'inbox-new',
+    'bell-button',
+    'ask-handsfreeos',
+    'app-bar-search',
+  ]);
+});

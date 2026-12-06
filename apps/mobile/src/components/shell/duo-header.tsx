@@ -7,7 +7,7 @@ import {
   type NativeStackNavigationOptions,
 } from 'expo-router';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 
 import BAR_MARK from '@/assets/images/handsfreeos-mark-bar.png';
 import { Text } from '@/components/ui/text';
@@ -17,9 +17,20 @@ import { colors, fonts, useThemeName } from '@/theme';
 import { useTopBarGo, type Leading, type TopBarAction } from './app-bar';
 import { bellBadge, useBell } from './bell';
 import { businessHref } from './business-context';
+import { columnRoom, fitColumn } from './duo-column';
 
 type Options = NativeStackNavigationOptions;
 type Button = Extract<NativeStackHeaderItem, { type: 'button' }>;
+type Menu = Extract<NativeStackHeaderItem, { type: 'menu' }>;
+
+/** One of Apple's buttons, before it's placed in the column or in the "…" menu (./duo-column.ts). */
+type Item = {
+  key: string;
+  label: string;
+  icon: NonNullable<Button['icon']>;
+  onPress: () => void;
+  extra?: Partial<Button>;
+};
 
 /**
  * Apple's own top bar, on every screen of the five tabs on the iPhone Duo, in place of the phone's (./app-bar.tsx):
@@ -29,6 +40,10 @@ type Button = Extract<NativeStackHeaderItem, { type: 'button' }>;
  * reaches that edge of the screen (src/lib/duo.ts). The business mark is the business's initials, drawn by the app as
  * on every other phone (owner, 5 Dec 2026: a building symbol there "looks like a building instead of the workspace
  * initials"), and so is a screen's `trailing`; what the app draws stays at the top.
+ *
+ * The column holds only so many buttons above the tabs (./duo-column.ts): the screen's main button (its last
+ * action), the bell, Ask HandsFreeOS and Search, in that order, stay while they fit, and the rest go in a "…" menu at
+ * the bottom, which wears the bell's count when the bell is in it.
  *
  * Returns what goes on the screen with it: the bell's sheet.
  */
@@ -42,6 +57,7 @@ export function useDuoHeader({
   trailing,
   ask = true,
   search,
+  tabs = true,
 }: {
   title?: string;
   subtitle?: string;
@@ -54,9 +70,12 @@ export function useDuoHeader({
   trailing?: React.ReactNode;
   ask?: boolean;
   search?: boolean;
+  /** Apple's tab bar is below in the column, so fewer buttons fit there (./duo-column.ts). */
+  tabs?: boolean;
 }): React.ReactNode {
   const navigation = useNavigation<{ setOptions(options: Options): void; canGoBack(): boolean }>();
   const theme = useThemeName();
+  const { width, height } = useWindowDimensions();
   const go = useTopBarGo();
   const bell = useBell();
   const ctx = go.ctx;
@@ -92,6 +111,9 @@ export function useDuoHeader({
             ? 'none'
             : 'back';
   const systemBack = leading !== 'none' && leading !== 'close' && !first && canGoBack;
+  // Back or Close sits at the top of the column, so one fewer of the others fits below it.
+  const backInColumn = systemBack || leftKind === 'back' || leftKind === 'close';
+  const room = columnRoom({ width, height, tabs }) - (backInColumn ? 1 : 0);
 
   React.useLayoutEffect(() => {
     const c = colors[theme];
@@ -132,54 +154,86 @@ export function useDuoHeader({
           : leftKind === 'back'
             ? [button('back', 'Back', { type: 'sfSymbol', name: 'chevron.backward' }, goBack)]
             : [];
-    // Left to right, as the phone's own top bar has them.
+    const page: Item[] = (actions ?? []).map((a, i) => ({
+      key: a.testID,
+      label: a.label,
+      icon: { type: 'sfSymbol', name: a.sf },
+      onPress: () => latest.current.actions?.[i]?.onPress(),
+      extra: { tintColor: c.accentText },
+    }));
+    const bellItem: Item | null = doing
+      ? {
+          key: 'bell-button',
+          label: latest.current.bell.label,
+          icon: { type: 'sfSymbol', name: 'bell' },
+          onPress: () => latest.current.bell.show(),
+          extra:
+            count > 0
+              ? {
+                  badge: {
+                    value: bellBadge(count),
+                    style: { backgroundColor: c.danger, color: c.onSolid },
+                  },
+                }
+              : undefined,
+        }
+      : null;
+    const askItem: Item | null = doing
+      ? {
+          key: 'ask-handsfreeos',
+          label: 'Ask HandsFreeOS',
+          icon: { type: 'image', source: BAR_MARK, tinted: false },
+          onPress: () => latest.current.go.ask(),
+        }
+      : null;
+    const searchItem: Item | null = searching
+      ? {
+          key: 'app-bar-search',
+          label: SEARCH_WORDS.box,
+          icon: { type: 'sfSymbol', name: 'magnifyingglass' },
+          onPress: () => latest.current.go.search(),
+        }
+      : null;
+    const present = (items: (Item | null | undefined)[]) =>
+      items.filter((i): i is Item => i != null);
+    // Left to right, as the phone's own top bar has them; top to bottom in the column.
+    const order = present([...page, bellItem, askItem, searchItem]);
+    // What stays when they don't all fit: the screen's main button (its last), then the bell, Ask and Search.
+    const importance = present([page.at(-1), bellItem, askItem, searchItem, ...page.slice(0, -1)]);
+    const { shown, more } = fitColumn(importance, room, order);
+    const shownPage = shown.filter((i) => page.includes(i));
+    const shownRest = shown.filter((i) => !page.includes(i));
+    const toButton = (i: Item) => button(i.key, i.label, i.icon, i.onPress, i.extra);
+    const moreMenu: Menu = {
+      type: 'menu',
+      label: 'More',
+      accessibilityLabel: 'More buttons',
+      identifier: 'duo-more',
+      icon: { type: 'sfSymbol', name: 'ellipsis' },
+      ...(bellItem && more.includes(bellItem) && count > 0
+        ? {
+            badge: {
+              value: bellBadge(count),
+              style: { backgroundColor: c.danger, color: c.onSolid },
+            },
+          }
+        : {}),
+      menu: {
+        items: more.map((i) => ({
+          type: 'action',
+          label: i.label,
+          icon: i.icon,
+          onPress: i.onPress,
+        })),
+      },
+    };
     const right: NativeStackHeaderItem[] = [
-      ...(actions ?? []).map((a, i) =>
-        button(
-          a.testID,
-          a.label,
-          { type: 'sfSymbol', name: a.sf },
-          () => latest.current.actions?.[i]?.onPress(),
-          { tintColor: c.accentText },
-        ),
-      ),
+      ...shownPage.map(toButton),
       ...(hasTrailing
         ? [{ type: 'custom' as const, element: <Slot slot={slot} />, hidesSharedBackground: true }]
         : []),
-      ...(doing
-        ? [
-            button(
-              'bell-button',
-              latest.current.bell.label,
-              { type: 'sfSymbol', name: 'bell' },
-              () => latest.current.bell.show(),
-              count > 0
-                ? {
-                    badge: {
-                      value: bellBadge(count),
-                      style: { backgroundColor: c.danger, color: c.onSolid },
-                    },
-                  }
-                : undefined,
-            ),
-            button(
-              'ask-handsfreeos',
-              'Ask HandsFreeOS',
-              { type: 'image', source: BAR_MARK, tinted: false },
-              () => latest.current.go.ask(),
-            ),
-          ]
-        : []),
-      ...(searching
-        ? [
-            button(
-              'app-bar-search',
-              SEARCH_WORDS.box,
-              { type: 'sfSymbol', name: 'magnifyingglass' },
-              () => latest.current.go.search(),
-            ),
-          ]
-        : []),
+      ...shownRest.map(toButton),
+      ...(more.length > 0 ? [moreMenu] : []),
     ];
     navigation.setOptions({
       headerShown: true,
@@ -212,6 +266,7 @@ export function useDuoHeader({
     name,
     leftKind,
     systemBack,
+    room,
   ]);
 
   return doing ? bell.sheet : null;
