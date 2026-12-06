@@ -6,7 +6,8 @@ import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { ChevronDown } from '@/components/icons';
 import { LeadCardView, StageChips, StageEmpty, StageTotals } from '@/components/pipeline/bits';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import type { ColumnChoice } from '@/components/shell/duo-header';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Icon } from '@/components/ui/icon';
 import { Sheet } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
@@ -34,6 +35,8 @@ export default function Pipeline() {
   const [picking, setPicking] = React.useState(false);
   const now = useNow(60_000);
   const board4 = useTwoPanes();
+  // On the iPhone Duo the pipeline and its stage are picked from one button in the column down the edge.
+  const appleBar = useAppleBar();
 
   // The first open stage, until someone picks another; a new pipeline starts at its own first stage.
   const stages = board.stages;
@@ -51,14 +54,62 @@ export default function Pipeline() {
     [now, open],
   );
 
+  const pick: ColumnChoice[] = [
+    ...(board.pipelines.length > 1
+      ? [
+          {
+            label: 'Pipeline',
+            group: board.pipelines.map((p) => ({
+              label: p.name,
+              on: p.id === board.pipeline?.id,
+              onPress: () => {
+                setPipelineId(p.id);
+                setStageId(null);
+              },
+            })),
+          },
+        ]
+      : []),
+    // The inner screen shows every stage side by side.
+    ...(board4 || !stages.length
+      ? []
+      : [
+          {
+            label: 'Stage',
+            group: stages.map((st) => ({
+              label: `${st.name} · ${st.count}`,
+              on: st.id === current?.id,
+              onPress: () => setStageId(st.id),
+            })),
+          },
+        ]),
+  ];
+
   return (
-    <Screen title={PIPELINE_WORDS.title} testID="pipeline" scroll={false}>
+    <Screen
+      title={PIPELINE_WORDS.title}
+      testID="pipeline"
+      scroll={false}
+      column={
+        appleBar && pick.length
+          ? [
+              {
+                label: current && !board4 ? current.name : (board.pipeline?.name ?? 'Pipeline'),
+                sf: 'rectangle.split.3x1',
+                testID: 'pipeline-pick',
+                keep: true,
+                choices: pick,
+              },
+            ]
+          : undefined
+      }
+    >
       <View className="gap-2.5 border-b border-border bg-card px-3.5 pb-3 pt-3">
         <View className="flex-row items-center justify-between gap-2">
           <Text className="min-w-0 flex-1 text-[13px] text-text-2" testID="pipeline-summary">
             {pipelineSummary(board.openCount, board.openValueCents)}
           </Text>
-          {board.pipelines.length > 1 ? (
+          {board.pipelines.length > 1 && !appleBar ? (
             <Pressable
               role="button"
               onPress={() => setPicking(true)}
@@ -74,11 +125,13 @@ export default function Pipeline() {
         </View>
         {board4 ? null : (
           <>
-            <StageChips
-              stages={stages.map((s) => ({ id: s.id, name: s.name, count: s.count }))}
-              stageId={current?.id ?? null}
-              onChange={setStageId}
-            />
+            {appleBar ? null : (
+              <StageChips
+                stages={stages.map((s) => ({ id: s.id, name: s.name, count: s.count }))}
+                stageId={current?.id ?? null}
+                onChange={setStageId}
+              />
+            )}
             {current ? <StageTotals count={current.count} valueCents={current.valueCents} /> : null}
           </>
         )}

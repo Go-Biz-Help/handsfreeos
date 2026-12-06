@@ -16,7 +16,7 @@ import { DayStrip } from './day-strip';
  */
 export type CalendarView = 'day' | 'week' | 'month';
 
-const VIEWS = [
+export const VIEWS = [
   { value: 'day', label: 'Day', testID: 'calendar-view-day' },
   { value: 'week', label: 'Week', testID: 'calendar-view-week' },
   { value: 'month', label: 'Month', testID: 'calendar-view-month' },
@@ -42,6 +42,7 @@ export function CalendarHeader({
   onDate,
   onMine,
   wide = false,
+  controlsInBar = false,
 }: {
   view: CalendarView;
   date: string;
@@ -62,6 +63,8 @@ export function CalendarHeader({
    * by side, wrapping onto a second row where they don't fit, so the week grid under it gets the height.
    */
   wide?: boolean;
+  /** On the iPhone Duo, Today and the View menu are buttons in the column down the edge, not rows here. */
+  controlsInBar?: boolean;
 }) {
   const stepWord = view === 'month' ? 'month' : 'week';
   const title =
@@ -118,6 +121,16 @@ export function CalendarHeader({
     />
   );
 
+  if (controlsInBar)
+    return (
+      <View className="gap-2 border-b border-border bg-card px-3 pb-2.5 pt-2.5">
+        <View className="flex-row items-center justify-between gap-2 px-1">
+          {titleRow}
+          {zone}
+        </View>
+        {strip}
+      </View>
+    );
   if (wide)
     return (
       <View className="gap-2 border-b border-border bg-card px-3 pb-2.5 pt-2.5">

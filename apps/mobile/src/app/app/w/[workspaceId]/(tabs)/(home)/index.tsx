@@ -26,7 +26,7 @@ import { DismissSheet, ItemSheet, PickTimeSheet } from '@/components/home/item-s
 import { LetHandleSheet } from '@/components/home/let-handle-sheet';
 import { WaitingChanges } from '@/components/home/waiting-changes';
 import { useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { SplitPanes } from '@/components/shell/split-panes';
 import { Card } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
@@ -90,6 +90,8 @@ export default function Home() {
   const params = useLocalSearchParams<{ item?: string }>();
   const now = useNow();
   const [scope, setScope] = React.useState<AttentionScope | null>(null);
+  // On the iPhone Duo, Mine or Everyone is a button in the column down the edge.
+  const appleBar = useAppleBar();
   // Add-on alerts acknowledged here (Got it): their button goes at once, before HandsFreeOS's row comes down.
   const [acknowledged, setAcknowledged] = React.useState<ReadonlySet<string>>(() => new Set());
   const onAcknowledged = React.useCallback(
@@ -254,7 +256,28 @@ export default function Home() {
 
   return (
     <HomeEnvProvider value={env}>
-      <Screen title="Home" testID="home" scroll={false}>
+      <Screen
+        title="Home"
+        testID="home"
+        scroll={false}
+        column={
+          appleBar
+            ? [
+                {
+                  label: 'Whose items',
+                  sf: data.scope === 'mine' ? 'person' : 'person.2',
+                  testID: 'home-scope',
+                  keep: true,
+                  choices: (['mine', 'everyone'] as const).map((v) => ({
+                    label: ATTENTION_WORDS[v],
+                    on: data.scope === v,
+                    onPress: () => setScope(v),
+                  })),
+                },
+              ]
+            : undefined
+        }
+      >
         <HomePanes twoPanes={twoPanes}>
           <FlatList
             ref={list}
@@ -272,6 +295,7 @@ export default function Home() {
                   affectedCents={data.affectedCents}
                   scope={data.scope}
                   onScope={setScope}
+                  scopeInBar={appleBar}
                 />
                 {/* Getting started, until it's finished or hidden: above the list, as on the web. */}
                 <GettingStartedCard className="mx-3" />

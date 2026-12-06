@@ -252,3 +252,36 @@ it('hands a customer’s rows of buttons to the column, Call, Text, Email and Bo
     ['record-note', 'note.text', false, false],
   ]);
 });
+
+it('shows a filter’s groups as parts of its menu, each choice ticked as it stands', async () => {
+  const mine = jest.fn();
+  const filter: ColumnAction = {
+    label: 'Filter',
+    sf: 'line.3.horizontal.decrease.circle',
+    testID: 'inbox-filter',
+    keep: true,
+    choices: [
+      {
+        label: 'Whose conversations',
+        group: [
+          { label: 'Mine · 3', onPress: mine },
+          { label: 'All · 9', on: true, onPress: jest.fn() },
+        ],
+      },
+      { label: 'Only', group: [{ label: 'Unread', on: true, onPress: jest.fn() }] },
+    ],
+  };
+  const items = await rightItems(SIDEWAYS, true, { actions: [filter] });
+  const menu = items.find((i) => i.type === 'menu' && i.identifier === 'inbox-filter') as Menu;
+  expect(menu.menu.items.map((g) => [g.type, g.label, 'inline' in g && g.inline])).toEqual([
+    ['submenu', 'Whose conversations', true],
+    ['submenu', 'Only', true],
+  ]);
+  const whose = menu.menu.items[0] as Extract<Menu['menu']['items'][number], { type: 'submenu' }>;
+  expect(whose.items.map((c) => [c.label, 'state' in c ? c.state : undefined])).toEqual([
+    ['Mine · 3', undefined],
+    ['All · 9', 'on'],
+  ]);
+  (whose.items[0] as Extract<Menu['menu']['items'][number], { type: 'action' }>).onPress();
+  expect(mine).toHaveBeenCalled();
+});

@@ -10,6 +10,7 @@ import {
   INBOX_SHOW_NOTES,
   INBOX_STATUS_HOME,
   inboxEmptyWords,
+  INBOX_SHOW_LABELS,
   inboxShowOf,
   inboxShowPick,
   MAIL_FOLDER_WORDS,
@@ -56,9 +57,10 @@ import { SwipeRow, type SwipeAction } from '@/components/ui/swipe-row';
 import { conversationActions, moveToFolder } from '@/inbox/actions';
 import { usePhoneDraftIds } from '@/inbox/drafts';
 import { NewMessageSheet } from '@/components/inbox/new-message-sheet';
-import { ShowPicker } from '@/components/inbox/show-picker';
+import { PHONE_SHOW, ShowPicker } from '@/components/inbox/show-picker';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import type { ColumnAction, ColumnChoice } from '@/components/shell/duo-header';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { SplitPanes } from '@/components/shell/split-panes';
 import { FilterChip } from '@/components/ui/filter-chip';
 import { Icon } from '@/components/ui/icon';
@@ -155,6 +157,8 @@ export default function Inbox() {
   const now = useNow();
   const ai = useAiColors();
   const twoPanes = useTwoPanes();
+  // On the iPhone Duo the filters are one Filter button in the column down the edge, not rows on the page.
+  const appleBar = useAppleBar();
   // The conversation open beside the list, on the Duo's inner screen.
   const [picked, setPicked] = React.useState<{ id: string; lanes?: string } | null>(null);
   const push = React.useCallback(
@@ -368,36 +372,131 @@ export default function Inbox() {
     ],
   );
 
-  return (
-    <Screen
-      title="Inbox"
-      testID="inbox"
-      scroll={false}
-      actions={
-        mayCompose
+  const actions = mayCompose
+    ? [
+        ...(hasCallingKit()
           ? [
-              ...(hasCallingKit()
-                ? [
-                    {
-                      label: CALL_RINGS_WORDS.app.dial.title,
-                      icon: Grip,
-                      sf: 'circle.grid.3x3' as const,
-                      onPress: () => router.push(businessHref(business.id, 'dial') as Href),
-                      testID: 'inbox-dial',
-                    },
-                  ]
-                : []),
               {
-                label: COMPOSE_WORDS.button,
-                icon: SquarePen,
-                sf: 'square.and.pencil' as const,
-                onPress: () => setComposing(true),
-                testID: 'inbox-new',
+                label: CALL_RINGS_WORDS.app.dial.title,
+                icon: Grip,
+                sf: 'circle.grid.3x3' as const,
+                onPress: () => router.push(businessHref(business.id, 'dial') as Href),
+                testID: 'inbox-dial',
               },
             ]
-          : undefined
-      }
-    >
+          : []),
+        {
+          label: COMPOSE_WORDS.button,
+          icon: SquarePen,
+          sf: 'square.and.pencil' as const,
+          onPress: () => setComposing(true),
+          testID: 'inbox-new',
+        },
+      ]
+    : undefined;
+
+  // The Duo's Filter button: the same choices as the rows it stands for, each group a part of its menu.
+  const addressList = address && !addresses.includes(address) ? [...addresses, address] : addresses;
+  const filterChoices: ColumnChoice[] = [
+    {
+      label: 'Whose conversations',
+      group: (['mine', 'unassigned', 'all'] as const).map((v) => ({
+        label: boxLabel(v, counts.open[v]),
+        on: !folderId && segmentBox === v,
+        onPress: () => pickBox(v),
+      })),
+    },
+    {
+      label: 'Show',
+      group: [
+        ...PHONE_SHOW.map((key) => {
+          const count = key === 'other' ? counts.mail.other : key === 'spam' ? counts.mail.spam : 0;
+          const on = !folderId && key === show;
+          return {
+            label: count > 0 ? `${INBOX_SHOW_LABELS[key]} · ${count}` : INBOX_SHOW_LABELS[key],
+            on,
+            onPress: () => {
+              if (!on) pickShow(key);
+            },
+          };
+        }),
+        ...folders.map((f) => ({
+          label: f.name,
+          sf: 'folder' as const,
+          on: f.id === folderId,
+          onPress: () => setFolderId(f.id),
+        })),
+      ],
+    },
+    ...(addresses.length > 1 || address
+      ? [
+          {
+            label: ADDRESS_MENU_WORDS.title,
+            group: [
+              { label: ADDRESS_MENU_WORDS.all, on: !address, onPress: () => setAddress(null) },
+              ...addressList.map((a) => ({
+                label: a,
+                on: a === address,
+                onPress: () => setAddress(a),
+              })),
+            ],
+          },
+        ]
+      : []),
+    {
+      label: 'Only',
+      group: [
+        {
+          label: unreadFilterLabel(unreadCount),
+          on: unread,
+          onPress: () => setUnread(!unread),
+        },
+        ...(showTeammateBoxes && counts.needsPerson > 0
+          ? [
+              {
+                label: `${NEEDS_PERSON} · ${counts.needsPerson}`,
+                sf: 'person' as const,
+                on: box === 'needs_person',
+                onPress: () => setBox(box === 'needs_person' ? 'all' : 'needs_person'),
+              },
+            ]
+          : []),
+        ...(teammate
+          ? [
+              {
+                label: `${teammate.name} · ${counts.ai}`,
+                sf: 'sparkles' as const,
+                on: box === 'ai',
+                onPress: () => setBox(box === 'ai' ? 'all' : 'ai'),
+              },
+            ]
+          : []),
+      ],
+    },
+  ];
+  const filtered =
+    !!folderId ||
+    !!address ||
+    unread ||
+    box !== 'all' ||
+    show !== inboxShowOf('all', INBOX_STATUS_HOME);
+  const column: ColumnAction[] | undefined = appleBar
+    ? [
+        ...(actions ?? []).map((a) => ({ ...a, keep: a.testID === 'inbox-new' })),
+        {
+          label: filtered ? 'Filter, on' : 'Filter',
+          sf: filtered
+            ? 'line.3.horizontal.decrease.circle.fill'
+            : 'line.3.horizontal.decrease.circle',
+          testID: 'inbox-filter',
+          keep: true,
+          choices: filterChoices,
+        },
+      ]
+    : undefined;
+
+  return (
+    <Screen title="Inbox" testID="inbox" scroll={false} actions={actions} column={column}>
       <InboxPanes
         twoPanes={twoPanes}
         detail={
@@ -448,59 +547,63 @@ export default function Inbox() {
               )
             }
           />
-          <Segmented<'mine' | 'unassigned' | 'all'>
-            label="Whose conversations"
-            // Nothing picked while a folder is on screen: a folder lists everything in it, whoever has it.
-            value={(folderId ? '' : segmentBox) as typeof segmentBox}
-            onChange={pickBox}
-            options={[
-              { value: 'mine', label: boxLabel('mine', counts.open.mine), testID: 'box-mine' },
-              {
-                value: 'unassigned',
-                label: boxLabel('unassigned', counts.open.unassigned),
-                testID: 'box-unassigned',
-              },
-              { value: 'all', label: boxLabel('all', counts.open.all), testID: 'box-all' },
-            ]}
-          />
-          <View className="flex-row flex-wrap items-center gap-1.5">
-            <ShowPicker
-              value={show}
-              counts={{ other: counts.mail.other, spam: counts.mail.spam }}
-              onPick={pickShow}
-              folders={folders}
-              folderId={folderId}
-              onPickFolder={setFolderId}
-            />
-            {addresses.length > 1 || address ? (
-              <AddressPicker addresses={addresses} value={address} onPick={setAddress} />
-            ) : null}
-            <View className="flex-1" />
-            <FilterChip
-              label={unreadFilterLabel(unreadCount)}
-              on={unread}
-              onPress={() => setUnread(!unread)}
-              testID="filter-unread"
-            />
-            {showTeammateBoxes && counts.needsPerson > 0 ? (
-              <FilterChip
-                label={`${NEEDS_PERSON} · ${counts.needsPerson}`}
-                icon={<Icon as={UserRound} className="size-3.5 text-warning-text" />}
-                on={box === 'needs_person'}
-                onPress={() => setBox(box === 'needs_person' ? 'all' : 'needs_person')}
-                testID="box-needs_person"
+          {appleBar ? null : (
+            <>
+              <Segmented<'mine' | 'unassigned' | 'all'>
+                label="Whose conversations"
+                // Nothing picked while a folder is on screen: a folder lists everything in it, whoever has it.
+                value={(folderId ? '' : segmentBox) as typeof segmentBox}
+                onChange={pickBox}
+                options={[
+                  { value: 'mine', label: boxLabel('mine', counts.open.mine), testID: 'box-mine' },
+                  {
+                    value: 'unassigned',
+                    label: boxLabel('unassigned', counts.open.unassigned),
+                    testID: 'box-unassigned',
+                  },
+                  { value: 'all', label: boxLabel('all', counts.open.all), testID: 'box-all' },
+                ]}
               />
-            ) : null}
-            {teammate ? (
-              <FilterChip
-                label={`${teammate.name} · ${counts.ai}`}
-                icon={<Sparkles size={14} color={ai.text} strokeWidth={1.5} />}
-                on={box === 'ai'}
-                onPress={() => setBox(box === 'ai' ? 'all' : 'ai')}
-                testID="box-ai"
-              />
-            ) : null}
-          </View>
+              <View className="flex-row flex-wrap items-center gap-1.5">
+                <ShowPicker
+                  value={show}
+                  counts={{ other: counts.mail.other, spam: counts.mail.spam }}
+                  onPick={pickShow}
+                  folders={folders}
+                  folderId={folderId}
+                  onPickFolder={setFolderId}
+                />
+                {addresses.length > 1 || address ? (
+                  <AddressPicker addresses={addresses} value={address} onPick={setAddress} />
+                ) : null}
+                <View className="flex-1" />
+                <FilterChip
+                  label={unreadFilterLabel(unreadCount)}
+                  on={unread}
+                  onPress={() => setUnread(!unread)}
+                  testID="filter-unread"
+                />
+                {showTeammateBoxes && counts.needsPerson > 0 ? (
+                  <FilterChip
+                    label={`${NEEDS_PERSON} · ${counts.needsPerson}`}
+                    icon={<Icon as={UserRound} className="size-3.5 text-warning-text" />}
+                    on={box === 'needs_person'}
+                    onPress={() => setBox(box === 'needs_person' ? 'all' : 'needs_person')}
+                    testID="box-needs_person"
+                  />
+                ) : null}
+                {teammate ? (
+                  <FilterChip
+                    label={`${teammate.name} · ${counts.ai}`}
+                    icon={<Sparkles size={14} color={ai.text} strokeWidth={1.5} />}
+                    on={box === 'ai'}
+                    onPress={() => setBox(box === 'ai' ? 'all' : 'ai')}
+                    testID="box-ai"
+                  />
+                ) : null}
+              </View>
+            </>
+          )}
         </View>
         {folderId ? (
           <View

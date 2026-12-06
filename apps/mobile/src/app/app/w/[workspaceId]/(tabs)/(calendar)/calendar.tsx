@@ -30,13 +30,13 @@ import {
   NowRow,
   TimeZoneProvider,
 } from '@/components/calendar/agenda-row';
-import { CalendarHeader, type CalendarView } from '@/components/calendar/calendar-header';
+import { CalendarHeader, VIEWS, type CalendarView } from '@/components/calendar/calendar-header';
 import { MonthGrid } from '@/components/calendar/month-grid';
 import { NewAppointmentSheet } from '@/components/calendar/new-appointment';
 import { WeekGrid } from '@/components/calendar/week-grid';
 import { CalendarDays, Plus } from '@/components/icons';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -70,6 +70,8 @@ export default function Calendar() {
   const now = useNow();
   const today = localDateOf(now, timeZone);
   const wide = useTwoPanes();
+  // On the iPhone Duo, Today and the View menu are in the column down the edge, not rows on the page.
+  const appleBar = useAppleBar();
   const [duo] = React.useState(isDuo);
   const [view, setView] = React.useState<CalendarView>(wide ? 'week' : 'day');
   const [date, setDate] = React.useState(today);
@@ -148,6 +150,48 @@ export default function Calendar() {
               ]
             : undefined
         }
+        column={
+          appleBar
+            ? [
+                {
+                  label: empty.action,
+                  sf: 'plus',
+                  onPress: () => setBooking(true),
+                  testID: 'calendar-new',
+                  keep: true,
+                },
+                {
+                  label: 'View',
+                  sf: 'calendar.day.timeline.left',
+                  testID: 'calendar-view',
+                  keep: true,
+                  choices: [
+                    {
+                      label: 'View',
+                      group: VIEWS.map((v) => ({
+                        label: v.label,
+                        on: view === v.value,
+                        onPress: () => setView(v.value),
+                      })),
+                    },
+                    {
+                      label: 'Whose day',
+                      group: [
+                        { label: 'Everyone', on: !mine, onPress: () => setMine(false) },
+                        { label: 'Just me', on: mine, onPress: () => setMine(true) },
+                      ],
+                    },
+                  ],
+                },
+                {
+                  label: 'Today',
+                  sf: 'calendar.badge.clock',
+                  onPress: () => setDate(today),
+                  testID: 'calendar-today',
+                },
+              ]
+            : undefined
+        }
       >
         <CalendarHeader
           view={view}
@@ -163,6 +207,7 @@ export default function Calendar() {
           onDate={setDate}
           onMine={setMine}
           wide={wide}
+          controlsInBar={appleBar}
         />
         {view === 'month' ? (
           <MonthGrid days={month} onDay={openDay} />
