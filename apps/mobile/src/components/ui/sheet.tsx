@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { listenToKeyboard } from '@/components/shell/keyboard';
 import { Text } from '@/components/ui/text';
 import { ToastLayer } from '@/components/ui/toast';
+import { isDuo } from '@/lib/duo';
 import { cn } from '@/lib/utils';
 import { shadows } from '@/theme/tokens';
 import { useThemeName } from '@/theme';
@@ -121,6 +122,24 @@ function useReduceMotion(): boolean {
   return reduce;
 }
 
+/** The widest a sheet gets on the iPhone Duo's inner screen: a phone's width and a bit, in the middle. */
+const DUO_SHEET_WIDTH = 560;
+
+/**
+ * Where a sheet sits across the iPhone Duo (src/lib/duo.ts): clear of the column down the right edge, and no wider
+ * than a phone's sheet and a bit on the inner screen, in the middle of what's left. Every other phone: edge to edge.
+ */
+function duoSheetSides(
+  width: number,
+  insets: { left: number; right: number },
+): { left: number; right: number } | null {
+  if (!isDuo()) return null;
+  const room = width - insets.left - insets.right;
+  const wide = Math.min(room, DUO_SHEET_WIDTH);
+  const left = insets.left + (room - wide) / 2;
+  return { left, right: width - left - wide };
+}
+
 /**
  * A bottom sheet, as the phone boards draw them and the web's sheet does at phone width: the scrim, a card with a
  * 16 px top radius and a grab handle, sliding up from the bottom. Tapping the scrim or the phone's back button
@@ -153,7 +172,8 @@ function Sheet({
   className,
 }: SheetProps) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const sides = duoSheetSides(width, insets);
   const theme = useThemeName();
   const reduceMotion = useReduceMotion();
   const [mounted, setMounted] = React.useState(open);
@@ -352,10 +372,12 @@ function Sheet({
         <Animated.View
           testID={testID}
           className={cn(
-            'absolute bottom-0 left-0 right-0 rounded-t-2xl bg-card px-4 pt-2.5',
+            'absolute bottom-0 rounded-t-2xl bg-card px-4 pt-2.5',
+            !sides && 'left-0 right-0',
             className,
           )}
           style={{
+            ...sides,
             // Standing on the keyboard, it may reach up to just under the status bar.
             maxHeight: typing ? height - insets.top - 8 : height * 0.9,
             paddingBottom: (typing ? lift : Math.max(insets.bottom, 12)) + 12,

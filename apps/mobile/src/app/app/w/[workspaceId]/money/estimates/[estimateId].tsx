@@ -15,7 +15,8 @@ import { DocumentLines, totalsOf } from '@/components/money/document';
 import { StateBadge } from '@/components/money/money-rows';
 import { SendSheet } from '@/components/money/send-sheet';
 import { useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import type { ColumnAction } from '@/components/shell/duo-header';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Sheet } from '@/components/ui/sheet';
@@ -42,6 +43,8 @@ export default function Estimate() {
   const now = useMoneyNow();
   const { estimate, lines, loading } = useEstimate(estimateId);
   const { online } = useNetwork();
+  // On the iPhone Duo the estimate's buttons are in the column down the edge, not on the page.
+  const appleBar = useAppleBar();
   const [sending, setSending] = React.useState(false);
   const [link, setLink] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -71,11 +74,45 @@ export default function Estimate() {
     setBusy(false);
   };
 
+  const linkable = !!estimate.sent_at && !estimate.voided_at;
+  const onWeb = () => void openWeb(`/app/w/${business.id}/money/estimates/${estimateId}`);
+  const column: ColumnAction[] | undefined =
+    appleBar && manage
+      ? [
+          {
+            label: estimate.sent_at ? 'Send it again' : 'Send',
+            sf: 'paperplane',
+            onPress: () => setSending(true),
+            testID: 'estimate-send-open',
+            keep: true,
+          },
+          ...(linkable
+            ? [
+                {
+                  label: online ? 'Send their link' : 'Send their link — needs signal',
+                  sf: 'link' as const,
+                  disabled: busy,
+                  onPress: () => void shareLink(),
+                  testID: 'estimate-copy-link',
+                  keep: true,
+                },
+              ]
+            : []),
+          {
+            label: 'Open this estimate on the web',
+            sf: 'safari',
+            onPress: onWeb,
+            testID: 'estimate-open-web',
+          },
+        ]
+      : undefined;
+
   return (
     <Screen
       title={estimate.number ?? 'Estimate'}
       subtitle={estimate.person_name}
       leading="back"
+      column={column}
       testID="estimate"
     >
       <Card className="px-3.5 py-3.5">
@@ -103,12 +140,12 @@ export default function Estimate() {
         </View>
       </Card>
 
-      {manage ? (
+      {manage && !appleBar ? (
         <View className="gap-2">
           <Button icon={Send} onPress={() => setSending(true)} testID="estimate-send-open">
             {estimate.sent_at ? 'Send it again' : 'Send'}
           </Button>
-          {estimate.sent_at && !estimate.voided_at ? (
+          {linkable ? (
             <Button
               variant="secondary"
               icon={Link2}
@@ -149,12 +186,8 @@ export default function Estimate() {
         </Text>
       ) : null}
 
-      {manage ? (
-        <Button
-          variant="ghost"
-          onPress={() => void openWeb(`/app/w/${business.id}/money/estimates/${estimateId}`)}
-          testID="estimate-open-web"
-        >
+      {manage && !appleBar ? (
+        <Button variant="ghost" onPress={onWeb} testID="estimate-open-web">
           Open this estimate on the web
         </Button>
       ) : null}

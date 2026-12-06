@@ -17,6 +17,7 @@ export function HomeHeader({
   affectedCents,
   scope,
   onScope,
+  scopeInBar = false,
 }: {
   greeting: string;
   total: number;
@@ -25,6 +26,8 @@ export function HomeHeader({
   affectedCents: number;
   scope: AttentionScope;
   onScope: (scope: AttentionScope) => void;
+  /** On the iPhone Duo, Mine or Everyone is a button in the column down the edge, not a switch here. */
+  scopeInBar?: boolean;
 }) {
   const words = attentionHeaderWords({ total, urgent, handledToday, affectedCents });
   return (
@@ -66,16 +69,18 @@ export function HomeHeader({
         ) : null}
         {words.handled}
       </Text>
-      <Segmented<AttentionScope>
-        label="Whose items"
-        value={scope}
-        onChange={onScope}
-        className="mt-2.5"
-        options={[
-          { value: 'mine', label: ATTENTION_WORDS.mine, testID: 'scope-mine' },
-          { value: 'everyone', label: ATTENTION_WORDS.everyone, testID: 'scope-everyone' },
-        ]}
-      />
+      {scopeInBar ? null : (
+        <Segmented<AttentionScope>
+          label="Whose items"
+          value={scope}
+          onChange={onScope}
+          className="mt-2.5"
+          options={[
+            { value: 'mine', label: ATTENTION_WORDS.mine, testID: 'scope-mine' },
+            { value: 'everyone', label: ATTENTION_WORDS.everyone, testID: 'scope-everyone' },
+          ]}
+        />
+      )}
     </View>
   );
 }

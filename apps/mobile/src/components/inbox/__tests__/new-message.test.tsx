@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import * as React from 'react';
 
-import Inbox from '@/app/app/w/[workspaceId]/(tabs)/inbox';
+import Inbox from '@/app/app/w/[workspaceId]/(tabs)/(inbox)/inbox';
 import { PEOPLE_SQL } from '@/calendar/queries';
 import { NewMessageSheet, REACH_SQL } from '@/components/inbox/new-message-sheet';
 import { BusinessProvider } from '@/components/shell/business-context';
@@ -22,6 +22,7 @@ jest.mock('expo-router', () => ({
   router: { back: jest.fn(), replace: jest.fn(), push: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),
   usePathname: () => '/',
+  useIsFocused: () => true,
 }));
 jest.mock('@/components/shell/status-strip', () => ({ StatusStrip: () => null }));
 jest.mock('@/changes', () => ({ change: jest.fn(), changes: {}, newId: () => 'new-1' }));

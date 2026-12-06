@@ -19,6 +19,7 @@ import {
   useCalendarRange,
   useCalendarZone,
   useNow,
+  useWeekGrid,
   type PhoneAppointment,
   type WeekRow,
 } from '@/calendar/use-calendar';
@@ -29,15 +30,17 @@ import {
   NowRow,
   TimeZoneProvider,
 } from '@/components/calendar/agenda-row';
-import { CalendarHeader, type CalendarView } from '@/components/calendar/calendar-header';
+import { CalendarHeader, VIEWS, type CalendarView } from '@/components/calendar/calendar-header';
 import { MonthGrid } from '@/components/calendar/month-grid';
 import { NewAppointmentSheet } from '@/components/calendar/new-appointment';
+import { WeekGrid } from '@/components/calendar/week-grid';
 import { CalendarDays, Plus } from '@/components/icons';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { isDuo, useTwoPanes } from '@/lib/duo';
 
 /** A Calendar that can't draw shows why, and the other tabs still work. */
 export { ScreenError as ErrorBoundary } from '@/components/shell/screen-error';
@@ -55,6 +58,10 @@ export { ScreenError as ErrorBoundary } from '@/components/shell/screen-error';
  * yet": nobody else's calendar has it, so nobody should ring the customer about it.
  *
  * The lists are virtualized, so a day with fifty visits scrolls as smoothly as one with two.
+ *
+ * On a screen wide enough for seven columns (the iPhone Duo's inner screen) Week is a grid of time instead of a list,
+ * and the Calendar opens on it; the header fits on one row, and New appointment is one of the screen's own buttons, so
+ * iOS puts it in the side column with the rest.
  */
 export default function Calendar() {
   const { business } = useBusiness();
@@ -62,7 +69,11 @@ export default function Calendar() {
   const timeZone = useCalendarZone();
   const now = useNow();
   const today = localDateOf(now, timeZone);
-  const [view, setView] = React.useState<CalendarView>('day');
+  const wide = useTwoPanes();
+  // On the iPhone Duo, Today and the View menu are in the column down the edge, not rows on the page.
+  const appleBar = useAppleBar();
+  const [duo] = React.useState(isDuo);
+  const [view, setView] = React.useState<CalendarView>(wide ? 'week' : 'day');
   const [date, setDate] = React.useState(today);
   const [mine, setMine] = React.useState(false);
   const [booking, setBooking] = React.useState(false);
@@ -76,6 +87,7 @@ export default function Calendar() {
   const day = useAgendaDay(range, date, today, timeZone, mine, now);
   const week = useAgendaWeek(range, date, today, timeZone, mine, now);
   const month = useAgendaMonth(range, date, today, timeZone, mine, now);
+  const grid = useWeekGrid(range, date, today, timeZone, mine);
   const empty = agendaEmptyWords(mine);
 
   // A notification or an email link (…/calendar?appt=<id>) opens the appointment itself.
@@ -121,7 +133,66 @@ export default function Calendar() {
   const nothingToday = view === 'day' && day.onDay.length === 0;
   return (
     <TimeZoneProvider value={timeZone}>
-      <Screen title="Calendar" testID="calendar" scroll={false}>
+      <Screen
+        title="Calendar"
+        testID="calendar"
+        scroll={false}
+        actions={
+          duo
+            ? [
+                {
+                  label: empty.action,
+                  icon: Plus,
+                  sf: 'plus',
+                  onPress: () => setBooking(true),
+                  testID: 'calendar-new',
+                },
+              ]
+            : undefined
+        }
+        column={
+          appleBar
+            ? [
+                {
+                  label: empty.action,
+                  sf: 'plus',
+                  onPress: () => setBooking(true),
+                  testID: 'calendar-new',
+                  keep: true,
+                },
+                {
+                  label: 'View',
+                  sf: 'calendar.day.timeline.left',
+                  testID: 'calendar-view',
+                  keep: true,
+                  choices: [
+                    {
+                      label: 'View',
+                      group: VIEWS.map((v) => ({
+                        label: v.label,
+                        on: view === v.value,
+                        onPress: () => setView(v.value),
+                      })),
+                    },
+                    {
+                      label: 'Whose day',
+                      group: [
+                        { label: 'Everyone', on: !mine, onPress: () => setMine(false) },
+                        { label: 'Just me', on: mine, onPress: () => setMine(true) },
+                      ],
+                    },
+                  ],
+                },
+                {
+                  label: 'Today',
+                  sf: 'calendar.badge.clock',
+                  onPress: () => setDate(today),
+                  testID: 'calendar-today',
+                },
+              ]
+            : undefined
+        }
+      >
         <CalendarHeader
           view={view}
           date={date}
@@ -135,9 +206,13 @@ export default function Calendar() {
           onToday={() => setDate(today)}
           onDate={setDate}
           onMine={setMine}
+          wide={wide}
+          controlsInBar={appleBar}
         />
         {view === 'month' ? (
           <MonthGrid days={month} onDay={openDay} />
+        ) : view === 'week' && wide ? (
+          <WeekGrid days={grid} now={now} onOpen={open} onDay={openDay} />
         ) : view === 'week' ? (
           <FlatList
             data={week}
@@ -189,7 +264,7 @@ export default function Calendar() {
             )}
           </>
         )}
-        {nothingToday ? null : (
+        {nothingToday || duo ? null : (
           // Round and icon-only, as the web's own phone layout draws it: a button with words on it covers the row
           // under it, and a day's last row is the one people reach for.
           <Button

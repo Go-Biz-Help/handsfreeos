@@ -14,8 +14,9 @@ import { BellRing, EyeOff, GitMerge, PackageCheck, Pencil, Send } from '@/compon
 import { IdeasLoading, IdeasNeedSignal, PlainText, StatusPill } from '@/components/ideas/idea-bits';
 import { VoteButton } from '@/components/ideas/vote-button';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
+import type { ColumnAction } from '@/components/shell/duo-header';
 import { useKeyboardHeight } from '@/components/shell/keyboard';
-import { Screen } from '@/components/shell/screen';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -59,6 +60,8 @@ export default function IdeaScreen() {
   const [busy, setBusy] = React.useState<string | null>(null);
   const back = businessHref(business.id, 'ideas');
   const open = (id: string) => router.push(businessHref(business.id, `ideas/${id}`) as Href);
+  // On the iPhone Duo, Edit and the emails switch are buttons in the column down the edge.
+  const appleBar = useAppleBar();
 
   const data = view.data;
   if (!data)
@@ -118,8 +121,45 @@ export default function IdeaScreen() {
     }
   };
 
+  const column: ColumnAction[] | undefined = appleBar
+    ? [
+        ...(idea.canEdit
+          ? [
+              {
+                label: IDEAS_WORDS.edit,
+                sf: 'pencil' as const,
+                onPress: () => setEditing(true),
+                testID: 'idea-edit',
+                keep: true,
+              },
+            ]
+          : []),
+        {
+          label: IDEAS_WORDS.followTitle,
+          sf: idea.following ? 'envelope.fill' : 'envelope',
+          disabled: busy === 'follow',
+          testID: 'idea-follow',
+          keep: true,
+          choices: [
+            {
+              label: IDEAS_WORDS.followLabel,
+              on: idea.following,
+              onPress: () => void follow(!idea.following),
+            },
+          ],
+        },
+      ]
+    : undefined;
+
   return (
-    <Screen title={`#${idea.number}`} leading="back" back={back} scroll={false} testID="idea">
+    <Screen
+      title={`#${idea.number}`}
+      leading="back"
+      back={back}
+      scroll={false}
+      column={column}
+      testID="idea"
+    >
       <View
         className="flex-1"
         style={
@@ -196,7 +236,7 @@ export default function IdeaScreen() {
               </View>
             </View>
             {idea.body ? <PlainText text={idea.body} /> : null}
-            {idea.canEdit ? (
+            {idea.canEdit && !appleBar ? (
               <Button
                 variant="ghost"
                 size="sm"
@@ -220,22 +260,24 @@ export default function IdeaScreen() {
             </Text>
           </Card>
 
-          <Card className="flex-row items-center gap-3 px-3.5 py-3.5">
-            <Icon as={BellRing} className="size-5 text-text-2" />
-            <View className="min-w-0 flex-1 gap-0.5">
-              <Text className="text-[15px] font-medium">{IDEAS_WORDS.followTitle}</Text>
-              <Text className="text-[12.5px] leading-[18px] text-text-3">
-                {IDEAS_WORDS.followDetail}
-              </Text>
-            </View>
-            <Switch
-              label={IDEAS_WORDS.followLabel}
-              checked={idea.following}
-              onCheckedChange={(next) => void follow(next)}
-              disabled={busy === 'follow'}
-              testID="idea-follow"
-            />
-          </Card>
+          {appleBar ? null : (
+            <Card className="flex-row items-center gap-3 px-3.5 py-3.5">
+              <Icon as={BellRing} className="size-5 text-text-2" />
+              <View className="min-w-0 flex-1 gap-0.5">
+                <Text className="text-[15px] font-medium">{IDEAS_WORDS.followTitle}</Text>
+                <Text className="text-[12.5px] leading-[18px] text-text-3">
+                  {IDEAS_WORDS.followDetail}
+                </Text>
+              </View>
+              <Switch
+                label={IDEAS_WORDS.followLabel}
+                checked={idea.following}
+                onCheckedChange={(next) => void follow(next)}
+                disabled={busy === 'follow'}
+                testID="idea-follow"
+              />
+            </Card>
+          )}
 
           {shipped.map((s) => (
             <Pressable

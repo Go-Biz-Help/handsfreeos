@@ -152,6 +152,7 @@ export const ConversationRow = React.memo(function ConversationRow({
   now,
   onPress,
   onLongPress,
+  picked = false,
 }: {
   c: ConversationShape;
   myUserId: string;
@@ -166,6 +167,8 @@ export const ConversationRow = React.memo(function ConversationRow({
   onPress: (id: string) => void;
   /** Its actions in a sheet (1 Dec 2026, app 1.0.3). */
   onLongPress?: (id: string) => void;
+  /** Open beside the list (the iPhone Duo's inner screen). */
+  picked?: boolean;
 }) {
   // The row is the customer (0089): its badge counts what is unread on every line of theirs, as the web's does.
   const unreadCount = c.unreadTotal ?? c.unreadCount;
@@ -194,7 +197,11 @@ export const ConversationRow = React.memo(function ConversationRow({
       testID={`conversation-row-${c.id}`}
       onPress={() => onPress(c.id)}
       onLongPress={onLongPress ? () => onLongPress(c.id) : undefined}
-      className="min-h-[76px] flex-row gap-3 border-b border-border bg-card px-4 py-3 active:bg-card-2"
+      accessibilityState={picked ? { selected: true } : undefined}
+      className={cn(
+        'min-h-[76px] flex-row gap-3 border-b border-border px-4 py-3 active:bg-card-2',
+        picked ? 'bg-accent-soft' : 'bg-card',
+      )}
     >
       <View className="pt-0.5">
         <ContactAvatar person={c.person} channel={c.channel} />

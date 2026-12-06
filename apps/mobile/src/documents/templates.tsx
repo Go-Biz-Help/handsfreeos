@@ -23,8 +23,9 @@ import {
   Sparkles,
 } from '@/components/icons';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
+import type { ColumnAction } from '@/components/shell/duo-header';
 import { List, ListRow } from '@/components/shell/list';
-import { Screen } from '@/components/shell/screen';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -327,6 +328,8 @@ export function TemplateBody({
   const inFlight = React.useRef(false);
   // What to do once a sheet has gone: the file picker can't open over one on iOS.
   const afterSheet = React.useRef<(() => void) | null>(null);
+  // On the iPhone Duo, Send, Place fields, When it's sent and the "…" sheet's rows are buttons in the column.
+  const appleBar = useAppleBar();
 
   const save = React.useCallback(async (): Promise<boolean> => {
     if (!editable || conflict || inFlight.current) return false;
@@ -485,6 +488,7 @@ export function TemplateBody({
   }
 
   const ready = !!source && issues.length === 0 && !problem;
+  const sendable = canSend && ready && !editor.dirty && !archived;
   const badge = templateBadge({ archivedAt: archived ? 'yes' : null, ready });
   const saveState = !editable
     ? null
@@ -556,9 +560,9 @@ export function TemplateBody({
         </Text>
       ) : null}
       {!canManage ? <Text className="text-[13px] text-text-3">{E.ownersChange}</Text> : null}
-      {source ? (
+      {source && !appleBar ? (
         <View className="flex-row flex-wrap gap-2 pt-0.5">
-          {canSend && ready && !editor.dirty && !archived ? (
+          {sendable ? (
             <Button
               size="sm"
               icon={Send}
@@ -600,12 +604,105 @@ export function TemplateBody({
   );
 
   const P = E.phone;
+  const column: ColumnAction[] | undefined = appleBar
+    ? [
+        ...(source && sendable
+          ? [
+              {
+                label: W.sendIt,
+                sf: 'paperplane' as const,
+                onPress: () =>
+                  router.push(
+                    businessHref(workspaceId, `documents/send?template=${templateId}`) as Href,
+                  ),
+                testID: 'template-send',
+                keep: true,
+              },
+            ]
+          : []),
+        ...(source && editable
+          ? [
+              {
+                label: placing ? E.placing : E.placeForMe,
+                sf: 'sparkles' as const,
+                disabled: placing || conflict,
+                onPress: () => void placeForMe(),
+                testID: 'template-place-fields',
+                keep: true,
+              },
+            ]
+          : []),
+        ...(source
+          ? [
+              {
+                label: E.whenSent,
+                sf: 'slider.horizontal.3' as const,
+                onPress: () => setAsking('settings'),
+                testID: 'template-settings',
+                keep: true,
+              },
+            ]
+          : []),
+        ...(canManage
+          ? [
+              ...(editable
+                ? [
+                    {
+                      label: P.rename,
+                      sf: 'pencil' as const,
+                      onPress: () => {
+                        setRenaming(name);
+                        setAsking('rename');
+                      },
+                      testID: 'template-rename',
+                    },
+                  ]
+                : []),
+              ...(editable && source
+                ? [
+                    {
+                      label: E.swapPdf,
+                      sf: 'doc.badge.arrow.up' as const,
+                      // The file picker can't open while the menu is still going away.
+                      onPress: () => setTimeout(() => void choosePdf(), 350),
+                      testID: 'template-swap',
+                    },
+                  ]
+                : []),
+              {
+                label: E.makeCopy,
+                sf: 'doc.on.doc' as const,
+                disabled: busy !== null,
+                onPress: () => void run('duplicate'),
+                testID: 'template-copy',
+              },
+              archived
+                ? {
+                    label: E.restore,
+                    sf: 'arrow.uturn.backward' as const,
+                    disabled: busy !== null,
+                    onPress: () => void run('restore'),
+                    testID: 'template-restore',
+                  }
+                : {
+                    label: E.archive,
+                    sf: 'archivebox' as const,
+                    destructive: true,
+                    disabled: busy !== null,
+                    onPress: () => void run('archive'),
+                    testID: 'template-archive',
+                  },
+            ]
+          : []),
+      ]
+    : undefined;
   return (
     <Screen
       title={name}
       leading="back"
       back={back}
       scroll={false}
+      column={column}
       testID="template"
       trailing={
         canManage ? (

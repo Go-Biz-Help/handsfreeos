@@ -23,7 +23,8 @@ import { Trash } from '@/components/icons';
 import { TimelineEmpty, TimelineRow } from '@/components/customers/timeline';
 import { LostSheet, MoveSheet, NextActionBox, StageBadge } from '@/components/pipeline/bits';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import type { ColumnAction } from '@/components/shell/duo-header';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
@@ -50,6 +51,8 @@ export default function LeadScreen() {
   const [dismissed, setDismissed] = React.useState<string | null>(null);
   const canDelete = holds(useGrants(), 'records.delete');
   const { online } = useNetwork();
+  // On the iPhone Duo the lead's buttons are in the column down the edge, not on the page.
+  const appleBar = useAppleBar();
   const [deleting, setDeleting] = React.useState(false);
   const refused =
     data.state.refused && data.state.refused.row.id !== dismissed ? data.state.refused : null;
@@ -77,8 +80,52 @@ export default function LeadScreen() {
     toast.show(moveToast(lead.title, stage));
   };
 
+  const person = lead.person;
+  const remove = () => (online ? setDeleting(true) : toast.error(BIN_WORDS.offline));
+  const column: ColumnAction[] | undefined = appleBar
+    ? [
+        {
+          label: PIPELINE_WORDS.moveTo,
+          sf: 'arrow.right.circle',
+          onPress: () => setMoving(true),
+          testID: 'lead-move',
+          keep: true,
+        },
+        ...(person
+          ? [
+              {
+                label: `Call ${person.fullName.split(' ')[0] ?? ''}`.trim(),
+                sf: 'phone' as const,
+                onPress: () => startCall({ personId: person.id }, { workspaceId: business.id }),
+                testID: 'lead-call',
+                keep: true,
+              },
+              {
+                label: person.fullName,
+                sf: 'person.crop.circle' as const,
+                onPress: () =>
+                  router.push(businessHref(business.id, `customers/people/${person.id}`) as Href),
+                testID: 'lead-open-customer',
+                keep: true,
+              },
+            ]
+          : []),
+        ...(canDelete
+          ? [
+              {
+                label: BIN_WORDS.menu,
+                sf: 'trash' as const,
+                destructive: true,
+                onPress: remove,
+                testID: 'lead-delete',
+              },
+            ]
+          : []),
+      ]
+    : undefined;
+
   return (
-    <Screen title={lead.title} subtitle={who} leading="back" testID="lead">
+    <Screen title={lead.title} subtitle={who} leading="back" column={column} testID="lead">
       {refused ? (
         <ChangeMark waiting={0} why={refused.why} onClear={() => setDismissed(refused.row.id)} />
       ) : (
@@ -112,10 +159,12 @@ export default function LeadScreen() {
             value={lead.expectedCloseOn ? formatDateOnly(lead.expectedCloseOn) : null}
           />
         </View>
-        <Button size="lg" onPress={() => setMoving(true)} className="min-h-11" testID="lead-move">
-          {PIPELINE_WORDS.moveTo}
-        </Button>
-        {lead.person ? (
+        {appleBar ? null : (
+          <Button size="lg" onPress={() => setMoving(true)} className="min-h-11" testID="lead-move">
+            {PIPELINE_WORDS.moveTo}
+          </Button>
+        )}
+        {lead.person && !appleBar ? (
           <View className="flex-row gap-2">
             <Button
               variant="secondary"
@@ -214,12 +263,12 @@ export default function LeadScreen() {
       >
         <Text className="text-[13px] text-accent-text">Back to the pipeline</Text>
       </Pressable>
-      {canDelete ? (
+      {canDelete && !appleBar ? (
         <Button
           variant="ghostDanger"
           size="sm"
           icon={Trash}
-          onPress={() => (online ? setDeleting(true) : toast.error(BIN_WORDS.offline))}
+          onPress={remove}
           className="self-start"
           testID="lead-delete"
         >

@@ -18,7 +18,7 @@ import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
 /** The phone's choices: the web's, less Archived, since archived conversations never reach the phone. */
-const PHONE_SHOW = INBOX_SHOW.filter((k) => k !== 'archived');
+export const PHONE_SHOW = INBOX_SHOW.filter((k) => k !== 'archived');
 const ICONS: Partial<Record<InboxShowKey, typeof Inbox>> = { other: Inbox, spam: ShieldAlert };
 
 /**

@@ -35,8 +35,9 @@ import {
   Signature,
 } from '@/components/icons';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
+import type { ColumnAction } from '@/components/shell/duo-header';
 import { List, ListLabel, ListRow } from '@/components/shell/list';
-import { Screen } from '@/components/shell/screen';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -135,27 +136,84 @@ export function DocumentsScreen() {
   const { business } = useBusiness();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = React.useState<Tab>(params.tab === 'templates' ? 'templates' : 'sent');
+  const [filter, setFilter] = React.useState<Filter>('all');
+  // On the iPhone Duo, Sent or Templates and the state to show are one menu in the column, not rows on the page.
+  const appleBar = useAppleBar();
+  const column: ColumnAction[] | undefined = appleBar
+    ? [
+        {
+          label: tab === 'sent' ? W.sent : W.templates,
+          sf:
+            filter !== 'all' && tab === 'sent'
+              ? 'line.3.horizontal.decrease.circle.fill'
+              : 'line.3.horizontal.decrease.circle',
+          testID: 'documents-show',
+          keep: true,
+          choices: [
+            {
+              label: W.title,
+              group: [
+                { label: W.sent, on: tab === 'sent', onPress: () => setTab('sent') },
+                { label: W.templates, on: tab === 'templates', onPress: () => setTab('templates') },
+              ],
+            },
+            ...(tab === 'sent'
+              ? [
+                  {
+                    label: 'Show',
+                    group: FILTERS.map((f) => ({
+                      label: f === 'all' ? W.allStates : DOCUMENT_STATUS_LABELS[f],
+                      on: filter === f,
+                      onPress: () => setFilter(f),
+                    })),
+                  },
+                ]
+              : []),
+          ],
+        },
+      ]
+    : undefined;
   return (
-    <Screen title={W.title} leading="back" testID="documents" contentClassName="gap-3">
-      <Segmented
-        value={tab}
-        onChange={setTab}
-        label={W.title}
-        options={[
-          { value: 'sent', label: W.sent, testID: 'documents-tab-sent' },
-          { value: 'templates', label: W.templates, testID: 'documents-tab-templates' },
-        ]}
-      />
-      {tab === 'sent' ? <SentList /> : <TemplateList workspaceId={business.id} />}
+    <Screen
+      title={W.title}
+      leading="back"
+      testID="documents"
+      contentClassName="gap-3"
+      column={column}
+    >
+      {appleBar ? null : (
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          label={W.title}
+          options={[
+            { value: 'sent', label: W.sent, testID: 'documents-tab-sent' },
+            { value: 'templates', label: W.templates, testID: 'documents-tab-templates' },
+          ]}
+        />
+      )}
+      {tab === 'sent' ? (
+        <SentList filter={filter} setFilter={setFilter} chips={!appleBar} />
+      ) : (
+        <TemplateList workspaceId={business.id} />
+      )}
     </Screen>
   );
 }
 
-function SentList() {
+function SentList({
+  filter,
+  setFilter,
+  chips,
+}: {
+  filter: Filter;
+  setFilter: (filter: Filter) => void;
+  /** The row of states over the list; on the iPhone Duo they're in the column's menu instead. */
+  chips: boolean;
+}) {
   const { business } = useBusiness();
   const canSend = useSendsDocuments();
   const calls = React.useMemo(() => documentCalls(business.id), [business.id]);
-  const [filter, setFilter] = React.useState<Filter>('all');
   const key = `${business.id}:${filter}`;
   const load = React.useCallback(async () => {
     const [list, templates] = await Promise.all([
@@ -214,22 +272,24 @@ function SentList() {
           </Text>
         )
       ) : null}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerClassName="gap-1.5 px-0.5"
-        testID="documents-filter"
-      >
-        {FILTERS.map((f) => (
-          <FilterChip
-            key={f}
-            label={f === 'all' ? W.allStates : DOCUMENT_STATUS_LABELS[f]}
-            on={filter === f}
-            onPress={() => setFilter(f)}
-            testID={`documents-filter-${f}`}
-          />
-        ))}
-      </ScrollView>
+      {chips ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerClassName="gap-1.5 px-0.5"
+          testID="documents-filter"
+        >
+          {FILTERS.map((f) => (
+            <FilterChip
+              key={f}
+              label={f === 'all' ? W.allStates : DOCUMENT_STATUS_LABELS[f]}
+              on={filter === f}
+              onPress={() => setFilter(f)}
+              testID={`documents-filter-${f}`}
+            />
+          ))}
+        </ScrollView>
+      ) : null}
       {data ? (
         rows.length ? (
           <>
@@ -272,16 +332,25 @@ export function DocumentScreen({ documentId }: { documentId: string }) {
   const calls = React.useMemo(() => documentCalls(business.id), [business.id]);
   const load = React.useCallback(() => calls.get(documentId), [calls, documentId]);
   const answer = useLiveAnswer(load, `${business.id}:${documentId}`, W.phone.needsSignal);
+  // On the iPhone Duo the document's buttons (Remind, Void, the signed copy, Send again) are in the column.
+  const appleBar = useAppleBar();
+  const [column, setColumn] = React.useState<ColumnAction[] | undefined>(undefined);
   return (
     <Screen
       title={answer.data?.name ?? W.title}
       leading="back"
       back={businessHref(business.id, 'documents') as Href}
+      column={appleBar ? (column ?? []) : undefined}
       testID="document"
       contentClassName="gap-3"
     >
       {answer.data ? (
-        <DocumentBody workspaceId={business.id} doc={answer.data} onChanged={answer.reload} />
+        <DocumentBody
+          workspaceId={business.id}
+          doc={answer.data}
+          onChanged={answer.reload}
+          onColumn={appleBar ? setColumn : undefined}
+        />
       ) : (
         <Missing words={answer.loading ? null : answer.error} testID="document-missing" />
       )}
@@ -293,10 +362,13 @@ export function DocumentBody({
   workspaceId,
   doc,
   onChanged,
+  onColumn,
 }: {
   workspaceId: string;
   doc: DocumentGetOut;
   onChanged: () => void;
+  /** Given on the iPhone Duo: the document's buttons go up to the column down the edge instead of under its name. */
+  onColumn?: (actions: ColumnAction[]) => void;
 }) {
   const calls = React.useMemo(() => documentCalls(workspaceId), [workspaceId]);
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -397,6 +469,70 @@ export function DocumentBody({
     }
   }
 
+  // The newest presses, so a button in the column always acts on the document as it is now.
+  const latest = React.useRef({ act, openSigned, shareSigned });
+  latest.current = { act, openSigned, shareSigned };
+  React.useEffect(() => {
+    if (!onColumn) return;
+    onColumn([
+      ...(out
+        ? [
+            {
+              label: W.remind,
+              sf: 'bell' as const,
+              disabled: busy === 'remind',
+              onPress: () =>
+                void latest.current.act('remind', () => calls.remind(doc.id), W.reminded),
+              testID: 'document-remind',
+              keep: true,
+            },
+          ]
+        : []),
+      ...(doc.signed
+        ? [
+            {
+              label: W.phone.share,
+              sf: 'square.and.arrow.up' as const,
+              disabled: busy === 'share',
+              onPress: () => void latest.current.shareSigned(),
+              testID: 'document-share-signed',
+              keep: true,
+            },
+            {
+              label: W.openSigned,
+              sf: 'doc.text.magnifyingglass' as const,
+              onPress: () => void latest.current.openSigned(),
+              testID: 'document-open-signed',
+              keep: true,
+            },
+          ]
+        : []),
+      ...(againQuery
+        ? [
+            {
+              label: W.sendAgain,
+              sf: 'arrow.counterclockwise' as const,
+              onPress: () =>
+                router.push(businessHref(workspaceId, `documents/send?${againQuery}`) as Href),
+              testID: 'document-send-again',
+              keep: true,
+            },
+          ]
+        : []),
+      ...(out
+        ? [
+            {
+              label: W.void,
+              sf: 'nosign' as const,
+              destructive: true,
+              onPress: () => setVoiding(true),
+              testID: 'document-void-open',
+            },
+          ]
+        : []),
+    ]);
+  }, [onColumn, out, busy, doc.id, doc.signed, againQuery, calls, workspaceId]);
+
   const declined = doc.signers.find((s) => s.status === 'declined');
   const note =
     doc.status === 'voided'
@@ -451,7 +587,7 @@ export function DocumentBody({
             {note}
           </Text>
         ) : null}
-        {out || doc.signed || againQuery ? (
+        {!onColumn && (out || doc.signed || againQuery) ? (
           <View className="flex-row flex-wrap gap-2 pt-1">
             {out ? (
               <>

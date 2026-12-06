@@ -4,10 +4,11 @@ import * as React from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 
 import { IdeasLoading, IdeasNeedSignal } from '@/components/ideas/idea-bits';
-import { IdeasTabs } from '@/components/ideas/ideas-tabs';
+import { IdeasTabs, useIdeasTabsColumn } from '@/components/ideas/ideas-tabs';
 import { VoteButton } from '@/components/ideas/vote-button';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import type { ColumnAction } from '@/components/shell/duo-header';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Card } from '@/components/ui/card';
 import { Segmented } from '@/components/ui/segmented';
 import { Text } from '@/components/ui/text';
@@ -41,6 +42,26 @@ export default function Roadmap() {
   const areas = useIdeaAreas();
   const data = roadmap.data;
   const count = (c: Column) => (data ? ` · ${data[KEY[c]].length}` : '');
+  // On the iPhone Duo, the three pages and the three stages are menus in the column, not rows on the page.
+  const appleBar = useAppleBar();
+  const pages = useIdeasTabsColumn('roadmap');
+  const stages = ['planned', 'in_progress', 'done'] as const;
+  const bar: ColumnAction[] | undefined = appleBar
+    ? [
+        pages,
+        {
+          label: `${IDEA_STATUS_WORDS[column]}${count(column)}`,
+          sf: 'map',
+          testID: 'roadmap-stage',
+          keep: true,
+          choices: stages.map((c) => ({
+            label: `${IDEA_STATUS_WORDS[c]}${count(c)}`,
+            on: c === column,
+            onPress: () => setColumn(c),
+          })),
+        },
+      ]
+    : undefined;
 
   return (
     <Screen
@@ -48,33 +69,36 @@ export default function Roadmap() {
       leading="back"
       back={businessHref(business.id, 'more')}
       scroll={false}
+      column={bar}
       testID="roadmap"
     >
-      <View className="gap-3 border-b border-border bg-card px-3.5 pb-3 pt-3">
-        <IdeasTabs current="roadmap" />
-        <Segmented
-          value={column}
-          onChange={setColumn}
-          label={IDEAS_WORDS.tabs.roadmap}
-          options={[
-            {
-              value: 'planned',
-              label: `${IDEA_STATUS_WORDS.planned}${count('planned')}`,
-              testID: 'roadmap-planned',
-            },
-            {
-              value: 'in_progress',
-              label: `${IDEA_STATUS_WORDS.in_progress}${count('in_progress')}`,
-              testID: 'roadmap-in_progress',
-            },
-            {
-              value: 'done',
-              label: `${IDEA_STATUS_WORDS.done}${count('done')}`,
-              testID: 'roadmap-done',
-            },
-          ]}
-        />
-      </View>
+      {appleBar ? null : (
+        <View className="gap-3 border-b border-border bg-card px-3.5 pb-3 pt-3">
+          <IdeasTabs current="roadmap" />
+          <Segmented
+            value={column}
+            onChange={setColumn}
+            label={IDEAS_WORDS.tabs.roadmap}
+            options={[
+              {
+                value: 'planned',
+                label: `${IDEA_STATUS_WORDS.planned}${count('planned')}`,
+                testID: 'roadmap-planned',
+              },
+              {
+                value: 'in_progress',
+                label: `${IDEA_STATUS_WORDS.in_progress}${count('in_progress')}`,
+                testID: 'roadmap-in_progress',
+              },
+              {
+                value: 'done',
+                label: `${IDEA_STATUS_WORDS.done}${count('done')}`,
+                testID: 'roadmap-done',
+              },
+            ]}
+          />
+        </View>
+      )}
 
       {data ? (
         <FlatList

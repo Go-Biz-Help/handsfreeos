@@ -9,6 +9,7 @@ import {
   localInstant,
   NOTHING_BOOKED,
   parseConfig,
+  placeOnDay,
   weekOf,
   type AgendaAppointment,
   type AgendaInput,
@@ -449,6 +450,52 @@ export function useAgendaWeek(
     }
     return out;
   }, [range.appointments, range.busy, date, today, timeZone, mine, me.user.id, now]);
+}
+
+/** One day of the week grid on a wide screen: its appointments in time order, and this person's busy time. */
+export interface WeekGridDay {
+  readonly date: string;
+  readonly today: boolean;
+  readonly appointments: readonly PhoneAppointment[];
+  /** Only on Just me, as everywhere else: it is one person's own calendar. */
+  readonly busy: readonly BusyBlock[];
+}
+
+/**
+ * The week as seven columns of time, for a screen wide enough to show them side by side (the iPhone Duo's inner
+ * screen): the same Everyone or Just me as the list, with busy time that touches each day.
+ */
+export function useWeekGrid(
+  range: CalendarRange,
+  date: string,
+  today: string,
+  timeZone: string,
+  mine: boolean,
+): readonly WeekGridDay[] {
+  const { me } = useBusiness();
+  return React.useMemo(
+    () =>
+      weekOf(date).map((day) => ({
+        date: day,
+        today: day === today,
+        appointments: appointmentsOnDay({
+          date: day,
+          today,
+          timeZone,
+          appointments: range.appointments,
+          mine,
+          myUserId: me.user.id,
+          now: null,
+        }) as readonly PhoneAppointment[],
+        busy: mine
+          ? range.busy.filter(
+              (b) =>
+                placeOnDay(Date.parse(b.startsAt), Date.parse(b.endsAt), day, timeZone) !== null,
+            )
+          : [],
+      })),
+    [range.appointments, range.busy, date, today, timeZone, mine, me.user.id],
+  );
 }
 
 /** One day of the month grid: what is booked on it, and whether any of this person's busy time lands there. */

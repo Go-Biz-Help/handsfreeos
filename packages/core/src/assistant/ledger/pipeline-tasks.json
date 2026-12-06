@@ -1,11 +1,11 @@
 {
   "area": "pipeline-tasks",
   "title": "Pipeline, Tasks and Approvals",
-  "checkedOn": "2026-12-01",
+  "checkedOn": "2026-12-05",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/approvals.tsx": "2c9c246bd2a4",
-    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/tasks.tsx": "8c0119e683d2",
-    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/pipeline.tsx": "d592aa864eea",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/tasks.tsx": "fdc173b60d8a",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(pipeline)/pipeline.tsx": "987083c87cca",
     "apps/mobile/src/app/app/w/[workspaceId]/leads/[leadId].tsx": "43593e8ad1b3",
     "apps/mobile/src/components/bin/delete-sheet.tsx": "4d51e37958fe",
     "apps/mobile/src/components/customers/bits.tsx": "5ee20e0e8844",
@@ -1679,14 +1679,14 @@
     {
       "path": "Pipeline tab (phone) → summary line",
       "kind": "see",
-      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/pipeline.tsx:53",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(pipeline)/pipeline.tsx:53",
       "covered": "yes",
       "by": "read_lead_board → openLeads, openValue"
     },
     {
       "path": "Pipeline tab (phone) → pipeline name → Pipeline sheet → pick one",
       "kind": "do",
-      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/pipeline.tsx:57",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(pipeline)/pipeline.tsx:57",
       "covered": "yes",
       "by": "read_lead_board pipelineId"
     },
@@ -1728,7 +1728,7 @@
     {
       "path": "Pipeline tab (phone) → tap a card → the lead's page",
       "kind": "do",
-      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/pipeline.tsx:39",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(pipeline)/pipeline.tsx:39",
       "covered": "yes",
       "by": "get_lead"
     },

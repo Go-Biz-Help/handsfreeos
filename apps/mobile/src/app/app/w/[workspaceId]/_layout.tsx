@@ -10,9 +10,12 @@ import { DemoPlayerBar } from '@/components/demo/demo-player';
 import { CallSheetHost } from '@/components/inbox/call-sheet';
 import { BusinessProvider } from '@/components/shell/business-context';
 import { BusinessSwitcher } from '@/components/shell/business-switcher';
+import { appleBarLook } from '@/components/shell/duo-header';
+import { overTabsLayout } from '@/components/shell/tab-stack';
 import { KeepKeyboardFresh } from '@/keyboard/keep-fresh';
 import { useSession } from '@/lib/auth';
 import { rememberOpened, useMe } from '@/lib/businesses';
+import { isDuo, useDuoSides } from '@/lib/duo';
 import { colors, useThemeName } from '@/theme';
 import { KeepWidgetsFresh } from '@/widgets/keep-fresh';
 import { KeepViewFresh } from '@/components/view-as/view-strip';
@@ -37,6 +40,7 @@ function Business({ userId }: { userId: string }) {
   const { workspaceId } = useLocalSearchParams<{ workspaceId: string }>();
   const { me } = useMe(userId);
   const theme = useThemeName();
+  const sides = useDuoSides();
   const [switcher, setSwitcher] = React.useState(false);
   const business = me?.businesses.find((b) => b.id === workspaceId) ?? null;
   const view = useView(userId, workspaceId);
@@ -67,6 +71,22 @@ function Business({ userId }: { userId: string }) {
 
   // Not one of this person's businesses (removed, or a link from someone else's): open theirs instead.
   if (!me || !business || !value) return <Redirect href="/app" />;
+  const bg = colors[theme].bg;
+  // Clear of the iPhone Duo's column (src/lib/duo.ts), where iOS keeps the time and its bars: what draws its own
+  // whole screen (the setups, Ask HandsFreeOS, Search, the dial pad, a call).
+  const own = { headerShown: false, contentStyle: { backgroundColor: bg, ...sides } };
+  const full = { ...own, presentation: 'fullScreenModal' as const };
+  // A screen pushed over the tabs on the Duo shows Apple's top bar and reaches the edge, so iOS puts its Back and its
+  // buttons in the column (Screen, src/components/shell/screen.tsx, keeps its content clear of it). The bar is up
+  // from the start, empty, so it doesn't drop in once the screen has drawn.
+  const pushed = isDuo()
+    ? {
+        ...appleBarLook(theme),
+        headerShown: true,
+        title: '',
+        contentStyle: { backgroundColor: bg },
+      }
+    : own;
   // Made while founding spots are on sale, and not paid for yet: it's finished on the web (20261027012700). Support
   // viewing as a teammate sees it as it is.
   const unpaid = business.needsPlan === true && !view;
@@ -97,30 +117,33 @@ function Business({ userId }: { userId: string }) {
             </>
           )}
           <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors[theme].bg },
-            }}
+            screenOptions={pushed}
+            // Which screens are over the tabs, where Screen shows Apple's top bar on the Duo.
+            screenLayout={overTabsLayout}
           >
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="ask" options={{ presentation: 'fullScreenModal' }} />
-            <Stack.Screen name="search" options={{ presentation: 'fullScreenModal' }} />
-            <Stack.Screen name="ai-test" options={{ presentation: 'fullScreenModal' }} />
-            <Stack.Screen name="ai-setup" options={{ presentation: 'fullScreenModal' }} />
-            <Stack.Screen name="setup" options={{ presentation: 'fullScreenModal' }} />
-            <Stack.Screen name="email-setup" options={{ presentation: 'fullScreenModal' }} />
-            <Stack.Screen name="phone-setup" options={{ presentation: 'fullScreenModal' }} />
-            <Stack.Screen name="payments-setup" options={{ presentation: 'fullScreenModal' }} />
-            <Stack.Screen name="chat-setup" options={{ presentation: 'fullScreenModal' }} />
-            <Stack.Screen name="facebook-setup" options={{ presentation: 'fullScreenModal' }} />
-            <Stack.Screen name="my-calendar-setup" options={{ presentation: 'fullScreenModal' }} />
-            <Stack.Screen name="changes" options={{ presentation: 'fullScreenModal' }} />
-            <Stack.Screen name="phone-copy" options={{ presentation: 'fullScreenModal' }} />
-            <Stack.Screen name="dial" options={{ presentation: 'fullScreenModal' }} />
+            {/* The tabs reach the edge: their bar goes in the column, and each tab keeps clear of it (src/lib/duo.ts). */}
+            <Stack.Screen
+              name="(tabs)"
+              options={{ headerShown: false, contentStyle: { backgroundColor: bg } }}
+            />
+            <Stack.Screen name="ask" options={full} />
+            <Stack.Screen name="search" options={full} />
+            <Stack.Screen name="ai-test" options={full} />
+            <Stack.Screen name="ai-setup" options={full} />
+            <Stack.Screen name="setup" options={full} />
+            <Stack.Screen name="email-setup" options={full} />
+            <Stack.Screen name="phone-setup" options={full} />
+            <Stack.Screen name="payments-setup" options={full} />
+            <Stack.Screen name="chat-setup" options={full} />
+            <Stack.Screen name="facebook-setup" options={full} />
+            <Stack.Screen name="my-calendar-setup" options={full} />
+            <Stack.Screen name="changes" options={full} />
+            <Stack.Screen name="phone-copy" options={full} />
+            <Stack.Screen name="dial" options={full} />
             {/* A pushed screen rather than a modal, so notes about the call show over it; nothing swipes it away. */}
             <Stack.Screen
               name="call/[callId]"
-              options={{ animation: 'slide_from_bottom', gestureEnabled: false }}
+              options={{ ...own, animation: 'slide_from_bottom', gestureEnabled: false }}
             />
           </Stack>
           <AskFromNotification />

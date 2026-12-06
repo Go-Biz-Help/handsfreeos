@@ -23,6 +23,7 @@ import {
   DuplicateBanner,
   headLine,
   RecordActions,
+  recordColumn,
   RecordHead,
   type RecordAction,
   type RecordTab,
@@ -37,7 +38,7 @@ import { PartnerCard } from '@/components/customers/partner-card';
 import { RecordBody, nextVisitLine } from '@/components/customers/record-screen';
 import { EditSheet, RECORD_SHEET_WORDS } from '@/components/customers/sheets';
 import { useBusiness, businessHref } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { FilePenLine, Video } from '@/components/icons';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
@@ -74,6 +75,7 @@ export default function PersonScreen() {
   const [deleting, setDeleting] = React.useState(false);
   const canVideo = useCanStartVideoCall(business.id);
   const video = useStartVideoCall(business.id);
+  const appleBar = useAppleBar();
   const [tab, setTab] = React.useState<RecordTab>('timeline');
   const [sheets, setSheets] = React.useState({
     note: false,
@@ -268,7 +270,13 @@ export default function PersonScreen() {
   };
 
   return (
-    <Screen title={person.fullName} leading="back" testID="person">
+    <Screen
+      title={person.fullName}
+      leading="back"
+      // On the iPhone Duo the buttons are in the column down the edge, not on the page.
+      column={appleBar ? recordColumn(actions) : undefined}
+      testID="person"
+    >
       <RecordHead
         name={person.fullName}
         seed={person.id}
@@ -286,7 +294,7 @@ export default function PersonScreen() {
             </Text>
           </View>
         ) : null}
-        <RecordActions actions={actions} />
+        {appleBar ? null : <RecordActions actions={actions} />}
       </RecordHead>
 
       {person.possibleDuplicateOf ? (

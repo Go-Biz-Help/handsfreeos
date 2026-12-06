@@ -16,7 +16,7 @@ import { DayStrip } from './day-strip';
  */
 export type CalendarView = 'day' | 'week' | 'month';
 
-const VIEWS = [
+export const VIEWS = [
   { value: 'day', label: 'Day', testID: 'calendar-view-day' },
   { value: 'week', label: 'Week', testID: 'calendar-view-week' },
   { value: 'month', label: 'Month', testID: 'calendar-view-month' },
@@ -41,6 +41,8 @@ export function CalendarHeader({
   onToday,
   onDate,
   onMine,
+  wide = false,
+  controlsInBar = false,
 }: {
   view: CalendarView;
   date: string;
@@ -56,58 +58,108 @@ export function CalendarHeader({
   onToday: () => void;
   onDate: (date: string) => void;
   onMine: (mine: boolean) => void;
+  /**
+   * A screen wide enough for one row (the iPhone Duo's inner screen): the title, Today, the views and whose day side
+   * by side, wrapping onto a second row where they don't fit, so the week grid under it gets the height.
+   */
+  wide?: boolean;
+  /** On the iPhone Duo, Today and the View menu are buttons in the column down the edge, not rows here. */
+  controlsInBar?: boolean;
 }) {
   const stepWord = view === 'month' ? 'month' : 'week';
   const title =
     view === 'week' && days.length
       ? fmtWeekRangeShort(days[0]!, days[days.length - 1]!)
       : fmtMonthYear(date);
+  const titleRow = (
+    <View className="min-w-0 flex-row items-center gap-0.5">
+      <Step label={`Previous ${stepWord}`} testID="calendar-prev" onPress={() => onStep(-1)}>
+        <Icon as={ChevronLeft} className="size-[18px] text-text-2" />
+      </Step>
+      <Text className="text-[15px] font-semibold" numberOfLines={1} testID="calendar-title">
+        {title}
+      </Text>
+      <Step label={`Next ${stepWord}`} testID="calendar-next" onPress={() => onStep(1)}>
+        <Icon as={ChevronRight} className="size-[18px] text-text-2" />
+      </Step>
+    </View>
+  );
+  const zone = (
+    <Text className="text-xs text-text-3" testID="calendar-zone">
+      {zoneLabel(timeZone)}
+    </Text>
+  );
+  // The month is its own strip, and the week list names every day, so only the day view needs one.
+  const strip =
+    view === 'day' ? (
+      <DayStrip days={days} date={date} today={today} marked={marked} onDate={onDate} />
+    ) : null;
+  const todayButton = (
+    <Button variant="secondary" size="sm" onPress={onToday} testID="calendar-today">
+      Today
+    </Button>
+  );
+  const views = (className: string) => (
+    <Segmented<CalendarView>
+      label="View"
+      className={className}
+      value={view}
+      onChange={onView}
+      options={VIEWS}
+    />
+  );
+  const whose = (className?: string) => (
+    <Segmented<'all' | 'mine'>
+      label="Whose day"
+      className={className}
+      value={mine ? 'mine' : 'all'}
+      onChange={(v) => onMine(v === 'mine')}
+      options={[
+        { value: 'all', label: 'Everyone', testID: 'calendar-everyone' },
+        { value: 'mine', label: 'Just me', testID: 'calendar-just-me' },
+      ]}
+    />
+  );
+
+  if (controlsInBar)
+    return (
+      <View className="gap-2 border-b border-border bg-card px-3 pb-2.5 pt-2.5">
+        <View className="flex-row items-center justify-between gap-2 px-1">
+          {titleRow}
+          {zone}
+        </View>
+        {strip}
+      </View>
+    );
+  if (wide)
+    return (
+      <View className="gap-2 border-b border-border bg-card px-3 pb-2.5 pt-2.5">
+        <View className="flex-row flex-wrap items-center gap-x-3 gap-y-2">
+          {titleRow}
+          {zone}
+          <View className="flex-1" />
+          {todayButton}
+          {views('w-[210px]')}
+          {whose('w-[190px]')}
+        </View>
+        {strip}
+      </View>
+    );
   return (
     <View className="gap-2 border-b border-border bg-card px-3 pb-3 pt-2.5">
       <View className="flex-row items-center justify-between gap-2 px-1">
-        <View className="min-w-0 flex-row items-center gap-0.5">
-          <Step label={`Previous ${stepWord}`} testID="calendar-prev" onPress={() => onStep(-1)}>
-            <Icon as={ChevronLeft} className="size-[18px] text-text-2" />
-          </Step>
-          <Text className="text-[15px] font-semibold" numberOfLines={1} testID="calendar-title">
-            {title}
-          </Text>
-          <Step label={`Next ${stepWord}`} testID="calendar-next" onPress={() => onStep(1)}>
-            <Icon as={ChevronRight} className="size-[18px] text-text-2" />
-          </Step>
-        </View>
-        <Text className="text-xs text-text-3" testID="calendar-zone">
-          {zoneLabel(timeZone)}
-        </Text>
+        {titleRow}
+        {zone}
       </View>
 
-      {/* The month is its own strip, and the week list names every day, so only the day view needs one. */}
-      {view === 'day' ? (
-        <DayStrip days={days} date={date} today={today} marked={marked} onDate={onDate} />
-      ) : null}
+      {strip}
 
       <View className="flex-row items-center gap-2">
-        <Button variant="secondary" size="sm" onPress={onToday} testID="calendar-today">
-          Today
-        </Button>
-        <Segmented<CalendarView>
-          label="View"
-          className="flex-1"
-          value={view}
-          onChange={onView}
-          options={VIEWS}
-        />
+        {todayButton}
+        {views('flex-1')}
       </View>
 
-      <Segmented<'all' | 'mine'>
-        label="Whose day"
-        value={mine ? 'mine' : 'all'}
-        onChange={(v) => onMine(v === 'mine')}
-        options={[
-          { value: 'all', label: 'Everyone', testID: 'calendar-everyone' },
-          { value: 'mine', label: 'Just me', testID: 'calendar-just-me' },
-        ]}
-      />
+      {whose()}
     </View>
   );
 }

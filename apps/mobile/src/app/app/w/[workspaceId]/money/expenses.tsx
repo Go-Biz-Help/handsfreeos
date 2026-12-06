@@ -15,7 +15,7 @@ import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { Paperclip, Plus } from '@/components/icons';
 import { ExpenseSheet } from '@/components/money/expense-sheet';
 import { useBusiness } from '@/components/shell/business-context';
-import { Screen } from '@/components/shell/screen';
+import { Screen, useAppleBar } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FilterChip } from '@/components/ui/filter-chip';
@@ -36,6 +36,8 @@ export default function Expenses() {
   const { whole } = useMoneyRole();
   const zone = useMoneyZone();
   const view = useExpenses(business.id, whole);
+  // On the iPhone Duo, Add expense is in the column down the edge, not on the page.
+  const appleBar = useAppleBar();
   const [sheet, setSheet] = React.useState<{ open: boolean; expense: Expense | null }>({
     open: false,
     expense: null,
@@ -82,9 +84,11 @@ export default function Expenses() {
         </View>
       </ScrollView>
       <Breakdown inOut={inOut} />
-      <Button icon={Plus} onPress={() => open(null)} testID="expenses-add">
-        Add expense
-      </Button>
+      {appleBar ? null : (
+        <Button icon={Plus} onPress={() => open(null)} testID="expenses-add">
+          Add expense
+        </Button>
+      )}
     </View>
   ) : null;
 
@@ -94,6 +98,19 @@ export default function Expenses() {
       subtitle={EXPENSES_DESCRIPTION}
       leading="back"
       scroll={false}
+      column={
+        appleBar && inOut
+          ? [
+              {
+                label: 'Add expense',
+                sf: 'plus',
+                onPress: () => open(null),
+                testID: 'expenses-add',
+                keep: true,
+              },
+            ]
+          : undefined
+      }
       testID="expenses"
     >
       {view.loading ? (

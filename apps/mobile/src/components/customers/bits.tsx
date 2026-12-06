@@ -9,6 +9,7 @@ import {
   RECORD_WORDS,
   type TagRef,
 } from '@hfos/core';
+import type { SFSymbol } from 'expo-symbols';
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
@@ -25,6 +26,7 @@ import {
   Tag as TagIcon,
   TriangleAlert,
 } from '@/components/icons';
+import type { ColumnAction } from '@/components/shell/duo-header';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -212,6 +214,36 @@ export function RecordActions({ actions }: { actions: readonly RecordAction[] })
       ) : null}
     </View>
   );
+}
+
+/** Each record button's picture from Apple's symbols, for Apple's bar on the iPhone Duo. */
+const ACTION_SF: Readonly<Record<string, SFSymbol>> = {
+  call: 'phone',
+  text: 'message',
+  email: 'envelope',
+  video: 'video',
+  book: 'calendar.badge.plus',
+  note: 'note.text',
+  photo: 'camera',
+  task: 'checklist',
+  lead: 'rectangle.split.3x1',
+  document: 'signature',
+};
+
+/**
+ * The same buttons for Apple's bar on the iPhone Duo (`Screen`'s `column`), which puts them in the column down the
+ * edge in place of the rows on the page. Call, Text and Email, and Book, keep their places there first; the rest go
+ * in its "…" when they don't fit.
+ */
+export function recordColumn(actions: readonly RecordAction[]): ColumnAction[] {
+  return actions.map((a) => ({
+    label: a.label,
+    sf: ACTION_SF[a.key] ?? 'ellipsis.circle',
+    onPress: a.onPress,
+    testID: `record-${a.key}`,
+    disabled: a.disabled,
+    keep: a.primary || a.key === 'book',
+  }));
 }
 
 export const ACTION_ICONS = {

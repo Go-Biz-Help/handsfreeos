@@ -1,7 +1,7 @@
 {
   "area": "onboarding",
   "title": "Onboarding and getting set up",
-  "checkedOn": "2026-12-01",
+  "checkedOn": "2026-12-05",
   "files": {
     "apps/mobile/src/app/app/index.tsx": "73fbf8b3712b",
     "apps/mobile/src/app/app/w/[workspaceId]/email-setup.tsx": "e0a5aca6094a",
@@ -20,7 +20,7 @@
     "apps/mobile/src/components/onboarding-setup/page.tsx": "8bc7baad0367",
     "apps/mobile/src/components/onboarding-setup/quick-setup.tsx": "03350302e17c",
     "apps/mobile/src/components/onboarding-setup/screens.tsx": "a3fb4e191251",
-    "apps/mobile/src/components/onboarding/phone-tour.tsx": "0bfd1790f091",
+    "apps/mobile/src/components/onboarding/phone-tour.tsx": "50aee5164db8",
     "apps/mobile/src/onboarding-setup/calls.ts": "66a478253231",
     "apps/mobile/src/onboarding-setup/use-onboarding-setup.ts": "9f7b55950621",
     "apps/mobile/src/onboarding-setup/words.ts": "2eca4d39ceb4",
@@ -3277,7 +3277,7 @@
     {
       "path": "Phone → Tour → stop N of M, Skip, title, body, Back, Next / Done",
       "kind": "do",
-      "file": "apps/mobile/src/components/onboarding/phone-tour.tsx:101",
+      "file": "apps/mobile/src/components/onboarding/phone-tour.tsx:127",
       "covered": "partly",
       "by": "do_onboarding_set_view tourDone; stops only in words"
     },
