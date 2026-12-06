@@ -28,8 +28,8 @@ the Assistant change it, and the extension does what it's sent. Decision 195 in 
    plan only shows.
 2. **The app decides, the extension does** (Threads and X built, extension 0.156.0, then Alignable, 0.157.0,
    Instagram, 0.158.0, LinkedIn, 0.159.0, and Facebook, 0.160.0: every network's runner asks now; HandsFreeOS
-   decides for Threads and X, after a day's plan matched a real day on 29 Nov 2026, then for Alignable, Instagram
-   and LinkedIn, and not yet for Facebook).
+   decides for Threads and X, after a day's plan matched a real day on 29 Nov 2026, then for Alignable, Instagram,
+   LinkedIn and Facebook: every network now).
    Each runner's `go()` asks HandsFreeOS for its next move (`nextMove` on the server, with the list and the day it
    already has) and does it, saying how it went. One network at a time, the smallest first: Threads and X, then
    Alignable, Instagram, LinkedIn, and Facebook last. Each keeps its own pace, warnings and limits. With no
@@ -118,8 +118,8 @@ the Assistant change it, and the extension does what it's sent. Decision 195 in 
 - **`savesAway`** (`RunnerKit`, `runners.ts`): true only for Threads and X, whose runner never begins a save of the
   person's lists while they're at their computer. Alignable's tab opens away from the front and puts a save off by
   itself, so its save is sent whenever it's due, as its runner tries it, and it never waits for the screen
-  (`wait: screen` is one it turns down). Instagram's is true and LinkedIn's `false` (both below). Facebook starts as
-  `false`: check it against its runner when its turn comes.
+  (`wait: screen` is one it turns down). Instagram's is true and LinkedIn's `false` (both below). Facebook's is
+  `false` too: checked against its runner when it was built, and held by its test.
 - **The idle look.** With nothing left, `nextMove` capped the next look at the hours' end for every network. Only
   Facebook's runner does that; the others look within the hour and find the hours over. Now the cap is Facebook's
   alone, so a wait HandsFreeOS sends ends when the runner's own would.
@@ -180,7 +180,12 @@ the Assistant change it, and the extension does what it's sent. Decision 195 in 
   checks, the ask (`planNext`), `asTold` with `beforeGo`, `dailyGo`, `watchGo`, `idleGo`, `waitAsTold` and
   `workNext`, then its own planning. Its own planning is the code it had, moved into those functions so a move sent
   and a move planned are done by the same lines.
-- **Not decided by HandsFreeOS yet** (not in `PLAN_DECIDES`), to go in by itself after the ones before it.
+- **HandsFreeOS decides for Facebook now** (`'facebook'` is in `PLAN_DECIDES`, a change to HandsFreeOS alone, no
+  new extension), the sixth network and the last, on the owner's yes of 5 Dec 2026: put in once LinkedIn's first
+  day decided had gone as its own days had (5 Dec: 21 things done, six passed over, nothing failed, six
+  invitations and its usual 40 profile checks). Facebook's told path (`asTold`), the looks for a referral and the
+  newest posts among it, hadn't run on a real computer before either, so its first day is watched in
+  `addon_outreach.live_steps` too.
 - **The look for a referral is a move now** (`refer`, `RunnerMove` in `plan.ts`; `kit.refers`, Facebook alone).
   Facebook's runner looks for a referral, or an ask after two, to do for the person (decision 185) every half hour
   in its hours, once the day's reading is done and before the helpful post, the newest posts and the list. The rules
@@ -279,9 +284,9 @@ Step 3's command already gave the Assistant the change (`outreach_change_plan`) 
 - **A move only some runners do is sent only to those** (`kit.posts` for the helpful post, `kit.refers` for the look
   for a referral), and a runner turns down any move it doesn't know, so a new move never reaches a build that can't
   do it.
-- **Every network's runner asks now, and HandsFreeOS decides for Threads, X, Alignable, Instagram and LinkedIn.**
-  What's left of step 2 is putting Facebook in `PLAN_DECIDES`, a pull request of its own, after a day with the
-  other five decided has gone well.
+- **Every network's runner asks now, and HandsFreeOS decides for all six.** Step 2 is done once Facebook's first
+  day decided has gone well. A build from before its network's runner asked (`ASKS_SINCE`) still plans that
+  network's day itself, till step 5 takes the extension's own planning out.
 - **Compare when a go wakes next, too,** as Alignable's test does: that's how the idle look's difference was found.
 - **A network joins step 2 by its own pull request:** its runner's `go` split the way `follows.ts` is (its own
   checks, the ask, `asTold`, then its own planning), its situations compared in a test. Its name goes into
